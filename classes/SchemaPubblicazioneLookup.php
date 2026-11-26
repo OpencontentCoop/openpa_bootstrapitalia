@@ -61,6 +61,9 @@ class SchemaPubblicazioneLookup
         'art.23-org' => 26,
         'art.23-altra-tipologia' => 27,
         'art.23' => 28,
+        'art.29-as' => 26,
+        'art.29-PA-prev' => 27,
+        'art.29-PA-cons' => 28,
     ];
 
     /**
@@ -103,6 +106,9 @@ class SchemaPubblicazioneLookup
         'art.23-org' => 'Measures adopted by political governing bodies',
         'art.23-altra-tipologia' => 'Measures adopted by executives',
         'art.23' => 'Administrative measures',
+        'art.29-as' => 'Subjective scope',
+        'art.29-PA-prev' => 'Draft budget',
+        'art.29-PA-cons' => 'Final budget',
     ];
 
     /**
