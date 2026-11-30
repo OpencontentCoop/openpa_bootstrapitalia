@@ -30,14 +30,18 @@ class SolrQueryReader
     /**
      * @param string $query query nel linguaggio di ocopendata (es. "classes [document] and ...")
      * @param int $pageSize dimensione del blocco di lettura (parametrizzata solo per i test)
+     * @param array $searchParams parametri aggiuntivi per eZSolr::search(), es. ['Limitation' => []]
+     *        per leggere anche i contenuti non visibili all'utente corrente (il cron gira come
+     *        Anonymous, che vede solo i contenuti pubblici); SearchLimit/SearchOffset sono
+     *        sempre quelli del blocco e non si possono sovrascrivere
      * @return \eZContentObject[] tutti i contenuti trovati, nell'ordine restituito da Solr
      */
-    public static function fetchObjects($query, $pageSize = self::PAGE_SIZE)
+    public static function fetchObjects($query, $pageSize = self::PAGE_SIZE, array $searchParams = [])
     {
         $pageSize = max(1, (int)$pageSize);
 
         $queryBuilder = new \Opencontent\Opendata\Api\QueryLanguage\EzFind\QueryBuilder();
-        $params = (array)$queryBuilder->instanceQuery($query)->convert();
+        $params = array_merge((array)$queryBuilder->instanceQuery($query)->convert(), $searchParams);
         $solr = new \eZSolr();
 
         $objects = [];
