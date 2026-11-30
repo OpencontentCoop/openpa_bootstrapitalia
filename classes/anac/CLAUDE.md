@@ -1196,10 +1196,21 @@ Conseguenze concrete, non ovvie:
   `-latest` esistente resta quello vecchio (non si aggiorna, ma non si rompe
   nemmeno: `ExportPublisher::publish()` non viene mai raggiunto perché il
   serializer lancia prima di restituire csv/json).
-- **Nessuna notifica attiva**: il cron logga l'errore (visibile nei log), ma
-  non manda un alert a redattori/RTD. Per un obbligo di trasparenza con
-  scadenze legali il file pubblico può restare silenziosamente vecchio finché
-  qualcuno non controlla i log - rischio reale, non solo un dettaglio tecnico.
+- **Banner errori per i redattori (non una notifica attiva)**: il cron
+  logga l'errore e lo traccia con `ExportErrorTracker` (`eZSiteData`, una
+  riga `anac_export_error_<schema>` per schema, sovrascritta a ogni nuovo
+  errore e cancellata dopo una pubblicazione riuscita). `getAnacExports()`
+  (`content_trasparenza.php`) lo espone, **solo a utenti loggati**, nel blocco
+  "Schemi pubblicazione ANAC" della pagina di trasparenza: banner rosso con
+  l'elenco degli schemi falliti, il messaggio, la data dell'ultimo tentativo e
+  quella del prossimo (01:00/15:00). Non arriva nessun alert a chi non apre la
+  pagina: un export fallito resta silenzioso per chi non la guarda. Coperti
+  tutti gli schemi del cron (4-bis, 12, 13, 20, 23, 26-27, 29, 31, 36). Un
+  `EmptyExportException` su uno schema elencato in `[Trasparenza]
+  HideExportErrors[]` ("nessun dato", non un errore di validazione - oggi
+  `art.13-pa`/`art.13-se`) viene solo loggato, mai mostrato nel banner. Un
+  dataset nascosto (non pubblico) viene saltato senza errore. Test:
+  `tests/test_anac_export_error_tracker.php`.
 - **Un errore sul codice fiscale (comune a tutti gli schemi) blocca TUTTI gli
   export**, non solo quello in corso — `IntestazioneProvider` è condiviso.
 - **Scartare la singola riga malformata e pubblicare comunque le altre non è

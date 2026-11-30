@@ -273,6 +273,8 @@ function publishArt31(eZCLI $cli, array $schemaBindings)
  */
 function publishArt23(eZCLI $cli, array $schemaBindings)
 {
+    $succeeded = [];
+
     try {
         $organiIdentifier = \OpenPABootstrapItalia\Anac\Serializer\Art23Serializer::SCHEMA_IDENTIFIER_ORGANI;
         $dirigentiIdentifier = \OpenPABootstrapItalia\Anac\Serializer\Art23Serializer::SCHEMA_IDENTIFIER_DIRIGENTI;
@@ -295,11 +297,15 @@ function publishArt23(eZCLI $cli, array $schemaBindings)
         $csvOrgani = $serializer->toCsvOrganiConAllegati($organi);
         $organiTracking = $organiPublisher->publishSingle($csvOrgani, 'csv');
         $cli->notice("anac_export: schema {$organiIdentifier} ok, ultima modifica {$organiTracking['dataUltimaModifica']}");
+        $succeeded[] = $organiIdentifier;
+        (new \OpenPABootstrapItalia\Anac\ExportErrorTracker($organiIdentifier))->clear($pageObject);
 
         $dirigentiPublisher = new \OpenPABootstrapItalia\Anac\ExportPublisher($dirigentiIdentifier, $rootNodeId);
         $csvDirigenti = $serializer->toCsvDirigentiConAllegati($dirigenti);
         $dirigentiTracking = $dirigentiPublisher->publishSingle($csvDirigenti, 'csv');
         $cli->notice("anac_export: schema {$dirigentiIdentifier} ok, ultima modifica {$dirigentiTracking['dataUltimaModifica']}");
+        $succeeded[] = $dirigentiIdentifier;
+        (new \OpenPABootstrapItalia\Anac\ExportErrorTracker($dirigentiIdentifier))->clear($pageObject);
 
         // Il JSON combinato (un solo identificativo per entrambi i gruppi,
         // a differenza dei due CSV separati) dipende dalle date risolte
@@ -327,9 +333,18 @@ function publishArt23(eZCLI $cli, array $schemaBindings)
             return $serializer->toJson($first, $last, $organi, $dirigenti);
         }, 'json');
         $cli->notice("anac_export: schema {$jsonIdentifier} ok, ultima modifica {$jsonTracking['dataUltimaModifica']}");
+        $succeeded[] = $jsonIdentifier;
+        (new \OpenPABootstrapItalia\Anac\ExportErrorTracker($jsonIdentifier))->clear($pageObject);
     } catch (\Exception $e) {
         eZDebug::writeError($e->getMessage(), 'anac_export.php: art.23');
         $cli->error('anac_export: schema art.23 fallito: ' . $e->getMessage());
+        foreach (array_diff([
+            \OpenPABootstrapItalia\Anac\Serializer\Art23Serializer::SCHEMA_IDENTIFIER_ORGANI,
+            \OpenPABootstrapItalia\Anac\Serializer\Art23Serializer::SCHEMA_IDENTIFIER_DIRIGENTI,
+            \OpenPABootstrapItalia\Anac\Serializer\Art23Serializer::SCHEMA_IDENTIFIER_JSON,
+        ], $succeeded) as $failedIdentifier) {
+            recordAnacExportError($cli, $e, $failedIdentifier, isset($pageObject) && $pageObject instanceof eZContentObject ? $pageObject : null);
+        }
     }
 }
 
@@ -904,9 +919,8 @@ function publishArt2627(eZCLI $cli, array $schemaBindings)
         try {
             $criteriIdentifier = \OpenPABootstrapItalia\Anac\Serializer\Art2627Serializer::SCHEMA_IDENTIFIER_CRITERI;
             $criteriPageObject = isset($schemaBindings[$criteriIdentifier]) ? $schemaBindings[$criteriIdentifier] : null;
-            $criteriRootNodeId = $criteriPageObject instanceof eZContentObject
-                ? $criteriPageObject->attribute('main_node')->attribute('node_id')
-                : $criteriObject->attribute('main_node')->attribute('node_id');
+            $criteriRootObject = $criteriPageObject instanceof eZContentObject ? $criteriPageObject : $criteriObject;
+            $criteriRootNodeId = $criteriRootObject->attribute('main_node')->attribute('node_id');
 
             $csvCriteri = $serializer->toCsvCriteri();
             $criteriPublisher = new \OpenPABootstrapItalia\Anac\ExportPublisher($criteriIdentifier, $criteriRootNodeId);
@@ -914,30 +928,36 @@ function publishArt2627(eZCLI $cli, array $schemaBindings)
                 return $serializer->toJsonCriteri($first, $last);
             });
             $cli->notice("anac_export: schema {$criteriIdentifier} ok, ultima modifica {$criteriTracking['dataUltimaModifica']}");
+            (new \OpenPABootstrapItalia\Anac\ExportErrorTracker($criteriIdentifier))->clear($criteriRootObject);
         } catch (\Exception $e) {
             eZDebug::writeError($e->getMessage(), 'anac_export.php: art.26-27-criteri');
             $cli->error('anac_export: schema art.26-27-criteri fallito: ' . $e->getMessage());
+            recordAnacExportError($cli, $e, \OpenPABootstrapItalia\Anac\Serializer\Art2627Serializer::SCHEMA_IDENTIFIER_CRITERI, isset($criteriRootObject) ? $criteriRootObject : $criteriObject);
         }
     }
 
     // --- artt. 26 co. 2 e 27: Atti di concessione (3 identificativi distinti) ---
     if ($attiAttribute !== null) {
+        $attiSucceeded = [];
         try {
             $attiConcessioneIdentifier = \OpenPABootstrapItalia\Anac\Serializer\Art2627Serializer::SCHEMA_IDENTIFIER_ATTI_CONCESSIONE;
             $attiPageObject = isset($schemaBindings[$attiConcessioneIdentifier]) ? $schemaBindings[$attiConcessioneIdentifier] : null;
-            $attiRootNodeId = $attiPageObject instanceof eZContentObject
-                ? $attiPageObject->attribute('main_node')->attribute('node_id')
-                : $attiObject->attribute('main_node')->attribute('node_id');
+            $attiRootObject = $attiPageObject instanceof eZContentObject ? $attiPageObject : $attiObject;
+            $attiRootNodeId = $attiRootObject->attribute('main_node')->attribute('node_id');
 
             $csvAttiConcessione = $serializer->toCsvAttiConcessione();
             $attiConcessionePublisher = new \OpenPABootstrapItalia\Anac\ExportPublisher($attiConcessioneIdentifier, $attiRootNodeId);
             $attiConcessioneTracking = $attiConcessionePublisher->publishSingle($csvAttiConcessione, 'csv');
             $cli->notice("anac_export: schema {$attiConcessioneIdentifier} ok, ultima modifica {$attiConcessioneTracking['dataUltimaModifica']}");
+            $attiSucceeded[] = $attiConcessioneIdentifier;
+            (new \OpenPABootstrapItalia\Anac\ExportErrorTracker($attiConcessioneIdentifier))->clear($attiRootObject);
 
             $attoRevocaIdentifier = \OpenPABootstrapItalia\Anac\Serializer\Art2627Serializer::SCHEMA_IDENTIFIER_ATTO_REVOCA;
             $attoRevocaPublisher = new \OpenPABootstrapItalia\Anac\ExportPublisher($attoRevocaIdentifier, $attiRootNodeId);
             $attoRevocaTracking = $attoRevocaPublisher->publishSingle($serializer->toCsvAttoRevoca(), 'csv');
             $cli->notice("anac_export: schema {$attoRevocaIdentifier} ok, ultima modifica {$attoRevocaTracking['dataUltimaModifica']}");
+            $attiSucceeded[] = $attoRevocaIdentifier;
+            (new \OpenPABootstrapItalia\Anac\ExportErrorTracker($attoRevocaIdentifier))->clear($attiRootObject);
 
             // Il JSON "atti" va omesso del tutto se il dataset è vuoto
             // (schema reale: attiDiConcessione ha minItems: 1, nessuno
@@ -957,10 +977,19 @@ function publishArt2627(eZCLI $cli, array $schemaBindings)
                     'json'
                 );
                 $cli->notice("anac_export: schema {$attiIdentifier} ok, ultima modifica {$attiTracking['dataUltimaModifica']}");
+                $attiSucceeded[] = $attiIdentifier;
+                (new \OpenPABootstrapItalia\Anac\ExportErrorTracker($attiIdentifier))->clear($attiRootObject);
             }
         } catch (\Exception $e) {
             eZDebug::writeError($e->getMessage(), 'anac_export.php: art.26-27-atti');
             $cli->error('anac_export: schema art.26-27-atti* fallito: ' . $e->getMessage());
+            foreach (array_diff([
+                \OpenPABootstrapItalia\Anac\Serializer\Art2627Serializer::SCHEMA_IDENTIFIER_ATTI_CONCESSIONE,
+                \OpenPABootstrapItalia\Anac\Serializer\Art2627Serializer::SCHEMA_IDENTIFIER_ATTO_REVOCA,
+                \OpenPABootstrapItalia\Anac\Serializer\Art2627Serializer::SCHEMA_IDENTIFIER_ATTI,
+            ], $attiSucceeded) as $failedIdentifier) {
+                recordAnacExportError($cli, $e, $failedIdentifier, isset($attiRootObject) ? $attiRootObject : $attiObject);
+            }
         }
     }
 }
@@ -1025,9 +1054,11 @@ function publishArt29(eZCLI $cli, array $schemaBindings)
         $asPublisher = new \OpenPABootstrapItalia\Anac\ExportPublisher($asIdentifier, $rootNodeId);
         $asTracking = $asPublisher->publishSingle($serializer->toCsvAs(), 'csv');
         $cli->notice("anac_export: schema {$asIdentifier} ok, ultima modifica {$asTracking['dataUltimaModifica']}");
+        (new \OpenPABootstrapItalia\Anac\ExportErrorTracker($asIdentifier))->clear($anchorObject);
     } catch (\Exception $e) {
         eZDebug::writeError($e->getMessage(), 'anac_export.php: art.29-as');
         $cli->error('anac_export: schema art.29-as fallito: ' . $e->getMessage());
+        recordAnacExportError($cli, $e, $asIdentifier, $anchorObject);
     }
 
     if ($preventivoAttribute !== null) {
@@ -1036,9 +1067,11 @@ function publishArt29(eZCLI $cli, array $schemaBindings)
             $prevPublisher = new \OpenPABootstrapItalia\Anac\ExportPublisher($prevIdentifier, $rootNodeId);
             $prevTracking = $prevPublisher->publishSingle($serializer->toCsvPreventivo(), 'csv');
             $cli->notice("anac_export: schema {$prevIdentifier} ok, ultima modifica {$prevTracking['dataUltimaModifica']}");
+            (new \OpenPABootstrapItalia\Anac\ExportErrorTracker($prevIdentifier))->clear($anchorObject);
         } catch (\Exception $e) {
             eZDebug::writeError($e->getMessage(), 'anac_export.php: art.29-PA-prev');
             $cli->error('anac_export: schema art.29-PA-prev fallito: ' . $e->getMessage());
+            recordAnacExportError($cli, $e, \OpenPABootstrapItalia\Anac\Serializer\Art29Serializer::SCHEMA_IDENTIFIER_PA_PREV, $anchorObject);
         }
     }
 
@@ -1048,9 +1081,11 @@ function publishArt29(eZCLI $cli, array $schemaBindings)
             $consPublisher = new \OpenPABootstrapItalia\Anac\ExportPublisher($consIdentifier, $rootNodeId);
             $consTracking = $consPublisher->publishSingle($serializer->toCsvConsuntivo(), 'csv');
             $cli->notice("anac_export: schema {$consIdentifier} ok, ultima modifica {$consTracking['dataUltimaModifica']}");
+            (new \OpenPABootstrapItalia\Anac\ExportErrorTracker($consIdentifier))->clear($anchorObject);
         } catch (\Exception $e) {
             eZDebug::writeError($e->getMessage(), 'anac_export.php: art.29-PA-cons');
             $cli->error('anac_export: schema art.29-PA-cons fallito: ' . $e->getMessage());
+            recordAnacExportError($cli, $e, \OpenPABootstrapItalia\Anac\Serializer\Art29Serializer::SCHEMA_IDENTIFIER_PA_CONS, $anchorObject);
         }
     }
 }

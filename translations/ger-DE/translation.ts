@@ -2683,7 +2683,7 @@ Sie werden vor allem dazu verwendet, die Qualität von Websites zu messen und zu
     </message>
     <message>
       <source>Export of files according to the ANAC publication schema.</source>
-      <translation>Täglicher Export der Daten gemäß dem ANAC-Veröffentlichungsschema.</translation>
+      <translation>Export der Daten gemäß dem ANAC-Veröffentlichungsschema.</translation>
     </message>
     <message>
       <source>Document type</source>
