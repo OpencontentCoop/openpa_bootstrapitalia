@@ -1516,8 +1516,8 @@ scegliendo un valore dall'autocomplete.
 qualunque ente reale (stessa trappola del ticket 32491, art.31). La lettura
 passa ora da `SolrQueryReader::fetchObjects()` (blocchi da 100 fino a
 esaurire i risultati, nessun tetto): il vecchio `limit 1000` scritto a mano
-avrebbe troncato un ente con piu' di 1000 atti. Senza `'Limitation' => []`
-(passato come terzo parametro dell'helper), `eZSolr::search()` applica la
+avrebbe troncato un ente con piu' di 1000 atti. Senza `'Limitation' => ['accessWord' => 'yes']`
+(passato come terzo parametro dell'helper; **non** `[]`, vedi sotto), `eZSolr::search()` applica la
 policy dell'utente corrente - il cron gira come Anonymous (nessun login
 esplicito in `cronjobs/anac_export.php`), il cui ruolo limita
 `content/read` ai soli `privacy.public`: i provvedimenti privati
@@ -1530,7 +1530,14 @@ Anche un `sort` esplicito (`publication_start_time`, poi `published` come
 tiebreaker) - senza, l'ordine dipende dall'ordine interno dell'indice
 Solr, che puo' cambiare a ogni reindicizzazione e generare una versione
 datata spuria nel CSV (l'hash di `ExportPublisher` include l'ordine delle
-righe). Test: `tests/test_art23_fetch_provvedimenti_more_than_default_limit.php`.
+righe). **`Limitation => []` non basta**: ezfind con un array vuoto non applica il
+filtro di policy (`accessWord` = yes), ma `eZSolrExternalDataAware::search()`
+(`classes/extraindex/`) scarta comunque ogni risultato che l'utente corrente
+non puo' leggere (`can_read`) a meno che `Limitation` contenga la chiave
+`accessWord` - con `[]` un visitatore anonimo non vedeva i provvedimenti non
+pubblici, che devono restare in elenco (tabella live senza link, export senza
+file/allegati). Serve `['accessWord' => 'yes']`. Test:
+`tests/test_art23_fetch_provvedimenti_more_than_default_limit.php`.
 
 **`hideContentWithRedirect()`: guardia sui figli** - se una delle due
 pagine legacy ha figli reali nell'albero (`childrenCount(false) > 0`), lo

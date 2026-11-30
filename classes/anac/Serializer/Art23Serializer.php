@@ -180,11 +180,18 @@ class Art23Serializer
         $tagIds = array_keys($tagMap);
         $query = 'classes [document] and raw[subattr_document_type___tag_ids____si] in [' . implode(',', $tagIds) . '] and subtree [' . $rootNodeId . ']'
             . ' sort [publication_start_time=>desc, published=>desc]';
-        // `Limitation` vuoto: vedi il commento sopra (il cron gira come Anonymous).
+        // `Limitation => accessWord yes`, NON un array vuoto: ezfind con un array
+        // vuoto non applica il filtro di policy, ma
+        // eZSolrExternalDataAware::search() (estensione di questo progetto)
+        // scarta comunque ogni risultato che l'utente corrente non puo'
+        // leggere (`can_read`) a meno che `Limitation` contenga `accessWord`
+        // - quindi con `[]` un visitatore anonimo (cron, pagina pubblica)
+        // non vedeva i provvedimenti non pubblici, che invece devono restare
+        // in elenco senza link (ticket sulla pagina Provvedimenti).
         $objects = \OpenPABootstrapItalia\Anac\SolrQueryReader::fetchObjects(
             $query,
             \OpenPABootstrapItalia\Anac\SolrQueryReader::PAGE_SIZE,
-            ['Limitation' => []]
+            ['Limitation' => ['accessWord' => 'yes']]
         );
 
         $rows = [];
