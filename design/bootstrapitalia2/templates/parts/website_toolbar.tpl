@@ -320,6 +320,8 @@
                                     <li><span class="divider"></span></li>
                                 {/if}
 
+                                {include uri='design:parts/websitetoolbar/csv_safe_import.tpl'}
+
                                 {include uri='design:parts/websitetoolbar/openpa_menu.tpl'}
 
                                 {if is_set($content_object.id)}
@@ -661,5 +663,7 @@
         </ul>
     </nav>
 </form>
+
+{include uri='design:parts/websitetoolbar/csv_safe_import_modal.tpl'}
 
 {/if}
