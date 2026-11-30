@@ -30,6 +30,8 @@ class LiveRenderingRegistry
         'art.13-rif' => [PageRiferimentiContattiProvider::class, 'getRiferimentiContattiRowsJson'],
         'art.31-oiv' => [PageArt31DocumentiProvider::class, 'getOivRowsJson'],
         'art.31-or' => [PageArt31DocumentiProvider::class, 'getOrganiDiRevisioneRowsJson'],
+        'art.23-org' => [PageProvvedimentiProvider::class, 'getOrganiRowsJson'],
+        'art.23-altra-tipologia' => [PageProvvedimentiProvider::class, 'getDirigentiRowsJson'],
     ];
 
     /**
@@ -47,6 +49,8 @@ class LiveRenderingRegistry
         'art.13-rif' => 'online_contact_point',
         'art.31-oiv' => 'document',
         'art.31-or' => 'document',
+        'art.23-org' => 'document',
+        'art.23-altra-tipologia' => 'document',
     ];
 
     /**
