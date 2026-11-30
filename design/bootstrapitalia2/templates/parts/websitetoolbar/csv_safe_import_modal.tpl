@@ -10,7 +10,7 @@
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="csv-safe-import-title">{'Caricamento massivo da file'|i18n( 'bootstrapitalia/csvimport' )}</h5>
+                <h5 class="modal-title" id="csv-safe-import-title">{'Bulk upload from file'|i18n( 'bootstrapitalia/csvimport' )}</h5>
                 <button type="button" class="close" data-dismiss="modal" data-bs-dismiss="modal" aria-label="{'Close'|i18n( 'bootstrapitalia' )}" title="{'Close'|i18n( 'bootstrapitalia' )}">
                     <span aria-hidden="true">×</span>
                 </button>

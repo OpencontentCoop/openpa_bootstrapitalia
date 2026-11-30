@@ -548,7 +548,7 @@ Interfaccia dell'import sicuro di `occsvimport` (logica, viste JSON, permessi, c
 - **Permesso: `safe_import`, non `import`.** Con `csvimport/*` si aprirebbero anche le viste legacy, che non fanno controlli. Nei template il parametro del fetch si chiama `function`: `fetch('user','has_access_to',hash('module','csvimport','function','safe_import'))`.
 - **Stile dai componenti del tema**, niente CSS nuovo: `form-group cmp-input`, `btn btn-primary`, `select-wrapper`. Il campo file è un `input` nascosto con un vero `btn btn-primary` e il nome del file accanto.
 - **Rete:** tutte le chiamate vanno a `/csvimport/*` e rispondono JSON; le scritture mandano il token letto da `input[name=ezxform_token]` nell'header `X-CSRF-Token`.
-- **Etichette:** contesto i18n `bootstrapitalia/csvimport`. Quelle nuove (comprese `choose_file` e `no_file`) vanno inserite in `translations/untranslated/translation.ts` e tradotte de/en su POEditor (vedi la sezione i18n sopra). I messaggi di errore dei controlli sono invece in italiano nel catalogo di `occsvimport`.
+- **Etichette:** contesto i18n `bootstrapitalia/csvimport` (56 stringhe). Le **sorgenti nei template sono in inglese** (come nel resto del progetto) e le traduzioni it/de/en stanno nei `.ts` e su POEditor (caricate a mano via API, tag `openpa_bootstrapitalia`; il tedesco è da far rivedere a chi lo parla). I messaggi di errore dei controlli ("Riga 3 · …") sono invece in italiano nel catalogo di `occsvimport` e non sono tradotti. Per una etichetta nuova: sorgente inglese nel template, blocco nei quattro `.ts`, termine e traduzioni su POEditor.
 - **Dopo aver modificato il JS in locale** il browser può servire la copia vecchia da Varnish: `varnishadm ban "req.url ~ csvsafeimport"` e ricarica forzata.
 
 ---

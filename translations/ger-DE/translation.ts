@@ -2706,4 +2706,231 @@ Sie werden vor allem dazu verwendet, die Qualität von Websites zu messen und zu
       <translation>Amt ohne Führungsauftrag</translation>
     </message>
   </context>
+  <context>
+    <name>bootstrapitalia/csvimport</name>
+    <message>
+      <source>Bulk upload from file</source>
+      <translation>Massenupload aus Datei</translation>
+    </message>
+    <message>
+      <source>Close</source>
+      <translation>Schließen</translation>
+    </message>
+    <message>
+      <source>What do you want to upload</source>
+      <translation>Was möchten Sie hochladen</translation>
+    </message>
+    <message>
+      <source>1. Prepare the file</source>
+      <translation>1. Datei vorbereiten</translation>
+    </message>
+    <message>
+      <source>Use the template: it already has the right headers and an example row. Columns marked with * are required. Separate columns with a semicolon (;) and save as UTF-8.</source>
+      <translation>Verwenden Sie die Vorlage: Sie enthält bereits die richtigen Spaltenüberschriften und eine Beispielzeile. Mit * markierte Spalten sind Pflichtfelder. Trennen Sie die Spalten mit einem Semikolon (;) und speichern Sie die Datei als UTF-8.</translation>
+    </message>
+    <message>
+      <source>Download the template (CSV)</source>
+      <translation>Vorlage herunterladen (CSV)</translation>
+    </message>
+    <message>
+      <source>Allowed values for</source>
+      <translation>Zulässige Werte für</translation>
+    </message>
+    <message>
+      <source>Lists of allowed values</source>
+      <translation>Listen der zulässigen Werte</translation>
+    </message>
+    <message>
+      <source>In these columns the value must be one already present on the site. Download the list and copy the right value.</source>
+      <translation>In diesen Spalten muss der Wert einer der bereits auf der Website vorhandenen sein. Laden Sie die Liste herunter und kopieren Sie den richtigen Wert.</translation>
+    </message>
+    <message>
+      <source>2. Choose the file</source>
+      <translation>2. Datei auswählen</translation>
+    </message>
+    <message>
+      <source>CSV file</source>
+      <translation>CSV-Datei</translation>
+    </message>
+    <message>
+      <source>Choose the file</source>
+      <translation>Datei auswählen</translation>
+    </message>
+    <message>
+      <source>No file selected</source>
+      <translation>Keine Datei ausgewählt</translation>
+    </message>
+    <message>
+      <source>Maximum %rows rows and %mb MB per file. If the file is larger, split it and upload it in parts.</source>
+      <translation>Höchstens %rows Zeilen und %mb MB pro Datei. Ist die Datei größer, teilen Sie sie und laden Sie sie in Teilen hoch.</translation>
+    </message>
+    <message>
+      <source>%n rows in the file (maximum %max)</source>
+      <translation>%n Zeilen in der Datei (maximal %max)</translation>
+    </message>
+    <message>
+      <source>The file has about %n rows: the maximum is %max. Split it into %files files of at most %max rows and upload them one after the other (repeat the header row in each).</source>
+      <translation>Die Datei hat etwa %n Zeilen: das Maximum ist %max. Teilen Sie sie in %files Dateien mit höchstens %max Zeilen und laden Sie sie nacheinander hoch (wiederholen Sie die Kopfzeile in jeder Datei).</translation>
+    </message>
+    <message>
+      <source>The file is %mb MB: the maximum is %max MB. Split it into several files.</source>
+      <translation>Die Datei ist %mb MB groß: das Maximum ist %max MB. Teilen Sie sie in mehrere Dateien.</translation>
+    </message>
+    <message>
+      <source>or</source>
+      <translation>oder</translation>
+    </message>
+    <message>
+      <source>Link to a Google Sheets spreadsheet (shared with "anyone with the link")</source>
+      <translation>Link zu einer Google-Tabelle (freigegeben für „Jeder mit dem Link“)</translation>
+    </message>
+    <message>
+      <source>Check the file</source>
+      <translation>Datei prüfen</translation>
+    </message>
+    <message>
+      <source>Checking…</source>
+      <translation>Prüfung läuft…</translation>
+    </message>
+    <message>
+      <source>Choose a file or paste the link to a spreadsheet.</source>
+      <translation>Wählen Sie eine Datei oder fügen Sie den Link zu einer Tabelle ein.</translation>
+    </message>
+    <message>
+      <source>Errors to fix: nothing has been imported</source>
+      <translation>Zu korrigierende Fehler: es wurde nichts importiert</translation>
+    </message>
+    <message>
+      <source>Row</source>
+      <translation>Zeile</translation>
+    </message>
+    <message>
+      <source>What to fix</source>
+      <translation>Was zu korrigieren ist</translation>
+    </message>
+    <message>
+      <source>more errors: download the file with the errors marked</source>
+      <translation>weitere Fehler: Laden Sie die Datei mit den markierten Fehlern herunter</translation>
+    </message>
+    <message>
+      <source>Download the file with the errors marked</source>
+      <translation>Datei mit markierten Fehlern herunterladen</translation>
+    </message>
+    <message>
+      <source>Choose another file</source>
+      <translation>Andere Datei auswählen</translation>
+    </message>
+    <message>
+      <source>Warnings (they do not block the import)</source>
+      <translation>Hinweise (sie blockieren den Import nicht)</translation>
+    </message>
+    <message>
+      <source>The file is ready</source>
+      <translation>Die Datei ist bereit</translation>
+    </message>
+    <message>
+      <source>1 item will be created</source>
+      <translation>Es wird 1 Inhalt erstellt</translation>
+    </message>
+    <message>
+      <source>%n items will be created</source>
+      <translation>Es werden %n Inhalte erstellt</translation>
+    </message>
+    <message>
+      <source>1 item already present will be skipped</source>
+      <translation>1 bereits vorhandener Inhalt wird übersprungen</translation>
+    </message>
+    <message>
+      <source>%n items already present will be skipped</source>
+      <translation>%n bereits vorhandene Inhalte werden übersprungen</translation>
+    </message>
+    <message>
+      <source>To be created</source>
+      <translation>Werden erstellt</translation>
+    </message>
+    <message>
+      <source>Already present, skipped</source>
+      <translation>Bereits vorhanden, übersprungen</translation>
+    </message>
+    <message>
+      <source>Preview of the first rows, as citizens will see them</source>
+      <translation>Vorschau der ersten Zeilen, wie sie Bürgerinnen und Bürger sehen werden</translation>
+    </message>
+    <message>
+      <source>Import</source>
+      <translation>Importieren</translation>
+    </message>
+    <message>
+      <source>items</source>
+      <translation>Inhalte</translation>
+    </message>
+    <message>
+      <source>item</source>
+      <translation>Inhalt</translation>
+    </message>
+    <message>
+      <source>All the rows in the file are already present: there is nothing to import.</source>
+      <translation>Alle Zeilen der Datei sind bereits vorhanden: es gibt nichts zu importieren.</translation>
+    </message>
+    <message>
+      <source>See recent uploads</source>
+      <translation>Letzte Uploads anzeigen</translation>
+    </message>
+    <message>
+      <source>New upload</source>
+      <translation>Neuer Upload</translation>
+    </message>
+    <message>
+      <source>No recent uploads.</source>
+      <translation>Keine aktuellen Uploads.</translation>
+    </message>
+    <message>
+      <source>Import started</source>
+      <translation>Import gestartet</translation>
+    </message>
+    <message>
+      <source>You can follow the status below: it updates by itself</source>
+      <translation>Den Status können Sie unten verfolgen: er aktualisiert sich selbst</translation>
+    </message>
+    <message>
+      <source>Recent uploads</source>
+      <translation>Letzte Uploads</translation>
+    </message>
+    <message>
+      <source>Move the created items to the trash</source>
+      <translation>Erstellte Inhalte in den Papierkorb verschieben</translation>
+    </message>
+    <message>
+      <source>The items created by this upload will be moved to the trash (those modified afterwards, or with other items added below them, are not touched). They can be restored from the trash. Continue?</source>
+      <translation>Die durch diesen Upload erstellten Inhalte werden in den Papierkorb verschoben (nachträglich geänderte oder mit darunter hinzugefügten Inhalten werden nicht angetastet). Sie können aus dem Papierkorb wiederhergestellt werden. Fortfahren?</translation>
+    </message>
+    <message>
+      <source>Resume</source>
+      <translation>Fortsetzen</translation>
+    </message>
+    <message>
+      <source>Moving to the trash…</source>
+      <translation>Verschieben in den Papierkorb…</translation>
+    </message>
+    <message>
+      <source>The operation was interrupted. You can resume it: it will restart from where it stopped, without redoing what has already been moved.</source>
+      <translation>Der Vorgang wurde unterbrochen. Sie können ihn fortsetzen: Er beginnt dort, wo er aufgehört hat, ohne bereits Verschobenes erneut zu verarbeiten.</translation>
+    </message>
+    <message>
+      <source>Yes, move to the trash</source>
+      <translation>Ja, in den Papierkorb verschieben</translation>
+    </message>
+    <message>
+      <source>No</source>
+      <translation>Nein</translation>
+    </message>
+    <message>
+      <source>I cannot reach the site or the session has expired. Reload the page and try again.</source>
+      <translation>Die Website ist nicht erreichbar oder die Sitzung ist abgelaufen. Laden Sie die Seite neu und versuchen Sie es erneut.</translation>
+    </message>
+    <message>
+      <source>Refresh the page to see the new items</source>
+      <translation>Aktualisieren Sie die Seite, um die neuen Inhalte zu sehen</translation>
+    </message>
+  </context>
 </TS>

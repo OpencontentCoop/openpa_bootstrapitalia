@@ -2502,4 +2502,231 @@
       <translation type="unfinished"/>
     </message>
   </context>
+  <context>
+    <name>bootstrapitalia/csvimport</name>
+    <message>
+      <source>Bulk upload from file</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Close</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>What do you want to upload</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>1. Prepare the file</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Use the template: it already has the right headers and an example row. Columns marked with * are required. Separate columns with a semicolon (;) and save as UTF-8.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Download the template (CSV)</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Allowed values for</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Lists of allowed values</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>In these columns the value must be one already present on the site. Download the list and copy the right value.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>2. Choose the file</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>CSV file</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Choose the file</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>No file selected</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Maximum %rows rows and %mb MB per file. If the file is larger, split it and upload it in parts.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>%n rows in the file (maximum %max)</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>The file has about %n rows: the maximum is %max. Split it into %files files of at most %max rows and upload them one after the other (repeat the header row in each).</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>The file is %mb MB: the maximum is %max MB. Split it into several files.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>or</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Link to a Google Sheets spreadsheet (shared with "anyone with the link")</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Check the file</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Checking…</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Choose a file or paste the link to a spreadsheet.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Errors to fix: nothing has been imported</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Row</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>What to fix</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>more errors: download the file with the errors marked</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Download the file with the errors marked</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Choose another file</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Warnings (they do not block the import)</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>The file is ready</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>1 item will be created</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>%n items will be created</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>1 item already present will be skipped</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>%n items already present will be skipped</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>To be created</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Already present, skipped</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Preview of the first rows, as citizens will see them</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Import</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>items</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>item</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>All the rows in the file are already present: there is nothing to import.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>See recent uploads</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>New upload</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>No recent uploads.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Import started</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>You can follow the status below: it updates by itself</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Recent uploads</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Move the created items to the trash</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>The items created by this upload will be moved to the trash (those modified afterwards, or with other items added below them, are not touched). They can be restored from the trash. Continue?</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Resume</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Moving to the trash…</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>The operation was interrupted. You can resume it: it will restart from where it stopped, without redoing what has already been moved.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Yes, move to the trash</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>No</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>I cannot reach the site or the session has expired. Reload the page and try again.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Refresh the page to see the new items</source>
+      <translation type="unfinished"/>
+    </message>
+  </context>
 </TS>
