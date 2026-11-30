@@ -533,6 +533,26 @@ Controparte lato content model/installer: `installer/modules/trasparenza-c1/CLAU
 
 ---
 
+## Caricamento massivo da file (UI dell'import CSV sicuro)
+
+Interfaccia dell'import sicuro di `occsvimport` (logica, viste JSON, permessi, configurazione: vedi `extension/occsvimport/CLAUDE.md`). Qui c'è solo la parte grafica, nella toolbar del backend.
+
+| File | Ruolo |
+|---|---|
+| `design/bootstrapitalia2/templates/parts/websitetoolbar/csv_safe_import.tpl` | voce «Caricamento massivo da file» nel menu «Altro»; contiene anche le etichette (`data-l`) per il JS |
+| `design/bootstrapitalia2/templates/parts/websitetoolbar/csv_safe_import_modal.tpl` | markup del modale (spostato dal JS su `document.body`) |
+| `design/bootstrapitalia2/javascript/jquery.csvsafeimport.js` | logica del modale: Controlla, Conferma, avanzamento, annullamento |
+| `design/bootstrapitalia2/templates/parts/website_toolbar.tpl` | include i due template sopra |
+
+- **Spento di default.** La voce compare solo se `csvimport.ini [SafeImport] EnabledClasses` non è vuoto **e** l'utente ha la funzione `csvimport/safe_import`; poi il JS la mostra solo se il nodo corrente ha davvero un tipo caricabile (endpoint `csvimport/classes`). Nessun effetto sui siti che non la abilitano.
+- **Permesso: `safe_import`, non `import`.** Con `csvimport/*` si aprirebbero anche le viste legacy, che non fanno controlli. Nei template il parametro del fetch si chiama `function`: `fetch('user','has_access_to',hash('module','csvimport','function','safe_import'))`.
+- **Stile dai componenti del tema**, niente CSS nuovo: `form-group cmp-input`, `btn btn-primary`, `select-wrapper`. Il campo file è un `input` nascosto con un vero `btn btn-primary` e il nome del file accanto.
+- **Rete:** tutte le chiamate vanno a `/csvimport/*` e rispondono JSON; le scritture mandano il token letto da `input[name=ezxform_token]` nell'header `X-CSRF-Token`.
+- **Etichette:** contesto i18n `bootstrapitalia/csvimport`. Quelle nuove (comprese `choose_file` e `no_file`) vanno inserite in `translations/untranslated/translation.ts` e tradotte de/en su POEditor (vedi la sezione i18n sopra). I messaggi di errore dei controlli sono invece in italiano nel catalogo di `occsvimport`.
+- **Dopo aver modificato il JS in locale** il browser può servire la copia vecchia da Varnish: `varnishadm ban "req.url ~ csvsafeimport"` e ricarica forzata.
+
+---
+
 ## File rilevanti
 
 | File | Ruolo |
