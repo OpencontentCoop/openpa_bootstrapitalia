@@ -359,7 +359,14 @@ class Art23Serializer
         return $this->toCsvGruppo($this->getDirigenti($provvedimenti));
     }
 
-    private function isPublic(\eZContentObject $object)
+    /**
+     * @return bool true se il Documento e' in stato `privacy.public` adesso.
+     *         Un provvedimento che ha raggiunto la fine della pubblicazione
+     *         (stato privato/scaduto) resta elencato, ma senza accesso al
+     *         documento: serve sia all'export (niente provvedimento/allegati)
+     *         sia alla tabella live (niente link, vedi PageProvvedimentiProvider).
+     */
+    public function isPublic(\eZContentObject $object)
     {
         $publicStates = \OpenPABase::initStateGroup('privacy', ['public']);
         $publicStateId = (int)$publicStates['privacy.public']->attribute('id');
