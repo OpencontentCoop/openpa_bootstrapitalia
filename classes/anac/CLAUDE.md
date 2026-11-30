@@ -1304,32 +1304,22 @@ Conseguenze concrete, non ovvie:
   nel codice (decisione esplicita, non un gap dimenticato) - non retrofittata
   da art.23, che invece valida automaticamente (vedi `JsonSchemaValidator`
   sotto, sezione "art. 23").
-- **Rendering live: ancora lento su una pagina con più schemi, nonostante il
-  fix dell'11 novembre** (riprodotto il 19 novembre su buglianoqa: 75,98s
-  colpendo l'app direttamente, bypassando Varnish - stesso ordine di
-  grandezza di prima del fix, con il codice del fix verificato presente
-  byte-per-byte sul container in esecuzione). `getLiveRenderingBlocks()`
-  (`content_trasparenza.php`) cicla su ogni schema dichiarato dalla pagina e
-  chiama `LiveRenderingRegistry::render($schema)` per ciascuno; quel metodo
-  fa `new $providerClass()` ad ogni chiamata, e sia
-  `PageArticolazioneUfficiProvider` sia `PageRiferimentiContattiProvider`
-  creano al loro interno un `new Art13Serializer()` non condiviso. La
-  pagina "Articolazione degli uffici" dichiara tipicamente tre schemi con
-  un fornitore live registrato (`art.13-op`, `art.13-oa`, `art.13-rif`): la
-  cache di memoizzazione introdotta l'11 novembre (`$ufficiFigliCache`,
-  vedi sopra "memoizzato per id di organo") vive dentro UNA istanza di
-  `Art13Serializer`, quindi elimina la ri-visita di radici duplicate
-  **dentro** il calcolo di un singolo schema, ma non è mai condivisa **tra**
-  i 2-3 schemi della stessa pagina - l'intero albero organizzativo viene
-  riattraversato da zero 2-3 volte per singola richiesta. Il fix dell'11
-  novembre ha eliminato la crescita esponenziale (radici duplicate), non
-  questa ridondanza lineare cross-schema - su un tenant con un albero reale
-  grande (al netto dei duplicati) il costo ripetuto 2-3 volte può comunque
-  sommare a circa un minuto. **Non ancora confermato con un profiling per
-  singolo schema** (ipotesi di codice, non misurata riga per riga) - prima
-  di un fix (es. un'istanza di `Art13Serializer` condivisa per richiesta tra
-  i provider), verificare il timing isolato di ciascuno dei 2-3 schemi su
-  buglianoqa.
+- **Rendering live "Articolazione degli uffici" (art.13-op/oa/rif): costo
+  per ufficio**. Misurato in locale: circa 22 ms per ufficio per ogni
+  visita (responsabile 11 ms via `OpenPARoles`, una ricerca Solr per i figli
+  8 ms, testo delle competenze 2 ms, URL 1 ms), moltiplicato per tre tabelle
+  e per il numero di uffici: su un tenant con molte organizzazioni di prova la
+  pagina superava i 60 secondi (taglio di traefik/Varnish, risposta 503).
+  Interventi: (1) un'unica istanza di `Art13Serializer` per richiesta
+  (`Art13Serializer::shared()`, usata dai fornitori) cosi' le tre tabelle
+  condividono cache e mappa dei figli; (2) i figli di ogni ufficio non si
+  cercano piu' con una query Solr per organo: `getChildIdsByParent()` costruisce
+  una volta sola la mappa padre => figli con una query Solr che restituisce
+  solo gli id delle strutture amministrative (`SolrQueryReader::fetchIds()`) piu'
+  una query SQL sulle relazioni `hold_employment`, caricando gli oggetti solo
+  per gli uffici visitati. L'output e' identico a prima; i figli sono ordinati
+  per id. Il responsabile (`OpenPARoles`) non e' stato toccato: una ricerca per
+  ufficio, con i suoi filtri e ordinamenti.
 
 ## art. 23 - Provvedimenti amministrativi (cms#489), solo C1
 
@@ -1487,6 +1477,32 @@ whole-branch. La colonna Data della tabella ordina su un valore `sort`/
 `type` ortogonale (timestamp), non sulla stringa `gg/mm/aaaa` - altrimenti
 DataTables la tratterebbe come testo (ordine per giorno del mese, non
 cronologico).
+
+**Scalabilita' (migliaia di provvedimenti) - due meccanismi distinti**:
+`fetchProvvedimenti()` conserva un `eZContentObject` per riga (circa 245 KB
+con gli attributi): oltre circa 2.000 atti si supera `memory_limit` (512 MB)
+e a 10.000 servono 2-3 GB e oltre un minuto, sia nella pagina sia nel cron.
+- **Tabella nella pagina: paginazione lato server.** Gli schemi in
+  `LiveRenderingRegistry::SERVER_SIDE_GROUPS` (`art.23-org`,
+  `art.23-altra-tipologia`) non incorporano righe: la pagina contiene solo le
+  opzioni dei filtri (faccette Solr, `Art23Serializer::getFilterOptions()`) e
+  DataTables in modalita' `serverSide` chiede ogni pagina alla view
+  `anac_export/live_rows` (stessa funzione di permesso di `file`, quindi
+  accessibile all'utente Anonymous). `Art23Serializer::searchPage()` traduce
+  in Solr filtri (tipologia, ufficio per id, anno, periodo), ricerca testuale
+  (parole tutte obbligatorie, testo ripulito da ogni carattere che potrebbe
+  alterare la query), ordinamento (solo Data e Oggetto; le altre colonne non
+  sono ordinabili) e paginazione: costo proporzionale alla pagina, non agli
+  atti. Il filtro per data usa `publication_start_time` e, solo se la classe
+  `document` ha `act_date` (modulo albo-pretorio), anche quello, in unione.
+  **Attenzione**: il testo libero va passato come PRIMO ARGOMENTO di
+  `eZSolr::search()`; la clausola `q = '...'` del linguaggio di query viene
+  ignorata.
+- **Export del cron: righe semplici a blocchi.** `fetchProvvedimentiPerExport()`
+  legge con `SolrQueryReader::eachObject()` e trasforma ogni documento subito in
+  una riga semplice (provvedimento/allegati gia' risolti, chiave `riga`),
+  scartando l'oggetto: memoria costante (circa 5 KB per riga). Stesso CSV e
+  stesso JSON di prima (test `test_art23_export_rows_streaming.php`).
 
 **Filtro "Periodo" (Dal/Al)**: filtra su `dataTimestamp` (la stessa data
 mostrata in colonna "Data" - `act_date`/`data_di_firma`, fallback a

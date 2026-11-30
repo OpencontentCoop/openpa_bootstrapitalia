@@ -24,6 +24,23 @@ class LiveRenderingRegistry
      * schema ANAC => [classe fornitore, nome del metodo che restituisce il
      * JSON di righe gia' pronto per l'incorporamento sicuro in pagina].
      */
+    /**
+     * Schemi la cui tabella live e' servita a pagine dal server (DataTables
+     * serverSide, vedi PageProvvedimentiProvider::getTablePageJson() e la view
+     * anac_export/live_rows) invece di incorporare tutte le righe nella
+     * pagina: con migliaia di atti la tabella incorporata esaurirebbe memoria
+     * e tempo. schema => gruppo del serializer.
+     */
+    const SERVER_SIDE_GROUPS = [
+        'art.23-org' => 'organi',
+        'art.23-altra-tipologia' => 'dirigenti',
+    ];
+
+    public static function isServerSide($schemaIdentifier)
+    {
+        return isset(self::SERVER_SIDE_GROUPS[$schemaIdentifier]);
+    }
+
     const PROVIDERS = [
         'art.13-op' => [PageArticolazioneUfficiProvider::class, 'getOrganiPoliticiRowsJson'],
         'art.13-oa' => [PageArticolazioneUfficiProvider::class, 'getOrganiAmministrativiRowsJson'],

@@ -68,6 +68,46 @@ class ObjectHandlerServiceContentTrasparenza extends ObjectHandlerServiceBase
     }
 
     /**
+     * Quante versioni precedenti di ciascun export si elencano in pagina.
+     * Lo storico cresce a ogni pubblicazione e non ha limite: in pagina si
+     * mostrano solo le ultime. I file delle versioni piu' vecchie restano
+     * sul server e raggiungibili dal loro indirizzo (la Guida Online ANAC
+     * chiede che le versioni precedenti "restino accessibili", non un elenco
+     * completo in pagina).
+     */
+    const MAX_PREVIOUS_VERSIONS = 5;
+
+    /**
+     * Tiene la versione corrente e al massimo $max versioni precedenti (le piu'
+     * recenti, nell'ordine ricevuto: ExportPublisher::getVersions() le da dalla
+     * piu' recente).
+     *
+     * @param array $versions elenco di getVersions(), ciascuna con 'isLatest'
+     * @return array {versions: array, truncated: bool} truncated e' true se ne
+     *         sono state scartate
+     */
+    public static function limitPreviousVersions(array $versions, $max)
+    {
+        $kept = [];
+        $previous = 0;
+        $truncated = false;
+        foreach ($versions as $version) {
+            if (!empty($version['isLatest'])) {
+                $kept[] = $version;
+                continue;
+            }
+            if ($previous < (int)$max) {
+                $kept[] = $version;
+                $previous++;
+            } else {
+                $truncated = true;
+            }
+        }
+
+        return ['versions' => $kept, 'truncated' => $truncated];
+    }
+
+    /**
      * Export ANAC (#479, discoverability): elenco degli schemi che QUESTA
      * pagina espone (via schema_pubblicazione, vedi SchemaPubblicazioneLookup)
      * gia' pubblicati almeno una volta (con url dell'ultima versione e
@@ -149,6 +189,7 @@ class ObjectHandlerServiceContentTrasparenza extends ObjectHandlerServiceBase
                 'last_modified' => null,
                 'last_modified_time' => null,
                 'versions' => [],
+                'versions_truncated' => false,
                 'show_subtitle' => false,
             ];
 
@@ -180,7 +221,9 @@ class ObjectHandlerServiceContentTrasparenza extends ObjectHandlerServiceBase
                 $export['latest_urls'] = $versions[0]['urls'];
                 $export['last_modified'] = $versions[0]['dataUltimaModifica'];
                 $export['last_modified_time'] = $tracking['oraUltimaModifica'] ?? null;
-                $export['versions'] = $versions;
+                $limited = self::limitPreviousVersions($versions, self::MAX_PREVIOUS_VERSIONS);
+                $export['versions'] = $limited['versions'];
+                $export['versions_truncated'] = $limited['truncated'];
                 $export['show_subtitle'] = \SchemaPubblicazioneLookup::shouldShowExportSubtitle($schema);
             }
 
@@ -370,13 +413,45 @@ class ObjectHandlerServiceContentTrasparenza extends ObjectHandlerServiceBase
         $schemasToHideIfEmpty = (array)OpenPAINI::variable('Trasparenza', 'HideLiveRenderingBlockIfEmpty', []);
 
         $blocks = [];
+        $errors = [];
+        $isLoggedIn = !eZUser::currentUser()->isAnonymous();
         foreach ($schemas as $schema) {
             if (!\OpenPABootstrapItalia\Anac\LiveRenderingRegistry::hasProvider($schema)) {
                 continue;
             }
 
-            $rowsJson = \OpenPABootstrapItalia\Anac\LiveRenderingRegistry::render($schema);
-            if (in_array($schema, $schemasToHideIfEmpty, true) && empty(json_decode($rowsJson, true))) {
+            // Un errore nel calcolo di UNA tabella (dato inatteso, tassonomia
+            // mancante...) non deve mandare in errore 500 l'intera pagina
+            // pubblica: si registra nei log e, solo per gli utenti loggati,
+            // si mostra l'errore al posto della tabella (stesso criterio del
+            // banner errori degli export, vedi ExportErrorTracker). Il
+            // visitatore anonimo non vede ne' la tabella ne' un messaggio.
+            $serverSide = \OpenPABootstrapItalia\Anac\LiveRenderingRegistry::isServerSide($schema);
+            $filtersJson = null;
+            try {
+                if ($serverSide) {
+                    // Tabella a pagine servite dal server (view
+                    // anac_export/live_rows): in pagina non si incorporano
+                    // righe, solo le opzioni dei filtri (faccette Solr, costo
+                    // costante).
+                    $rowsJson = '[]';
+                    $filtersJson = (new \OpenPABootstrapItalia\Anac\PageProvvedimentiProvider())
+                        ->getFilterOptionsJson(\OpenPABootstrapItalia\Anac\LiveRenderingRegistry::SERVER_SIDE_GROUPS[$schema]);
+                } else {
+                    $rowsJson = \OpenPABootstrapItalia\Anac\LiveRenderingRegistry::render($schema);
+                }
+            } catch (\Throwable $e) {
+                eZDebug::writeError($schema . ': ' . $e->getMessage(), __METHOD__);
+                if ($isLoggedIn) {
+                    $errors[] = [
+                        'schema' => $schema,
+                        'title' => $this->getLiveRenderingBlockTitle($schema),
+                        'message' => $e->getMessage(),
+                    ];
+                }
+                continue;
+            }
+            if (!$serverSide && in_array($schema, $schemasToHideIfEmpty, true) && empty(json_decode($rowsJson, true))) {
                 continue;
             }
 
@@ -384,17 +459,20 @@ class ObjectHandlerServiceContentTrasparenza extends ObjectHandlerServiceBase
                 'schema' => $schema,
                 'title' => $this->getLiveRenderingBlockTitle($schema),
                 'rows_json' => $rowsJson,
+                'server_side' => $serverSide,
+                'filters_json' => $filtersJson,
                 'dom_id' => preg_replace('/[^a-z0-9]+/', '-', strtolower($schema)),
                 'column_labels' => $this->getOrganizationFieldLabels(),
             ];
         }
 
-        if (empty($blocks)) {
+        if (empty($blocks) && empty($errors)) {
             return false;
         }
 
         return [
             'blocks' => $blocks,
+            'errors' => $errors,
         ];
     }
 

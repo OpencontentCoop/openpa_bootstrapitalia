@@ -176,49 +176,318 @@ class Art23Serializer
             return [];
         }
 
-        $rootNodeId = (int)\eZINI::instance('content.ini')->variable('NodeSettings', 'RootNode');
-        $tagIds = array_keys($tagMap);
-        $query = 'classes [document] and raw[subattr_document_type___tag_ids____si] in [' . implode(',', $tagIds) . '] and subtree [' . $rootNodeId . ']'
-            . ' sort [publication_start_time=>desc, published=>desc]';
-        // `Limitation => accessWord yes`, NON un array vuoto: ezfind con un array
-        // vuoto non applica il filtro di policy, ma
-        // eZSolrExternalDataAware::search() (estensione di questo progetto)
-        // scarta comunque ogni risultato che l'utente corrente non puo'
-        // leggere (`can_read`) a meno che `Limitation` contenga `accessWord`
-        // - quindi con `[]` un visitatore anonimo (cron, pagina pubblica)
-        // non vedeva i provvedimenti non pubblici, che invece devono restare
-        // in elenco senza link (ticket sulla pagina Provvedimenti).
         $objects = \OpenPABootstrapItalia\Anac\SolrQueryReader::fetchObjects(
-            $query,
+            $this->buildProvvedimentiQuery($tagMap),
             \OpenPABootstrapItalia\Anac\SolrQueryReader::PAGE_SIZE,
-            ['Limitation' => ['accessWord' => 'yes']]
+            self::SEARCH_PARAMS
         );
 
         $rows = [];
         foreach ($objects as $object) {
-            $dataMap = $object->fetchDataMap(false, \SchemaPubblicazioneLookup::EXPORT_LANGUAGE);
-            if (!isset($dataMap['document_type'])) {
+            $classification = $this->classifyProvvedimento($object, $tagMap);
+            if ($classification === null) {
                 continue;
             }
-            $tags = $dataMap['document_type']->content();
-            if (!$tags instanceof \eZTags) {
-                continue;
-            }
-            foreach ($tags->attribute('tags') as $tag) {
-                $tagId = (int)$tag->attribute('id');
-                if (!isset($tagMap[$tagId])) {
-                    continue;
-                }
-                $rows[] = [
-                    'object' => $object,
-                    'denominazione' => $tagMap[$tagId]['denominazione'],
-                    'group' => $tagMap[$tagId]['group'],
-                ];
-                break;
-            }
+            $rows[] = [
+                'object' => $object,
+                'denominazione' => $classification['denominazione'],
+                'group' => $classification['group'],
+            ];
         }
 
         return $rows;
+    }
+
+    /**
+     * Come fetchProvvedimenti(), ma pensato per l'EXPORT (cron): ogni
+     * provvedimento viene trasformato subito in una riga semplice (array di
+     * stringhe, con provvedimento/allegati gia' risolti) e l'oggetto eZ
+     * scartato, leggendo a blocchi. fetchProvvedimenti() invece conserva
+     * l'eZContentObject di ogni riga, circa 245 KB l'uno con i suoi attributi:
+     * oltre circa 2.000 atti si supera memory_limit (512 MB) e il cron
+     * muore. Qui la memoria resta costante (circa 1 KB per riga).
+     *
+     * Le righe hanno la chiave 'riga' (campi gia' pronti per CSV e JSON):
+     * buildRigaBase()/buildRigaConAllegati() la usano senza toccare oggetti.
+     *
+     * @return array righe {object: null, denominazione, group, riga: {...}}
+     */
+    public function fetchProvvedimentiPerExport()
+    {
+        $tagMap = $this->resolveTagMap();
+        if (empty($tagMap)) {
+            return [];
+        }
+
+        $rows = [];
+        \OpenPABootstrapItalia\Anac\SolrQueryReader::eachObject(
+            $this->buildProvvedimentiQuery($tagMap),
+            function (\eZContentObject $object) use ($tagMap, &$rows) {
+                $classification = $this->classifyProvvedimento($object, $tagMap);
+                if ($classification === null) {
+                    return;
+                }
+                $row = [
+                    'object' => $object,
+                    'denominazione' => $classification['denominazione'],
+                    'group' => $classification['group'],
+                ];
+                $riga = $this->buildRigaConAllegati($row);
+                $rows[] = [
+                    'object' => null,
+                    'denominazione' => $classification['denominazione'],
+                    'group' => $classification['group'],
+                    'riga' => $riga,
+                ];
+            },
+            \OpenPABootstrapItalia\Anac\SolrQueryReader::PAGE_SIZE,
+            self::SEARCH_PARAMS
+        );
+
+        return $rows;
+    }
+
+    /**
+     * Una PAGINA di provvedimenti di un gruppo (tabella con paginazione lato
+     * server): il costo dipende dalla dimensione della pagina, non dal numero
+     * totale di atti (con 10.000+ atti la tabella a righe incorporate
+     * esaurisce memoria e tempo). Filtri e ordinamento sono eseguiti da Solr.
+     *
+     * @param string $group 'organi' | 'dirigenti'
+     * @param array $options denominazione (string), struttura (int, id
+     *        organizzazione), anno (int), da/a (Y-m-d), q (testo libero),
+     *        sort ('data'|'oggetto'), dir ('asc'|'desc'), start, length
+     * @return array {rows: [{object, denominazione, group}], total: int,
+     *         filtered: int} - `total` e' il numero di atti del gruppo senza
+     *         filtri, `filtered` quello dopo i filtri
+     */
+    public function searchPage($group, array $options)
+    {
+        $tagMap = $this->resolveTagMap();
+        $groupTagMap = array_filter($tagMap, function ($info) use ($group) {
+            return $info['group'] === $group;
+        });
+        if (empty($groupTagMap)) {
+            return ['rows' => [], 'total' => 0, 'filtered' => 0];
+        }
+
+        $query = $this->buildGroupQuery($groupTagMap);
+        $total = \OpenPABootstrapItalia\Anac\SolrQueryReader::fetchPage($query . ' limit 1', 1, 0, self::SEARCH_PARAMS)['total'];
+
+        $filterTagIds = array_keys($groupTagMap);
+        if (!empty($options['denominazione'])) {
+            $filterTagIds = array_keys(array_filter($groupTagMap, function ($info) use ($options) {
+                return $info['denominazione'] === $options['denominazione'];
+            }));
+            if (empty($filterTagIds)) {
+                return ['rows' => [], 'total' => $total, 'filtered' => 0];
+            }
+        }
+        $filtered = $this->buildGroupQuery($groupTagMap, $filterTagIds);
+
+        if (!empty($options['struttura'])) {
+            $filtered .= ' and raw[submeta_has_organization___id____si] in [' . (int)$options['struttura'] . ']';
+        }
+        $filtered .= $this->buildDateFilter($options);
+        $text = $this->buildSearchText(isset($options['q']) ? $options['q'] : '');
+
+        $sortField = (isset($options['sort']) && $options['sort'] === 'oggetto') ? 'name' : 'publication_start_time';
+        $sortDir = (isset($options['dir']) && strtolower($options['dir']) === 'asc') ? 'asc' : 'desc';
+        $filtered .= ' sort [' . $sortField . '=>' . $sortDir . ', published=>desc]';
+
+        $length = max(1, min(100, (int)(isset($options['length']) ? $options['length'] : 10)));
+        $unusedFacets = null;
+        $page = \OpenPABootstrapItalia\Anac\SolrQueryReader::fetchPage(
+            $filtered,
+            $length,
+            max(0, (int)(isset($options['start']) ? $options['start'] : 0)),
+            self::SEARCH_PARAMS,
+            $unusedFacets,
+            $text
+        );
+
+        $rows = [];
+        foreach ($page['objects'] as $object) {
+            $classification = $this->classifyProvvedimento($object, $groupTagMap);
+            if ($classification === null) {
+                continue;
+            }
+            $rows[] = [
+                'object' => $object,
+                'denominazione' => $classification['denominazione'],
+                'group' => $classification['group'],
+            ];
+        }
+
+        return ['rows' => $rows, 'total' => $total, 'filtered' => $page['total']];
+    }
+
+    /**
+     * Opzioni dei filtri a tendina (Tipologia, Ufficio, Anno) di un gruppo,
+     * calcolate da Solr con le faccette: costo costante, indipendente dal
+     * numero di atti.
+     *
+     * @return array {denominazioni: string[], strutture: [{id, nome}], anni: int[]}
+     */
+    public function getFilterOptions($group)
+    {
+        $tagMap = $this->resolveTagMap();
+        $groupTagMap = array_filter($tagMap, function ($info) use ($group) {
+            return $info['group'] === $group;
+        });
+        $result = ['denominazioni' => [], 'strutture' => [], 'anni' => []];
+        if (empty($groupTagMap)) {
+            return $result;
+        }
+
+        $facets = [];
+        \OpenPABootstrapItalia\Anac\SolrQueryReader::fetchPage(
+            $this->buildGroupQuery($groupTagMap)
+            . ' limit 1 facets [raw[submeta_has_organization___id____si]|count|500, raw[subattr_publication_start_time___year____dt]|alpha|60, raw[subattr_document_type___tag_ids____si]|count|200]',
+            1,
+            0,
+            self::SEARCH_PARAMS,
+            $facets
+        );
+
+        $denominazioni = [];
+        foreach ((array)($facets['subattr_document_type___tag_ids____si'] ?? []) as $tagId) {
+            if (isset($groupTagMap[(int)$tagId])) {
+                $denominazioni[$groupTagMap[(int)$tagId]['denominazione']] = true;
+            }
+        }
+        $result['denominazioni'] = array_keys($denominazioni);
+        sort($result['denominazioni']);
+
+        foreach ((array)($facets['submeta_has_organization___id____si'] ?? []) as $orgId) {
+            $org = \eZContentObject::fetch((int)$orgId);
+            if ($org instanceof \eZContentObject) {
+                $result['strutture'][] = ['id' => (int)$orgId, 'nome' => trim($org->attribute('name'))];
+            }
+        }
+        usort($result['strutture'], function ($a, $b) {
+            return strcasecmp($a['nome'], $b['nome']);
+        });
+
+        $anni = [];
+        foreach ((array)($facets['subattr_publication_start_time___year____dt'] ?? []) as $yearValue) {
+            $year = (int)substr((string)$yearValue, 0, 4);
+            if ($year > 1900) {
+                $anni[$year] = true;
+            }
+        }
+        $result['anni'] = array_keys($anni);
+        rsort($result['anni']);
+
+        return $result;
+    }
+
+    private function buildGroupQuery(array $groupTagMap, array $tagIds = null)
+    {
+        $rootNodeId = (int)\eZINI::instance('content.ini')->variable('NodeSettings', 'RootNode');
+        $ids = $tagIds !== null ? $tagIds : array_keys($groupTagMap);
+        // Un tag puo' avere sinonimi indicizzati con id propri (vedi
+        // resolveTagMap()): gli id del filtro vengono sempre dalla mappa.
+        return 'classes [document] and raw[subattr_document_type___tag_ids____si] in [' . implode(',', $ids) . '] and subtree [' . $rootNodeId . ']';
+    }
+
+    /**
+     * Filtro per periodo/anno sulla data mostrata in tabella. La colonna
+     * "Data" usa act_date, poi data_di_firma, poi publication_start_time
+     * (vedi resolveDataNumero()); su Solr si filtra su publication_start_time
+     * (sempre presente) e, solo se la classe `document` ha l'attributo
+     * act_date (modulo albo-pretorio), anche su quello, in unione.
+     */
+    private function buildDateFilter(array $options)
+    {
+        $from = $this->validDate(isset($options['da']) ? $options['da'] : null);
+        $to = $this->validDate(isset($options['a']) ? $options['a'] : null);
+        $year = isset($options['anno']) ? (int)$options['anno'] : 0;
+        if ($year > 1900 && $year < 2200) {
+            $from = $from ?: sprintf('%04d-01-01', $year);
+            $to = $to ?: sprintf('%04d-12-31', $year);
+        }
+        if ($from === null && $to === null) {
+            return '';
+        }
+        $start = $from !== null ? $from . 'T00:00:00Z' : '*';
+        $end = $to !== null ? $to . 'T23:59:59Z' : '*';
+
+        $fields = ['publication_start_time'];
+        $class = \eZContentClass::fetchByIdentifier('document');
+        if ($class instanceof \eZContentClass && $class->fetchAttributeByIdentifier('act_date') !== null) {
+            $fields[] = 'act_date';
+        }
+        $parts = array_map(function ($field) use ($start, $end) {
+            return $field . ' range [' . $start . ',' . $end . ']';
+        }, $fields);
+
+        return count($parts) > 1 ? ' and (' . implode(' or ', $parts) . ')' : ' and ' . $parts[0];
+    }
+
+    private function validDate($value)
+    {
+        return (is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) && strtotime($value) !== false) ? $value : null;
+    }
+
+    /**
+     * Testo libero della ricerca: si tengono solo lettere, numeri e pochi
+     * segni innocui (niente apici, parentesi, due punti, ecc. - niente puo'
+     * alterare la sintassi della query), massimo 100 caratteri; ogni parola
+     * e' obbligatoria (prefisso `+`: tutte le parole devono comparire, non
+     * una qualunque).
+     *
+     * @return string testo per eZSolr::search(), '' se non c'e' nulla da cercare
+     */
+    private function buildSearchText($text)
+    {
+        $text = preg_replace('/[^\p{L}\p{N}\s._\-\/]+/u', ' ', (string)$text);
+        $text = trim(mb_substr(preg_replace('/\s+/u', ' ', $text), 0, 100));
+        if ($text === '') {
+            return '';
+        }
+
+        return implode(' ', array_map(function ($word) {
+            return '+' . $word;
+        }, explode(' ', $text)));
+    }
+
+    /**
+     * Parametri di eZSolr::search(): `Limitation => accessWord yes`, NON un
+     * array vuoto - vedi il commento di fetchProvvedimenti().
+     */
+    const SEARCH_PARAMS = ['Limitation' => ['accessWord' => 'yes']];
+
+    private function buildProvvedimentiQuery(array $tagMap)
+    {
+        $rootNodeId = (int)\eZINI::instance('content.ini')->variable('NodeSettings', 'RootNode');
+
+        return 'classes [document] and raw[subattr_document_type___tag_ids____si] in [' . implode(',', array_keys($tagMap)) . '] and subtree [' . $rootNodeId . ']'
+            . ' sort [publication_start_time=>desc, published=>desc]';
+    }
+
+    /**
+     * @return array|null {denominazione, group} se il documento ha uno dei tag
+     *         art.23 noti, altrimenti null
+     */
+    private function classifyProvvedimento(\eZContentObject $object, array $tagMap)
+    {
+        $dataMap = $object->fetchDataMap(false, \SchemaPubblicazioneLookup::EXPORT_LANGUAGE);
+        if (!isset($dataMap['document_type'])) {
+            return null;
+        }
+        $tags = $dataMap['document_type']->content();
+        if (!$tags instanceof \eZTags) {
+            return null;
+        }
+        foreach ($tags->attribute('tags') as $tag) {
+            $tagId = (int)$tag->attribute('id');
+            if (isset($tagMap[$tagId])) {
+                return ['denominazione' => $tagMap[$tagId]['denominazione'], 'group' => $tagMap[$tagId]['group']];
+            }
+        }
+
+        return null;
     }
 
     public function getOrgani(array $provvedimenti = null)
@@ -329,6 +598,9 @@ class Art23Serializer
      */
     private function buildRigaBase(array $row)
     {
+        if (isset($row['riga'])) {
+            return $row['riga'];
+        }
         $object = $row['object'];
         $dataMap = $object->fetchDataMap(false, \SchemaPubblicazioneLookup::EXPORT_LANGUAGE);
         $dataNumero = $this->resolveDataNumero($object, $dataMap);
@@ -396,6 +668,9 @@ class Art23Serializer
      */
     private function buildRigaConAllegati(array $row)
     {
+        if (isset($row['riga'])) {
+            return $row['riga'];
+        }
         $riga = $this->buildRigaBase($row);
         $riga['provvedimento'] = null;
         $riga['allegati'] = [];
@@ -500,7 +775,7 @@ class Art23Serializer
     {
         $items = [];
         foreach ($rows as $row) {
-            $riga = $row['object'] instanceof \eZContentObject
+            $riga = ($row['object'] instanceof \eZContentObject || isset($row['riga']))
                 ? $this->buildRigaConAllegati($row)
                 : array_merge($row['__override'], ['denominazione' => $row['denominazione'], 'provvedimento' => null, 'allegati' => []]);
 

@@ -2686,6 +2686,14 @@ Sono utilizzati essenzialmente per misurare e migliorare la qualità dei siti at
       <translation>Uffici degli %label</translation>
     </message>
     <message>
+      <source>For each file the last 5 versions are listed. Older versions are kept: the address of each file contains the date of first publication and the date of last modification.</source>
+      <translation>Per ogni file sono elencate le ultime 5 versioni. Le versioni più vecchie restano conservate: l'indirizzo di ogni file contiene la data di prima pubblicazione e quella di ultima modifica.</translation>
+    </message>
+    <message>
+      <source>Unable to build the table &quot;%title%&quot;</source>
+      <translation>Impossibile costruire la tabella &quot;%title%&quot;</translation>
+    </message>
+    <message>
       <source>Phone</source>
       <translation>Telefono</translation>
     </message>
