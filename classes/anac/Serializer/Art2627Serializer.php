@@ -222,6 +222,22 @@ class Art2627Serializer
     }
 
     /**
+     * @return bool true se la riga ha un atto di revoca (numero_atto_revoca
+     *         valorizzato). **Non valida nessun altro campo**: serve a chi deve
+     *         solo sapere SE esiste una revoca (es. la pagina di trasparenza,
+     *         per decidere se mostrare il link all'export) senza poter
+     *         fallire per un dato sbagliato in un altro campo - mapRigaAtti()
+     *         invece valida telefono e importo e lancia un'eccezione, giusto
+     *         per il cron (export bloccato, errore nel banner) ma non per il
+     *         rendering di una pagina pubblica (una riga con un telefono
+     *         sbagliato mandava in errore 500 l'intera pagina).
+     */
+    public function hasRevoca(array $data)
+    {
+        return trim((string)($data['numero_atto_revoca'] ?? '')) !== '';
+    }
+
+    /**
      * Field identifier del dataset "Atti di concessione" - verificati
      * sull'oggetto reale (buglianoqa, id 40402) il 2026-11-19.
      *

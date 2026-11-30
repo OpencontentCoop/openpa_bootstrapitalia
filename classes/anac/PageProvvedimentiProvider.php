@@ -91,7 +91,10 @@ class PageProvvedimentiProvider
                 'strutturaResponsabile' => $this->serializer->resolveStrutturaResponsabile($dataMap),
                 'organizzazioni' => $this->serializer->resolveOrganizzazioni($dataMap),
                 'anno' => $anno,
-                'url' => $this->resolveDocumentPageUrl($object),
+                // Un provvedimento non pubblico (es. "imposta privato a fine
+                // pubblicazione") resta nell'elenco, ma senza link: la sua
+                // pagina non e' accessibile al cittadino.
+                'url' => $this->serializer->isPublic($object) ? $this->resolveDocumentPageUrl($object) : null,
             ];
         }
 

@@ -64,5 +64,20 @@ try {
 }
 check('telefono malformato lancia InvalidTelefonoException', true, $harLanciato);
 
+// hasRevoca(): non valida mai gli altri campi (usata dalla pagina di trasparenza,
+// che non deve andare in errore per un telefono sbagliato in una riga).
+$serializer = new Art2627Serializer();
+$rigaTelefonoSbagliato = ['telefono_resp_proc' => 'Settore Politiche Sociali', 'numero_atto_revoca' => '12'];
+check('hasRevoca: true con numero revoca, anche se il telefono e\' sbagliato', true, $serializer->hasRevoca($rigaTelefonoSbagliato));
+check('hasRevoca: false senza numero revoca, anche se il telefono e\' sbagliato', false, $serializer->hasRevoca(['telefono_resp_proc' => 'Settore Politiche Sociali', 'numero_atto_revoca' => '  ']));
+check('hasRevoca: false se la chiave manca', false, $serializer->hasRevoca(['telefono_resp_proc' => 'Settore Politiche Sociali']));
+$lanciata = false;
+try {
+    $serializer->mapRigaAtti(array_merge(['numero' => '1', 'anno' => '2026', 'beneficiario' => 'x', 'importo' => '10', 'identificativo_norma' => 'n', 'nominativo_resp_proc' => 'n', 'qualifica_resp_proc' => 'q', 'ufficio_resp_proc' => 'u', 'modalita_individuazione' => 'm', 'anno_atto_revoca' => '', 'motivazione_revoca' => ''], $rigaTelefonoSbagliato));
+} catch (InvalidTelefonoException $e) {
+    $lanciata = true;
+}
+check('mapRigaAtti continua a lanciare su un telefono sbagliato (serve al cron)', true, $lanciata);
+
 echo "\nPassed: $passed, Failed: $failed\n";
 exit($failed > 0 ? 1 : 0);

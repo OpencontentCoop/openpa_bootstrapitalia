@@ -31,6 +31,15 @@ table[id^="live-rendering-"] th{white-space:nowrap}
 {/literal}
 </style>
 
+{* Tabelle live che non si sono potute costruire: solo per utenti loggati
+   (vedi content_trasparenza.php, getLiveRenderingBlocks()). *}
+{foreach $live_rendering.errors as $error}
+<div class="alert alert-danger mt-5 mb-4" role="alert">
+    <p class="fw-semibold mb-1">{'Unable to build the table "%title%"'|i18n('bootstrapitalia/anac_export', null, hash('%title%', $error.title))}</p>
+    <p class="mb-0 small">{$error.message|wash()}</p>
+</div>
+{/foreach}
+
 {foreach $live_rendering.blocks as $block}
 <section class="mt-5 mb-4 anchor-offset">
     {* art.31-oiv/art.31-or: il titolo dello schema ANAC coincide con l'H1

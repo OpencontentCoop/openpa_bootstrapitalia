@@ -850,8 +850,10 @@ function publishArt29(eZCLI $cli, array $schemaBindings)
         return;
     }
 
+    // Un dataset nascosto non si pubblica (ticket 32493). Si azzera solo
+    // l'attributo, non l'oggetto: serve ancora come nodo di ancoraggio.
     $preventivoAttribute = null;
-    if ($preventivoObject instanceof eZContentObject) {
+    if ($preventivoObject instanceof eZContentObject && !isDatasetHiddenSoSkip($cli, $preventivoObject, 'art.29-PA-prev')) {
         $preventivoDataMap = $preventivoObject->fetchDataMap(false, SchemaPubblicazioneLookup::EXPORT_LANGUAGE);
         $preventivoAttribute = $preventivoDataMap['csv_resource'] ?? null;
         if ($preventivoAttribute === null) {
@@ -860,7 +862,7 @@ function publishArt29(eZCLI $cli, array $schemaBindings)
     }
 
     $consuntivoAttribute = null;
-    if ($consuntivoObject instanceof eZContentObject) {
+    if ($consuntivoObject instanceof eZContentObject && !isDatasetHiddenSoSkip($cli, $consuntivoObject, 'art.29-PA-cons')) {
         $consuntivoDataMap = $consuntivoObject->fetchDataMap(false, SchemaPubblicazioneLookup::EXPORT_LANGUAGE);
         $consuntivoAttribute = $consuntivoDataMap['csv_resource'] ?? null;
         if ($consuntivoAttribute === null) {

@@ -46,5 +46,26 @@ foreach (['public' => true, 'private' => false, 'scheduled' => false, 'expired' 
     assert_eq(\OpenPABootstrapItalia\Anac\DatasetVisibility::isPublic($fresh), $expected, "stato $identifier: isPublic()");
 }
 
+// Mappa schema -> dataset: art.29 (bilanci) e' coperto, art.29-as e un
+// schema senza dataset (ambito soggettivo) resta sempre pubblico.
+foreach (['bilancio_preventivo' => 'art.29-PA-prev', 'bilancio_consuntivo' => 'art.29-PA-cons'] as $remoteId => $schema) {
+    $bilancio = eZContentObject::fetchByRemoteID($remoteId);
+    if (!$bilancio instanceof eZContentObject) {
+        echo "Salto $schema: dataset $remoteId assente\n";
+        continue;
+    }
+    $initialBilancio = $bilancio->attribute('state_id_array');
+    $bilancio->assignState($states['privacy.private']);
+    assert_eq(\OpenPABootstrapItalia\Anac\DatasetVisibility::isSchemaSourcePublic($schema), false, "$schema: dataset privato -> sorgente non pubblica");
+    $bilancio->assignState($states['privacy.public']);
+    assert_eq(\OpenPABootstrapItalia\Anac\DatasetVisibility::isSchemaSourcePublic($schema), true, "$schema: dataset pubblico -> sorgente pubblica");
+    foreach ($states as $state) {
+        if (in_array((int)$state->attribute('id'), $initialBilancio, true)) {
+            $bilancio->assignState($state);
+        }
+    }
+}
+assert_eq(\OpenPABootstrapItalia\Anac\DatasetVisibility::isSchemaSourcePublic('art.29-as'), true, 'art.29-as: nessun dataset, sempre pubblico');
+
 echo "\nPassed: $PASSED, Failed: $FAILED\n";
 $script->shutdown($FAILED > 0 ? 1 : 0);

@@ -2674,6 +2674,10 @@ Sono utilizzati essenzialmente per misurare e migliorare la qualità dei siti at
       <translation>Uffici degli %label</translation>
     </message>
     <message>
+      <source>Unable to build the table &quot;%title%&quot;</source>
+      <translation>Impossibile costruire la tabella &quot;%title%&quot;</translation>
+    </message>
+    <message>
       <source>Phone</source>
       <translation>Telefono</translation>
     </message>
