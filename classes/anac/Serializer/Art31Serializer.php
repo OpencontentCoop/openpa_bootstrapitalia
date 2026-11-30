@@ -27,9 +27,6 @@ namespace OpenPABootstrapItalia\Anac\Serializer;
  */
 class Art31Serializer
 {
-    /** Dimensione del blocco di lettura da Solr in fetchDocumentsByKeys(). */
-    const SEARCH_PAGE_SIZE = 100;
-
     const SCHEMA_IDENTIFIER_OIV = 'art.31-oiv';
     const SCHEMA_IDENTIFIER_OR = 'art.31-or';
     const SCHEMA_IDENTIFIER_CC = 'art.31-cc';
@@ -168,44 +165,9 @@ class Art31Serializer
 
         $rootNodeId = (int)\eZINI::instance('content.ini')->variable('NodeSettings', 'RootNode');
         $query = 'classes [document] and raw[subattr_document_type___tag_ids____si] in [' . implode(',', $tagIds) . '] and subtree [' . $rootNodeId . ']';
-        $queryBuilder = new \Opencontent\Opendata\Api\QueryLanguage\EzFind\QueryBuilder();
-        $queryObject = $queryBuilder->instanceQuery($query);
-
-        // eZFunctionHandler::execute('ezfind', 'search', ...) risolve il modulo
-        // 'ezfind' solo dentro una richiesta http con dispatch dei moduli
-        // completo - in un contesto CLI/cron (nessuna richiesta reale) resta
-        // sempre null (moduleFunctionInfo() invalido), verificato eseguendo il
-        // cron da riga di comando. Bisogna usare eZSolr direttamente.
-        $solr = new \eZSolr();
-        $params = (array)$queryObject->convert();
-
-        // Senza SearchLimit esplicito eZ Find restituisce solo 10 risultati:
-        // oltre 10 documenti taggati OIV/Organi di revisione ne sparivano
-        // alcuni sia dalla tabella live sia dall'export (ticket Freshdesk
-        // #32491, 12 documenti caricati, 10 visibili). Si legge quindi a
-        // blocchi fino a esaurire SearchCount.
-        $pageSize = self::SEARCH_PAGE_SIZE;
-        $offset = 0;
-        $resultNodes = [];
-        do {
-            $pageParams = $params;
-            $pageParams['SearchLimit'] = $pageSize;
-            $pageParams['SearchOffset'] = $offset;
-            $searchResult = $solr->search('', $pageParams);
-            $pageNodes = isset($searchResult['SearchResult']) ? (array)$searchResult['SearchResult'] : [];
-            $resultNodes = array_merge($resultNodes, $pageNodes);
-            $totalCount = isset($searchResult['SearchCount']) ? (int)$searchResult['SearchCount'] : 0;
-            $offset += $pageSize;
-        } while (!empty($pageNodes) && $offset < $totalCount);
-
-        foreach ($resultNodes as $resultNode) {
-            // Il risultato di eZSolr::search() e' un eZFindResultNode (un nodo,
-            // non l'oggetto) - serve risalire all'oggetto reale con
-            // attribute('object'), non usare il nodo direttamente.
-            $object = $resultNode->attribute('object');
-            if (!$object instanceof \eZContentObject) {
-                continue;
-            }
+        // Lettura completa a blocchi (senza il limite di 10 risultati di
+        // default di eZ Find): vedi SolrQueryReader.
+        foreach (\OpenPABootstrapItalia\Anac\SolrQueryReader::fetchObjects($query) as $object) {
             $dataMap = $object->fetchDataMap(false, \SchemaPubblicazioneLookup::EXPORT_LANGUAGE);
             if (!isset($dataMap['document_type'])) {
                 continue;
