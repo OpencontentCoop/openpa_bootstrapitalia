@@ -21,6 +21,7 @@ const themes = [
   'elegance',
   'mare',
   'mediterraneo',
+  'pensplan',
   'rustico',
   'trento',
   'turquoise',
