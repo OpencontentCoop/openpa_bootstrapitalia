@@ -558,11 +558,16 @@ class Art13Serializer
             if ($valore === '') {
                 continue;
             }
-            if (strcasecmp($tipo, 'Telefono') === 0) {
+            // Il tipo e' testo libero scritto dal redattore: si confronta
+            // senza maiuscole, punteggiatura e spazi, cosi' "E-mail",
+            // "e-mail", "Email", "Tel." funzionano tutti (caso reale: un
+            // contatto con "E-mail" non veniva esportato, ticket 32492).
+            $tipoNormalizzato = preg_replace('/[^a-z]/', '', strtolower($tipo));
+            if (in_array($tipoNormalizzato, ['telefono', 'tel', 'telefonofisso', 'cellulare'], true)) {
                 $contatti['recapitoTelefonico'] = $this->normalizeTelefono($valore);
-            } elseif (strcasecmp($tipo, 'Email') === 0) {
+            } elseif (in_array($tipoNormalizzato, ['email', 'mail', 'postaelettronica', 'postaelettronicaordinaria'], true)) {
                 $contatti['postaElettronicaOrdinaria'] = $valore;
-            } elseif (strcasecmp($tipo, 'PEC') === 0) {
+            } elseif (in_array($tipoNormalizzato, ['pec', 'postaelettronicacertificata'], true)) {
                 $contatti['postaElettronicaCertificata'] = $valore;
             }
         }
