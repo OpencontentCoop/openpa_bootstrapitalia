@@ -40,10 +40,14 @@
                 {/foreach}
             {/foreach}
         </ul>
-        {def $has_history = false()}
+        {def $has_history = false()
+             $history_truncated = false()}
         {foreach $exports as $export}
             {if count($export.versions)|gt(1)}
                 {set $has_history = true()}
+            {/if}
+            {if $export.versions_truncated}
+                {set $history_truncated = true()}
             {/if}
         {/foreach}
         {if $has_history}
@@ -66,6 +70,9 @@
                         {/foreach}
                     {/foreach}
                 </ul>
+                {if $history_truncated}
+                    <p class="small text-muted ps-3 mt-2 mb-0">{'For each file the last 5 versions are listed. Older versions are kept: the address of each file contains the date of first publication and the date of last modification.'|i18n('bootstrapitalia/anac_export')}</p>
+                {/if}
             </div>
         {/if}
     </div>

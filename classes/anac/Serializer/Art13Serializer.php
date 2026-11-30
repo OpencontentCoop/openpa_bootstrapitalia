@@ -115,6 +115,25 @@ class Art13Serializer
         $this->amministrazione = $amministrazione;
     }
 
+    /** @var self|null */
+    private static $sharedInstance;
+
+    /**
+     * Un'unica istanza per richiesta, condivisa dalle tabelle live
+     * art.13-op/art.13-oa/art.13-rif della stessa pagina: ciascuna creava la
+     * propria istanza e ripeteva da capo la visita dell'intero albero delle
+     * organizzazioni (cache per istanza di fetchUfficiFigli() e mappa dei
+     * figli non condivise), cioe' il costo triplicato.
+     */
+    public static function shared()
+    {
+        if (self::$sharedInstance === null) {
+            self::$sharedInstance = new self();
+        }
+
+        return self::$sharedInstance;
+    }
+
     /**
      * Lazy: il codice fiscale non serve per i metodi usati dal rendering
      * live (fetchOrganiConUffici()/fetchOrganiAmministrativi(), dati grezzi
@@ -270,7 +289,11 @@ class Art13Serializer
         $uffici = [];
         $visitedIds[] = $organoId;
 
-        foreach ($this->fetchFigliDiOrgano($organo) as $ufficioObject) {
+        $figli = $this->fetchFigliDiOrgano($organo);
+        // Un'unica ricerca per i responsabili di tutti i figli, non una per ufficio.
+        $this->preloadResponsabili($figli);
+
+        foreach ($figli as $ufficioObject) {
             if (in_array((int)$ufficioObject->attribute('id'), $visitedIds, true)) {
                 continue;
             }
@@ -443,11 +466,89 @@ class Art13Serializer
      */
     private function fetchFigliDiOrgano(\eZContentObject $organo)
     {
-        $query = 'classes [organization]'
-            . ' and raw[subattr_type___tag_ids____si] in [' . self::resolveTagId(self::TAG_REMOTE_ID_STRUTTURA_AMMINISTRATIVA) . ']'
-            . ' and raw[submeta_hold_employment___id____si] in [' . (int)$organo->attribute('id') . ']';
+        $childIds = $this->getChildIdsByParent()[(int)$organo->attribute('id')] ?? [];
 
-        return \OpenPABootstrapItalia\Anac\SolrQueryReader::fetchObjects($query);
+        $children = [];
+        foreach ($childIds as $childId) {
+            $child = \eZContentObject::fetch((int)$childId);
+            if ($child instanceof \eZContentObject) {
+                $children[] = $child;
+            }
+        }
+
+        return $children;
+    }
+
+    /**
+     * @var array<int,int[]>|null id organo/ufficio padre => id dei figli
+     *      (strutture amministrative), costruito una sola volta per istanza
+     */
+    private $childIdsByParent = null;
+
+    /**
+     * Costruisce in UNA volta sola la mappa padre => figli, al posto di una
+     * ricerca Solr per ogni organo/ufficio visitato (8 ms l'una: con migliaia
+     * di uffici, per tre tabelle live, e' il costo che faceva superare i 60
+     * secondi alla pagina "Articolazione degli uffici").
+     *
+     * Due letture, nessun oggetto eZ caricato:
+     * 1. una query Solr che restituisce solo gli id delle organizzazioni
+     *    "Struttura amministrativa" (stesso filtro per tag della query
+     *    precedente, che per ogni organo aggiungeva il vincolo sul padre);
+     * 2. una query SQL sulla tabella delle relazioni per l'attributo
+     *    hold_employment (padre di ciascuna organizzazione), sulla versione
+     *    corrente.
+     * Gli oggetti figlio vengono caricati solo per gli uffici realmente
+     * visitati (fetchFigliDiOrgano()), come prima. Ordine dei figli: quello
+     * restituito da Solr per le strutture amministrative (lo stesso delle
+     * vecchie ricerche per singolo organo).
+     */
+    private function getChildIdsByParent()
+    {
+        if ($this->childIdsByParent !== null) {
+            return $this->childIdsByParent;
+        }
+
+        $this->childIdsByParent = [];
+
+        $amministrativeIds = array_flip(\OpenPABootstrapItalia\Anac\SolrQueryReader::fetchIds(
+            'classes [organization]'
+            . ' and raw[subattr_type___tag_ids____si] in [' . self::resolveTagId(self::TAG_REMOTE_ID_STRUTTURA_AMMINISTRATIVA) . ']',
+            \OpenPABootstrapItalia\Anac\SolrQueryReader::PAGE_SIZE,
+            ['Limitation' => ['accessWord' => 'yes']]
+        ));
+        if (empty($amministrativeIds)) {
+            return $this->childIdsByParent;
+        }
+
+        $attributeId = (int)\eZContentClassAttribute::classAttributeIDByIdentifier('organization/hold_employment');
+        if ($attributeId <= 0) {
+            return $this->childIdsByParent;
+        }
+
+        $rows = \eZDB::instance()->arrayQuery(
+            'SELECT DISTINCT l.from_contentobject_id AS child, l.to_contentobject_id AS parent'
+            . ' FROM ezcontentobject_link l'
+            . ' JOIN ezcontentobject o ON o.id = l.from_contentobject_id AND o.current_version = l.from_contentobject_version'
+            . ' WHERE l.contentclassattribute_id = ' . $attributeId . ' AND o.status = 1'
+            . ' ORDER BY l.from_contentobject_id'
+        );
+        foreach ((array)$rows as $row) {
+            $child = (int)$row['child'];
+            if (isset($amministrativeIds[$child])) {
+                $this->childIdsByParent[(int)$row['parent']][] = $child;
+            }
+        }
+        // Stesso ordine che davano le ricerche Solr per singolo organo: quello
+        // della lista di id letta sopra (posizione in $amministrativeIds).
+        foreach ($this->childIdsByParent as &$childIds) {
+            usort($childIds, function ($a, $b) use ($amministrativeIds) {
+                return $amministrativeIds[$a] <=> $amministrativeIds[$b];
+            });
+        }
+        unset($childIds);
+
+        return $this->childIdsByParent;
     }
 
     /**
@@ -460,22 +561,109 @@ class Art13Serializer
         return $string === '' ? [] : explode('-', $string);
     }
 
+    /** @var array<int,array|null> id ufficio => responsabile (o null), per istanza */
+    private $responsabileCache = [];
+
     /**
      * @return array|null ['nominativo' => ..., 'qualifica' => ..., 'incaricoDirigenziale' => bool]
      */
     private function fetchResponsabile(\eZContentObject $organizationObject)
     {
+        $id = (int)$organizationObject->attribute('id');
+        if (array_key_exists($id, $this->responsabileCache)) {
+            return $this->responsabileCache[$id];
+        }
+
         $dataMap = $organizationObject->fetchDataMap(false, \SchemaPubblicazioneLookup::EXPORT_LANGUAGE);
         if (!isset($dataMap['office_manager'])) {
-            return null;
+            return $this->responsabileCache[$id] = null;
         }
 
         $roles = \OpenPARoles::instance($dataMap['office_manager'])->getRoles();
         $roleObject = reset($roles);
-        if (!$roleObject instanceof \eZContentObject) {
-            return null;
+
+        return $this->responsabileCache[$id] = ($roleObject instanceof \eZContentObject ? $this->buildResponsabileFromRole($roleObject) : null);
+    }
+
+    /**
+     * Carica i responsabili di PIU' uffici con una sola ricerca Solr invece di
+     * una per ufficio (circa 11 ms l'una via OpenPARoles::getRoles(): era il
+     * costo piu' grosso della pagina "Articolazione degli uffici").
+     *
+     * Non ridefinisce la logica dei ruoli: prende la query che OpenPARoles
+     * costruisce per il PRIMO ufficio (stessi filtri sul tag "Responsabile",
+     * stesso vincolo di validita' nel tempo, stesso ordinamento) e sostituisce
+     * solo la condizione `for_entity.id = <id>` con `for_entity.id in [<id>,
+     * ...]`. Poiche' l'ordinamento e' globale, il primo ruolo trovato per
+     * ciascun ufficio e' lo stesso che darebbe la ricerca singola. Se la
+     * configurazione e' diversa dal previsto (query senza quella condizione) non
+     * fa nulla e si usa il percorso normale, ufficio per ufficio.
+     *
+     * @param \eZContentObject[] $offices
+     */
+    private function preloadResponsabili(array $offices)
+    {
+        $pending = [];
+        foreach ($offices as $office) {
+            $id = (int)$office->attribute('id');
+            if (!array_key_exists($id, $this->responsabileCache)) {
+                $pending[$id] = $office;
+            }
+        }
+        if (count($pending) < 2) {
+            return;
         }
 
+        $firstId = (int)array_key_first($pending);
+        $dataMap = $pending[$firstId]->fetchDataMap(false, \SchemaPubblicazioneLookup::EXPORT_LANGUAGE);
+        if (!isset($dataMap['office_manager'])) {
+            return;
+        }
+        try {
+            $template = \OpenPARoles::instance($dataMap['office_manager'])->buildQuery(0);
+        } catch (\Exception $e) {
+            return;
+        }
+        $needle = 'for_entity.id = ' . $firstId;
+        if (strpos($template, $needle) === false || $this->getPaginationSetting($dataMap['office_manager']) === 0) {
+            return;
+        }
+
+        foreach (array_chunk(array_keys($pending), 100) as $chunk) {
+            $query = str_replace($needle, 'for_entity.id in [' . implode(',', $chunk) . ']', $template);
+            $firstRoleByEntity = [];
+            foreach (\OpenPABootstrapItalia\Anac\SolrQueryReader::fetchObjects($query) as $role) {
+                $roleDataMap = $role->fetchDataMap(false, \SchemaPubblicazioneLookup::EXPORT_LANGUAGE);
+                if (!isset($roleDataMap['for_entity'])) {
+                    continue;
+                }
+                foreach ($this->relatedObjectIds($roleDataMap['for_entity']) as $entityId) {
+                    if (!isset($firstRoleByEntity[(int)$entityId])) {
+                        $firstRoleByEntity[(int)$entityId] = $role;
+                    }
+                }
+            }
+            foreach ($chunk as $officeId) {
+                $this->responsabileCache[$officeId] = isset($firstRoleByEntity[$officeId])
+                    ? $this->buildResponsabileFromRole($firstRoleByEntity[$officeId])
+                    : null;
+            }
+        }
+    }
+
+    /**
+     * Stessa regola di OpenPARoles::getRoles(): con paginazione impostata a 0
+     * l'attributo non restituisce ruoli (vedi li').
+     */
+    private function getPaginationSetting(\eZContentObjectAttribute $attribute)
+    {
+        $roles = \OpenPARoles::instance($attribute);
+
+        return method_exists($roles, 'getPagination') ? (int)$roles->getPagination() : null;
+    }
+
+    private function buildResponsabileFromRole(\eZContentObject $roleObject)
+    {
         $roleDataMap = $roleObject->fetchDataMap(false, \SchemaPubblicazioneLookup::EXPORT_LANGUAGE);
 
         $personName = '';

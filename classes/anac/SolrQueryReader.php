@@ -28,6 +28,133 @@ class SolrQueryReader
     const PAGE_SIZE = 100;
 
     /**
+     * UNA sola pagina di risultati (per le tabelle con paginazione lato
+     * server): costo proporzionale alla pagina richiesta, non al numero
+     * totale di contenuti.
+     *
+     * @param array $facetsOut se passato, riceve le faccette richieste nella
+     *        query (clausola `facets [...]`): campo => [valore, ...]
+     * @param string $searchText testo libero, passato a eZSolr::search() come
+     *        primo argomento (la clausola `q = '...'` del linguaggio di query
+     *        NON viene applicata da eZSolr::search(): viene ignorata)
+     * @return array {objects: \eZContentObject[], total: int}
+     */
+    public static function fetchPage($query, $limit, $offset, array $searchParams = [], array &$facetsOut = null, $searchText = '')
+    {
+        $queryBuilder = new \Opencontent\Opendata\Api\QueryLanguage\EzFind\QueryBuilder();
+        $params = array_merge((array)$queryBuilder->instanceQuery($query)->convert(), $searchParams);
+        $params['SearchLimit'] = max(0, (int)$limit);
+        $params['SearchOffset'] = max(0, (int)$offset);
+        $searchResult = (new \eZSolr())->search((string)$searchText, $params);
+
+        $objects = [];
+        foreach ((array)($searchResult['SearchResult'] ?? []) as $node) {
+            $object = $node->attribute('object');
+            if ($object instanceof \eZContentObject) {
+                $objects[] = $object;
+            }
+        }
+
+        if ($facetsOut !== null) {
+            $facetsOut = [];
+            $extras = $searchResult['SearchExtras'] ?? null;
+            if ($extras instanceof \ezfSearchResultInfo) {
+                foreach ((array)$extras->attribute('facet_fields') as $facet) {
+                    $facetsOut[$facet['field']] = array_keys((array)($facet['queryLimit'] ?? []));
+                }
+            }
+        }
+
+        return ['objects' => $objects, 'total' => (int)($searchResult['SearchCount'] ?? 0)];
+    }
+
+    /**
+     * Legge solo gli id dei contenuti trovati (nessun oggetto eZ caricato):
+     * serve a costruire indici in memoria (es. "quali organizzazioni sono
+     * strutture amministrative") per migliaia di contenuti senza pagare il
+     * costo di caricarli.
+     *
+     * @return int[]
+     */
+    public static function fetchIds($query, $pageSize = self::PAGE_SIZE, array $searchParams = [])
+    {
+        $pageSize = max(1, (int)$pageSize);
+
+        $queryBuilder = new \Opencontent\Opendata\Api\QueryLanguage\EzFind\QueryBuilder();
+        $params = array_merge((array)$queryBuilder->instanceQuery($query)->convert(), $searchParams);
+        $params['AsObjects'] = false;
+        $solr = new \eZSolr();
+
+        $ids = [];
+        $offset = 0;
+        do {
+            $pageParams = $params;
+            $pageParams['SearchLimit'] = $pageSize;
+            $pageParams['SearchOffset'] = $offset;
+            $searchResult = $solr->search('', $pageParams);
+
+            $docs = isset($searchResult['SearchResult']) ? (array)$searchResult['SearchResult'] : [];
+            $totalCount = isset($searchResult['SearchCount']) ? (int)$searchResult['SearchCount'] : 0;
+            foreach ($docs as $doc) {
+                if (isset($doc['id'])) {
+                    $ids[] = (int)$doc['id'];
+                }
+            }
+            $offset += $pageSize;
+        } while (!empty($docs) && $offset < $totalCount);
+
+        return $ids;
+    }
+
+    /**
+     * Come fetchObjects(), ma chiama $callback($object) per ogni contenuto UN
+     * BLOCCO ALLA VOLTA senza accumulare gli oggetti: la memoria resta
+     * costante qualunque sia il numero di risultati (fetchObjects() li tiene
+     * tutti, e ogni oggetto con i suoi attributi pesa centinaia di KB: con
+     * migliaia di risultati si supera memory_limit). Il chiamante deve
+     * copiare cio' che gli serve in strutture semplici dentro la callback e
+     * non conservare l'oggetto. Svuota la cache degli oggetti eZ a ogni blocco.
+     *
+     * @param callable $callback function (\eZContentObject $object): void
+     * @return int numero di contenuti passati alla callback
+     */
+    public static function eachObject($query, callable $callback, $pageSize = self::PAGE_SIZE, array $searchParams = [])
+    {
+        $pageSize = max(1, (int)$pageSize);
+
+        $queryBuilder = new \Opencontent\Opendata\Api\QueryLanguage\EzFind\QueryBuilder();
+        $params = array_merge((array)$queryBuilder->instanceQuery($query)->convert(), $searchParams);
+        $solr = new \eZSolr();
+
+        $count = 0;
+        $offset = 0;
+        do {
+            $pageParams = $params;
+            $pageParams['SearchLimit'] = $pageSize;
+            $pageParams['SearchOffset'] = $offset;
+            $searchResult = $solr->search('', $pageParams);
+
+            $nodes = isset($searchResult['SearchResult']) ? (array)$searchResult['SearchResult'] : [];
+            $totalCount = isset($searchResult['SearchCount']) ? (int)$searchResult['SearchCount'] : 0;
+
+            foreach ($nodes as $node) {
+                $object = $node->attribute('object');
+                if ($object instanceof \eZContentObject) {
+                    $callback($object);
+                    $count++;
+                }
+                unset($object);
+            }
+            unset($nodes, $searchResult);
+            \eZContentObject::clearCache();
+
+            $offset += $pageSize;
+        } while ($offset < $totalCount);
+
+        return $count;
+    }
+
+    /**
      * @param string $query query nel linguaggio di ocopendata (es. "classes [document] and ...")
      * @param int $pageSize dimensione del blocco di lettura (parametrizzata solo per i test)
      * @param array $searchParams parametri aggiuntivi per eZSolr::search(), es. ['Limitation' => []]
