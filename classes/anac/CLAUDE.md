@@ -1208,7 +1208,7 @@ Conseguenze concrete, non ovvie:
   tutti gli schemi del cron (4-bis, 12, 13, 20, 23, 26-27, 29, 31, 36). Un
   `EmptyExportException` su uno schema elencato in `[Trasparenza]
   HideExportErrors[]` ("nessun dato", non un errore di validazione - oggi
-  `art.13-pa`/`art.13-se`) viene solo loggato, mai mostrato nel banner. Un
+  `art.13-pa`, `art.13-se` e `art.4-bis`) viene solo loggato, mai mostrato nel banner. Un
   dataset nascosto (non pubblico) viene saltato senza errore. Test:
   `tests/test_anac_export_error_tracker.php`.
 - **Un errore sul codice fiscale (comune a tutti gli schemi) blocca TUTTI gli

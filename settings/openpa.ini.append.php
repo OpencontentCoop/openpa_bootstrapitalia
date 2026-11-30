@@ -256,6 +256,8 @@ HideExportIfEmpty[]=art.29-PA-cons
 HideExportErrors[]
 HideExportErrors[]=art.13-pa
 HideExportErrors[]=art.13-se
+# art.4-bis: dataset "Dati sui pagamenti" ancora senza righe (caso normale all'inizio)
+HideExportErrors[]=art.4-bis
 
 # Ambito soggettivo da riportare nell'export art.36 (IBAN e pagamenti
 # informatici) per un ente C2: "SocietaInControlloPubblico" o
