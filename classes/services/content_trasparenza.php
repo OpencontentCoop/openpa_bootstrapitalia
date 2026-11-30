@@ -239,7 +239,10 @@ class ObjectHandlerServiceContentTrasparenza extends ObjectHandlerServiceBase
             case \OpenPABootstrapItalia\Anac\Serializer\Art2627Serializer::SCHEMA_IDENTIFIER_ATTO_REVOCA:
                 $serializer = new \OpenPABootstrapItalia\Anac\Serializer\Art2627Serializer();
                 foreach ($this->fetchAttiDiConcessioneRighe() as $riga) {
-                    if ($serializer->mapRigaAtti($riga)['revoca'] !== null) {
+                    // hasRevoca(), non mapRigaAtti(): quest'ultima valida telefono e
+                    // importo e lancia su un dato sbagliato, mandando in 500
+                    // l'intera pagina pubblica - qui basta sapere se c'e' una revoca.
+                    if ($serializer->hasRevoca($riga)) {
                         return false;
                     }
                 }
