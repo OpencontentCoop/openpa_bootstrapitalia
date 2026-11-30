@@ -165,25 +165,9 @@ class Art31Serializer
 
         $rootNodeId = (int)\eZINI::instance('content.ini')->variable('NodeSettings', 'RootNode');
         $query = 'classes [document] and raw[subattr_document_type___tag_ids____si] in [' . implode(',', $tagIds) . '] and subtree [' . $rootNodeId . ']';
-        $queryBuilder = new \Opencontent\Opendata\Api\QueryLanguage\EzFind\QueryBuilder();
-        $queryObject = $queryBuilder->instanceQuery($query);
-
-        // eZFunctionHandler::execute('ezfind', 'search', ...) risolve il modulo
-        // 'ezfind' solo dentro una richiesta http con dispatch dei moduli
-        // completo - in un contesto CLI/cron (nessuna richiesta reale) resta
-        // sempre null (moduleFunctionInfo() invalido), verificato eseguendo il
-        // cron da riga di comando. Bisogna usare eZSolr direttamente.
-        $solr = new \eZSolr();
-        $searchResult = $solr->search('', (array)$queryObject->convert());
-
-        foreach ($searchResult['SearchResult'] as $resultNode) {
-            // Il risultato di eZSolr::search() e' un eZFindResultNode (un nodo,
-            // non l'oggetto) - serve risalire all'oggetto reale con
-            // attribute('object'), non usare il nodo direttamente.
-            $object = $resultNode->attribute('object');
-            if (!$object instanceof \eZContentObject) {
-                continue;
-            }
+        // Lettura completa a blocchi (senza il limite di 10 risultati di
+        // default di eZ Find): vedi SolrQueryReader.
+        foreach (\OpenPABootstrapItalia\Anac\SolrQueryReader::fetchObjects($query) as $object) {
             $dataMap = $object->fetchDataMap(false, \SchemaPubblicazioneLookup::EXPORT_LANGUAGE);
             if (!isset($dataMap['document_type'])) {
                 continue;
