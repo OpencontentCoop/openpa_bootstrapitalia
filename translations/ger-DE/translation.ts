@@ -2670,6 +2670,10 @@ Sie werden vor allem dazu verwendet, die Qualität von Websites zu messen und zu
       <translation>Ämter der %label</translation>
     </message>
     <message>
+      <source>For each file the last 5 versions are listed. Older versions are kept: the address of each file contains the date of first publication and the date of last modification.</source>
+      <translation>Für jede Datei werden die letzten 5 Versionen aufgelistet. Ältere Versionen bleiben erhalten: Die Adresse jeder Datei enthält das Datum der Erstveröffentlichung und der letzten Änderung.</translation>
+    </message>
+    <message>
       <source>Unable to build the table &quot;%title%&quot;</source>
       <translation>Die Tabelle &quot;%title%&quot; konnte nicht erstellt werden</translation>
     </message>
