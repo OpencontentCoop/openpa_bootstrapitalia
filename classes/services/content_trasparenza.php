@@ -105,6 +105,12 @@ class ObjectHandlerServiceContentTrasparenza extends ObjectHandlerServiceBase
                 continue;
             }
 
+            // Dati di un dataset nascosto: non si mostra il link all'export
+            // (il cron non lo aggiorna piu', ticket 32493).
+            if (!\OpenPABootstrapItalia\Anac\DatasetVisibility::isSchemaSourcePublic($schema)) {
+                continue;
+            }
+
             $publisher = new \OpenPABootstrapItalia\Anac\ExportPublisher($schema);
             $latestUrls = $publisher->getLatestUrls();
             if (empty($latestUrls)) {
