@@ -314,12 +314,32 @@ class ObjectHandlerServiceContentTrasparenza extends ObjectHandlerServiceBase
         $schemasToHideIfEmpty = (array)OpenPAINI::variable('Trasparenza', 'HideLiveRenderingBlockIfEmpty', []);
 
         $blocks = [];
+        $errors = [];
+        $isLoggedIn = !eZUser::currentUser()->isAnonymous();
         foreach ($schemas as $schema) {
             if (!\OpenPABootstrapItalia\Anac\LiveRenderingRegistry::hasProvider($schema)) {
                 continue;
             }
 
-            $rowsJson = \OpenPABootstrapItalia\Anac\LiveRenderingRegistry::render($schema);
+            // Un errore nel calcolo di UNA tabella (dato inatteso, tassonomia
+            // mancante...) non deve mandare in errore 500 l'intera pagina
+            // pubblica: si registra nei log e, solo per gli utenti loggati,
+            // si mostra l'errore al posto della tabella (stesso criterio del
+            // banner errori degli export, vedi ExportErrorTracker). Il
+            // visitatore anonimo non vede ne' la tabella ne' un messaggio.
+            try {
+                $rowsJson = \OpenPABootstrapItalia\Anac\LiveRenderingRegistry::render($schema);
+            } catch (\Throwable $e) {
+                eZDebug::writeError($schema . ': ' . $e->getMessage(), __METHOD__);
+                if ($isLoggedIn) {
+                    $errors[] = [
+                        'schema' => $schema,
+                        'title' => $this->getLiveRenderingBlockTitle($schema),
+                        'message' => $e->getMessage(),
+                    ];
+                }
+                continue;
+            }
             if (in_array($schema, $schemasToHideIfEmpty, true) && empty(json_decode($rowsJson, true))) {
                 continue;
             }
@@ -333,12 +353,13 @@ class ObjectHandlerServiceContentTrasparenza extends ObjectHandlerServiceBase
             ];
         }
 
-        if (empty($blocks)) {
+        if (empty($blocks) && empty($errors)) {
             return false;
         }
 
         return [
             'blocks' => $blocks,
+            'errors' => $errors,
         ];
     }
 

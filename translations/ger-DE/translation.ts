@@ -2658,6 +2658,10 @@ Sie werden vor allem dazu verwendet, die Qualität von Websites zu messen und zu
       <translation>Ämter der %label</translation>
     </message>
     <message>
+      <source>Unable to build the table &quot;%title%&quot;</source>
+      <translation>Die Tabelle &quot;%title%&quot; konnte nicht erstellt werden</translation>
+    </message>
+    <message>
       <source>Phone</source>
       <translation>Telefon</translation>
     </message>
