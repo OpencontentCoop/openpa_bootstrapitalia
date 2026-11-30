@@ -65,6 +65,20 @@ function hasAnyAnacExportActive()
     return eZContentObject::fetchByRemoteID('dati_sui_pagamenti') instanceof eZContentObject;
 }
 
+/**
+ * Un dataset nascosto contiene dati non pubblici: non si pubblica il suo
+ * export (ticket 32493). Registra il motivo e dice al chiamante di saltare.
+ */
+function isDatasetHiddenSoSkip(eZCLI $cli, eZContentObject $object, $schemaLabel)
+{
+    if (\OpenPABootstrapItalia\Anac\DatasetVisibility::isPublic($object)) {
+        return false;
+    }
+    $cli->notice("anac_export: dataset '{$object->attribute('name')}' (id {$object->attribute('id')}) non pubblico, schema {$schemaLabel} non pubblicato");
+
+    return true;
+}
+
 if (!hasAnyAnacExportActive()) {
     $cli->notice('anac_export: nessuno schema ANAC attivo su questo sito, uscita immediata');
 
@@ -179,6 +193,11 @@ function publishArt31(eZCLI $cli, array $schemaBindings)
         $cli->notice("anac_export: schema {$orIdentifier} ok, ultima modifica {$orTracking['dataUltimaModifica']}");
 
         $ccIdentifier = \OpenPABootstrapItalia\Anac\Serializer\Art31Serializer::SCHEMA_IDENTIFIER_CC;
+        // OIV/Organi di revisione (documenti) sono gia' pubblicati sopra: solo
+        // Corte dei conti nasce da un dataset, e se e' nascosto non si pubblica.
+        if (isDatasetHiddenSoSkip($cli, $corteDeiContiObject, $ccIdentifier)) {
+            return;
+        }
         // Stesso principio di publishArt4Bis(): preferisce la pagina di
         // trasparenza reale (schema_pubblicazione = art.31-cc, se
         // configurata) come ancoraggio url invece del nodo tecnico del
@@ -403,6 +422,10 @@ function publishArt4Bis(eZCLI $cli, array $schemaBindings)
             return;
         }
 
+        if (isDatasetHiddenSoSkip($cli, $object, $identifier)) {
+            return;
+        }
+
         $dataMap = $object->fetchDataMap(false, SchemaPubblicazioneLookup::EXPORT_LANGUAGE);
         if (!isset($dataMap['csv_resource'])) {
             $cli->error("anac_export: attributo 'csv_resource' non trovato sull'oggetto dataset (id {$object->attribute('id')}), schema {$identifier} saltato");
@@ -452,6 +475,10 @@ function publishArt12(eZCLI $cli, array $schemaBindings)
         if (!$object instanceof eZContentObject) {
             // Caso NORMALE per la maggioranza dei tenant: schema opzionale,
             // modulo trasparenza-additional-anac-schemes non installato su questo sito.
+            return;
+        }
+
+        if (isDatasetHiddenSoSkip($cli, $object, 'art.12')) {
             return;
         }
 
@@ -518,6 +545,10 @@ function publishArt36(eZCLI $cli, array $schemaBindings)
             return;
         }
 
+        if (isDatasetHiddenSoSkip($cli, $object, 'art.36')) {
+            return;
+        }
+
         $dataMap = $object->fetchDataMap(false, SchemaPubblicazioneLookup::EXPORT_LANGUAGE);
         if (!isset($dataMap['csv_resource'])) {
             $cli->error("anac_export: attributo 'csv_resource' non trovato sul dataset IBAN e pagamenti (id {$object->attribute('id')}), schema art.36 saltato");
@@ -578,6 +609,12 @@ function publishArt20(eZCLI $cli, array $schemaBindings)
             // Caso NORMALE per la maggioranza dei tenant: schema opzionale,
             // modulo trasparenza-additional-anac-schemes non installato
             // (o non aggiornato a questa versione) su questo sito.
+            return;
+        }
+
+        // Un solo JSON combina i due dataset: se uno e' nascosto non si
+        // pubblica nulla, per non esporre i dati dell'altro fuori contesto.
+        if (isDatasetHiddenSoSkip($cli, $ammontareObject, 'art.20') || isDatasetHiddenSoSkip($cli, $datiObject, 'art.20')) {
             return;
         }
 
@@ -707,6 +744,9 @@ function publishArt2627(eZCLI $cli, array $schemaBindings)
     }
 
     $criteriAttribute = null;
+    if ($criteriObject instanceof eZContentObject && isDatasetHiddenSoSkip($cli, $criteriObject, 'art.26-27-criteri')) {
+        $criteriObject = null;
+    }
     if ($criteriObject instanceof eZContentObject) {
         $criteriDataMap = $criteriObject->fetchDataMap(false, SchemaPubblicazioneLookup::EXPORT_LANGUAGE);
         $criteriAttribute = $criteriDataMap['csv_resource'] ?? null;
@@ -716,6 +756,9 @@ function publishArt2627(eZCLI $cli, array $schemaBindings)
     }
 
     $attiAttribute = null;
+    if ($attiObject instanceof eZContentObject && isDatasetHiddenSoSkip($cli, $attiObject, 'art.26-27-atti')) {
+        $attiObject = null;
+    }
     if ($attiObject instanceof eZContentObject) {
         $attiDataMap = $attiObject->fetchDataMap(false, SchemaPubblicazioneLookup::EXPORT_LANGUAGE);
         $attiAttribute = $attiDataMap['csv_resource'] ?? null;

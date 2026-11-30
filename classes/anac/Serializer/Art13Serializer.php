@@ -221,35 +221,17 @@ class Art13Serializer
      *         classe `organization` per altro, es. tag "Ente"), ora espressa
      *         come un'unica query Solr invece di scan + due controlli PHP.
      *
-     * `limit 1000`: stesso motivo di fetchOrganizzazioniByTagPath() - senza
-     * un limite esplicito la ricerca applica la paginazione di default (10
-     * risultati), che taglierebbe fuori organi di vertice oltre il decimo su
-     * un ente con molte Aree (verificato con uno spike dedicato, Task 1 del
-     * piano collegato).
+     * Legge tutti i risultati a blocchi (SolrQueryReader): senza un limite
+     * esplicito eZ Find ne restituirebbe solo 10, e un ente con piu' di 10
+     * elementi li perderebbe in silenzio.
      */
     private function fetchVerticeAmministrativi()
     {
-        $result = [];
-
         $query = 'classes [organization]'
             . ' and raw[subattr_type___tag_ids____si] in [' . self::resolveTagId(self::TAG_REMOTE_ID_AREA) . ']'
-            . ' and raw[submeta_hold_employment___id____si] !range [*,*]'
-            . ' limit 1000';
+            . ' and raw[submeta_hold_employment___id____si] !range [*,*]';
 
-        $queryBuilder = new \Opencontent\Opendata\Api\QueryLanguage\EzFind\QueryBuilder();
-        $queryObject = $queryBuilder->instanceQuery($query);
-
-        $solr = new \eZSolr();
-        $searchResult = $solr->search('', (array)$queryObject->convert());
-
-        foreach ($searchResult['SearchResult'] as $resultNode) {
-            $object = $resultNode->attribute('object');
-            if ($object instanceof \eZContentObject) {
-                $result[] = $object;
-            }
-        }
-
-        return $result;
+        return \OpenPABootstrapItalia\Anac\SolrQueryReader::fetchObjects($query);
     }
 
     /**
@@ -429,33 +411,15 @@ class Art13Serializer
      * memoria PHP su un sito con molti oggetti, stesso motivo per cui
      * Art31Serializer::fetchDocumentsByKeys() evita lo scan per `document`).
      *
-     * `limit 1000`: senza un limite esplicito la ricerca applica la
-     * paginazione di default (10 risultati) - verificato con uno spike
-     * dedicato (vedi commit collegato) che un ente con piu' di 10 organi
-     * politici o amministrativi perderebbe silenziosamente quelli oltre il
-     * decimo. 1000 e' un tetto ampiamente superiore a quanti organi/uffici
-     * possa avere realisticamente un singolo ente.
+     * Legge tutti i risultati a blocchi (SolrQueryReader): senza un limite
+     * esplicito eZ Find ne restituirebbe solo 10, e un ente con piu' di 10
+     * elementi li perderebbe in silenzio.
      */
     private function fetchOrganizzazioniByTagPath($tagId)
     {
-        $result = [];
+        $query = 'classes [organization] and raw[subattr_type___tag_ids____si] in [' . (int)$tagId . ']';
 
-        $query = 'classes [organization] and raw[subattr_type___tag_ids____si] in [' . (int)$tagId . '] limit 1000';
-
-        $queryBuilder = new \Opencontent\Opendata\Api\QueryLanguage\EzFind\QueryBuilder();
-        $queryObject = $queryBuilder->instanceQuery($query);
-
-        $solr = new \eZSolr();
-        $searchResult = $solr->search('', (array)$queryObject->convert());
-
-        foreach ($searchResult['SearchResult'] as $resultNode) {
-            $object = $resultNode->attribute('object');
-            if ($object instanceof \eZContentObject) {
-                $result[] = $object;
-            }
-        }
-
-        return $result;
+        return \OpenPABootstrapItalia\Anac\SolrQueryReader::fetchObjects($query);
     }
 
     /**
@@ -473,36 +437,17 @@ class Art13Serializer
      *         includere qualunque discendente), submeta_hold_employment___id____si
      *         contiene l'id dell'oggetto puntato da hold_employment.
      *
-     * `limit 1000`: stesso motivo di fetchVerticeAmministrativi()/
-     * fetchOrganizzazioniByTagPath() - senza un limite esplicito la ricerca
-     * applica la paginazione di default (10 risultati), che taglierebbe
-     * fuori uffici figli oltre il decimo su un'area con molti uffici
-     * diretti. Dimenticato qui alla stesura originale di questo metodo -
-     * aggiunto il 2026-11-11 per coerenza con gli altri due.
+     * Legge tutti i risultati a blocchi (SolrQueryReader): senza un limite
+     * esplicito eZ Find ne restituirebbe solo 10, e un ente con piu' di 10
+     * elementi li perderebbe in silenzio.
      */
     private function fetchFigliDiOrgano(\eZContentObject $organo)
     {
-        $result = [];
-
         $query = 'classes [organization]'
             . ' and raw[subattr_type___tag_ids____si] in [' . self::resolveTagId(self::TAG_REMOTE_ID_STRUTTURA_AMMINISTRATIVA) . ']'
-            . ' and raw[submeta_hold_employment___id____si] in [' . (int)$organo->attribute('id') . ']'
-            . ' limit 1000';
+            . ' and raw[submeta_hold_employment___id____si] in [' . (int)$organo->attribute('id') . ']';
 
-        $queryBuilder = new \Opencontent\Opendata\Api\QueryLanguage\EzFind\QueryBuilder();
-        $queryObject = $queryBuilder->instanceQuery($query);
-
-        $solr = new \eZSolr();
-        $searchResult = $solr->search('', (array)$queryObject->convert());
-
-        foreach ($searchResult['SearchResult'] as $resultNode) {
-            $object = $resultNode->attribute('object');
-            if ($object instanceof \eZContentObject) {
-                $result[] = $object;
-            }
-        }
-
-        return $result;
+        return \OpenPABootstrapItalia\Anac\SolrQueryReader::fetchObjects($query);
     }
 
     /**
@@ -613,11 +558,16 @@ class Art13Serializer
             if ($valore === '') {
                 continue;
             }
-            if (strcasecmp($tipo, 'Telefono') === 0) {
+            // Il tipo e' testo libero scritto dal redattore: si confronta
+            // senza maiuscole, punteggiatura e spazi, cosi' "E-mail",
+            // "e-mail", "Email", "Tel." funzionano tutti (caso reale: un
+            // contatto con "E-mail" non veniva esportato, ticket 32492).
+            $tipoNormalizzato = preg_replace('/[^a-z]/', '', strtolower($tipo));
+            if (in_array($tipoNormalizzato, ['telefono', 'tel', 'telefonofisso', 'cellulare'], true)) {
                 $contatti['recapitoTelefonico'] = $this->normalizeTelefono($valore);
-            } elseif (strcasecmp($tipo, 'Email') === 0) {
+            } elseif (in_array($tipoNormalizzato, ['email', 'mail', 'postaelettronica', 'postaelettronicaordinaria'], true)) {
                 $contatti['postaElettronicaOrdinaria'] = $valore;
-            } elseif (strcasecmp($tipo, 'PEC') === 0) {
+            } elseif (in_array($tipoNormalizzato, ['pec', 'postaelettronicacertificata'], true)) {
                 $contatti['postaElettronicaCertificata'] = $valore;
             }
         }
@@ -883,18 +833,10 @@ class Art13Serializer
         }
 
         $query = 'classes [document] subtree [' . (int)$rootNodeId . ']';
-        $queryBuilder = new \Opencontent\Opendata\Api\QueryLanguage\EzFind\QueryBuilder();
-        $queryObject = $queryBuilder->instanceQuery($query);
-        $solr = new \eZSolr();
-        $searchResult = $solr->search('', (array)$queryObject->convert());
 
         $latestObject = null;
         $latestPublicationTime = null;
-        foreach ($searchResult['SearchResult'] as $resultNode) {
-            $object = $resultNode->attribute('object');
-            if (!$object instanceof \eZContentObject) {
-                continue;
-            }
+        foreach (\OpenPABootstrapItalia\Anac\SolrQueryReader::fetchObjects($query) as $object) {
             $dataMap = $object->fetchDataMap(false, \SchemaPubblicazioneLookup::EXPORT_LANGUAGE);
             $publicationTime = isset($dataMap['publication_start_time']) ? (int)$dataMap['publication_start_time']->toString() : 0;
             if ($latestObject === null || $publicationTime > $latestPublicationTime) {

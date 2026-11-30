@@ -122,7 +122,40 @@
             {if $attribute.content.can_truncate}
                 <a href="#" data-action="delete-all" class="btn btn-outline-danger btn-xs mb-1"><i class="fa fa-trash"></i> {'Delete data'|i18n('opendatadataset')}</a>
             {/if}
+            {* Visibilita' del dataset, solo per chi puo' modificarlo: stessa
+               azione e stesse etichette della toolbar (parts/websitetoolbar/
+               privacy.tpl). redirect riporta il redattore alla pagina in cui
+               sta lavorando invece che alla pagina tecnica del dataset. *}
+            {if $attribute.content.can_edit}
+                {def $privacy_states = privacy_states()
+                     $privacy_object = $attribute.object
+                     $privacy_return = ''
+                     $privacy_persistent = ezpagedata().persistent_variable}
+                {if is_set($privacy_persistent.pagina_trasparenza_url)}
+                    {set $privacy_return = concat('?redirect=', $privacy_persistent.pagina_trasparenza_url|urlencode())}
+                {/if}
+                {if and(
+                    $privacy_object.allowed_assign_state_id_list|contains($privacy_states['privacy.private'].id),
+                    $privacy_object.state_id_array|contains($privacy_states['privacy.public'].id)
+                )}
+                    <a href="{concat('/bootstrapitalia/privacy/make-private/', $privacy_object.id)|ezurl(no)}{$privacy_return}" class="btn btn-outline-primary btn-xs mb-1"><i aria-hidden="true" class="fa fa-eye-slash"></i> {'Set as private'|i18n('bootstrapitalia')}</a>
+                {elseif and(
+                    $privacy_object.allowed_assign_state_id_list|contains($privacy_states['privacy.public'].id),
+                    $privacy_object.state_id_array|contains($privacy_states['privacy.private'].id)
+                )}
+                    <a href="{concat('/bootstrapitalia/privacy/make-public/', $privacy_object.id)|ezurl(no)}{$privacy_return}" class="btn btn-outline-primary btn-xs mb-1"><i aria-hidden="true" class="fa fa-eye"></i> {'Set as public'|i18n('bootstrapitalia')}</a>
+                {/if}
+            {/if}
         </div>
+        {if $attribute.content.can_edit}
+            {def $hidden_privacy_states = privacy_states()}
+            {if $attribute.object.state_id_array|contains($hidden_privacy_states['privacy.private'].id)}
+                <div class="alert alert-warning my-2">
+                    {'This dataset is hidden: its data and the ANAC export are not public.'|i18n('bootstrapitalia')}
+                </div>
+            {/if}
+            {undef $hidden_privacy_states}
+        {/if}
 
         <div class="alert alert-warning my-2 has_pending_action_alert" style="display: none">
             <i aria-hidden="true" class="fa fa-circle-o-notch fa-spin"></i> {'There are data being updated'|i18n('opendatadataset')}

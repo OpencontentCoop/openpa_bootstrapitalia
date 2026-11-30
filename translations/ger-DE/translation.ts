@@ -552,6 +552,10 @@
       <translation>Als öffentlich festlegen</translation>
     </message>
     <message>
+      <source>This dataset is hidden: its data and the ANAC export are not public.</source>
+      <translation>Dieser Datensatz ist ausgeblendet: Die Daten und der ANAC-Export sind nicht öffentlich.</translation>
+    </message>
+    <message>
       <source>Discover the details of the event on</source>
       <translation>Entdecken Sie die Details der Veranstaltung auf</translation>
     </message>
@@ -2667,7 +2671,7 @@ Sie werden vor allem dazu verwendet, die Qualität von Websites zu messen und zu
     </message>
     <message>
       <source>Export of files according to the ANAC publication schema.</source>
-      <translation>Export der Dateien gemäß dem ANAC-Veröffentlichungsschema.</translation>
+      <translation>Export der Daten gemäß dem ANAC-Veröffentlichungsschema.</translation>
     </message>
     <message>
       <source>Document type</source>

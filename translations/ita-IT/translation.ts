@@ -556,6 +556,10 @@
       <translation>Imposta come pubblico</translation>
     </message>
     <message>
+      <source>This dataset is hidden: its data and the ANAC export are not public.</source>
+      <translation>Questo dataset è nascosto: i dati e l'export ANAC non sono pubblici.</translation>
+    </message>
+    <message>
       <source>Discover the details of the event on</source>
       <translation>Scopri i dettagli dell'evento su</translation>
     </message>
@@ -2531,7 +2535,7 @@ Sono utilizzati essenzialmente per misurare e migliorare la qualità dei siti at
     </message>
     <message>
       <source>Export of files according to the ANAC publication schema.</source>
-      <translation>Esportazione dei file secondo lo schema di pubblicazione ANAC.</translation>
+      <translation>Esportazione dei dati secondo lo schema di pubblicazione ANAC.</translation>
     </message>
     <message>
       <source>Previous versions</source>
