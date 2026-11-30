@@ -138,5 +138,31 @@ if ($testRow !== null) {
     check('strutturaResponsabile invariata (stringa concatenata, usata solo per display)', trim($testOrgObject->attribute('name')), $testRow['strutturaResponsabile']);
 }
 
+// Provvedimento non pubblico (es. "imposta privato a fine pubblicazione"):
+// resta elencato ma senza link; tornato pubblico, il link c'e' di nuovo.
+if ($testRow !== null) {
+    $privacyStates = OpenPABase::initStateGroup('privacy', ['public', 'private']);
+    $findTestRow = function () use ($provider) {
+        foreach ((array)json_decode($provider->getOrganiRowsJson(), true) as $row) {
+            if (strpos($row['oggetto'], 'TEST_PROVIDER Decreto') === 0) {
+                return $row;
+            }
+        }
+
+        return null;
+    };
+    check('documento pubblico: la riga ha un link', true, !empty($testRow['url']));
+
+    $testObjectForState = eZContentObject::fetch((int)$testObject->attribute('id'));
+    $testObjectForState->assignState($privacyStates['privacy.private']);
+    $privateRow = $findTestRow();
+    check('documento privato: la riga resta elencata', true, $privateRow !== null);
+    check('documento privato: nessun link (chiave presente, valore null)', true, $privateRow !== null && array_key_exists('url', $privateRow) && $privateRow['url'] === null);
+
+    $testObjectForState->assignState($privacyStates['privacy.public']);
+    $publicAgainRow = $findTestRow();
+    check('documento di nuovo pubblico: il link torna', true, !empty($publicAgainRow['url']));
+}
+
 echo "\n$PASSED controlli ok, $FAILED falliti\n";
 exit($FAILED === 0 ? 0 : 1);

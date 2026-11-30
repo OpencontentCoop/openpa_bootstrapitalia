@@ -1510,24 +1510,34 @@ il default della libreria NON spara un evento `change` su una modifica fatta
 da JS, quindi senza quel trigger i filtri smetterebbero di funzionare
 scegliendo un valore dall'autocomplete.
 
-**`fetchProvvedimenti()`: limite esplicito e bypass della policy Anonymous**
-- senza `limit 1000` la ricerca Solr applica la paginazione di default (10
-risultati), troncando silenziosamente CSV/JSON/tabelle a 10 atti su
-qualunque ente reale (stessa trappola nota già documentata per
-`Art13Serializer`). Senza `'Limitation' => []`, `eZSolr::search()` applica
-la policy dell'utente corrente - il cron gira come Anonymous (nessun login
+**`fetchProvvedimenti()`: lettura completa e bypass della policy Anonymous**
+- senza un limite esplicito la ricerca Solr applica la paginazione di default
+(10 risultati), troncando silenziosamente CSV/JSON/tabelle a 10 atti su
+qualunque ente reale (stessa trappola del ticket 32491, art.31). La lettura
+passa ora da `SolrQueryReader::fetchObjects()` (blocchi da 100 fino a
+esaurire i risultati, nessun tetto): il vecchio `limit 1000` scritto a mano
+avrebbe troncato un ente con piu' di 1000 atti. Senza `'Limitation' => ['accessWord' => 'yes']`
+(passato come terzo parametro dell'helper; **non** `[]`, vedi sotto), `eZSolr::search()` applica la
+policy dell'utente corrente - il cron gira come Anonymous (nessun login
 esplicito in `cronjobs/anac_export.php`), il cui ruolo limita
 `content/read` ai soli `privacy.public`: i provvedimenti privati
 sparivano del tutto dalla query invece di restare in riga senza
-`provvedimento`/`allegati` (il comportamento voluto, già garantito da
-`isPublic()`). Entrambi trovati dalla review finale whole-branch,
-verificati dal vivo (10→29 righe, e tracciando
-`eZSolr::search()` → `policyLimitationFilterQuery()` nel kernel ezfind).
+`provvedimento`/`allegati` (il comportamento voluto, gia' garantito da
+`isPublic()`). Trovati dalla review finale whole-branch, verificati dal
+vivo (10->29 righe, e tracciando `eZSolr::search()` ->
+`policyLimitationFilterQuery()` nel kernel ezfind).
 Anche un `sort` esplicito (`publication_start_time`, poi `published` come
 tiebreaker) - senza, l'ordine dipende dall'ordine interno dell'indice
-Solr, che può cambiare a ogni reindicizzazione e generare una versione
+Solr, che puo' cambiare a ogni reindicizzazione e generare una versione
 datata spuria nel CSV (l'hash di `ExportPublisher` include l'ordine delle
-righe).
+righe). **`Limitation => []` non basta**: ezfind con un array vuoto non applica il
+filtro di policy (`accessWord` = yes), ma `eZSolrExternalDataAware::search()`
+(`classes/extraindex/`) scarta comunque ogni risultato che l'utente corrente
+non puo' leggere (`can_read`) a meno che `Limitation` contenga la chiave
+`accessWord` - con `[]` un visitatore anonimo non vedeva i provvedimenti non
+pubblici, che devono restare in elenco (tabella live senza link, export senza
+file/allegati). Serve `['accessWord' => 'yes']`. Test:
+`tests/test_art23_fetch_provvedimenti_more_than_default_limit.php`.
 
 **`hideContentWithRedirect()`: guardia sui figli** - se una delle due
 pagine legacy ha figli reali nell'albero (`childrenCount(false) > 0`), lo

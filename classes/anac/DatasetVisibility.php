@@ -58,6 +58,8 @@ class DatasetVisibility
             'art.26-27-atti-concessione' => ['atti_di_concessione'],
             'art.26-27-atto-revoca' => ['atti_di_concessione'],
             'art.26-27-atti' => ['atti_di_concessione'],
+            'art.29-PA-prev' => ['bilancio_preventivo'],
+            'art.29-PA-cons' => ['bilancio_consuntivo'],
             'art.31-cc' => ['corte_dei_conti'],
         ];
 

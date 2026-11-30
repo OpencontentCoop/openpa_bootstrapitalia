@@ -134,12 +134,13 @@ class Art23Serializer
      * Art31Serializer::fetchDocumentsByKeys()): un provvedimento con questo
      * tag va trovato ovunque sia pubblicato, non solo sotto "Provvedimenti".
      *
-     * `limit 1000`: stesso motivo gia' documentato in Art13Serializer
-     * (fetchVerticeAmministrativi()/fetchOrganizzazioniByTagPath()) - senza
-     * un limite esplicito la ricerca applica la paginazione di default (10
-     * risultati), troncando silenziosamente CSV/JSON/tabelle live a 10 atti
-     * su qualunque ente reale - trovato dalla review finale whole-branch
-     * (confermato dal vivo: 10 risultati tornati su 29 reali disponibili).
+     * La lettura passa da SolrQueryReader, che legge a blocchi fino a
+     * esaurire i risultati: senza un limite esplicito la ricerca applica la
+     * paginazione di default (10 risultati), troncando silenziosamente
+     * CSV/JSON/tabelle live a 10 atti su qualunque ente reale - trovato dalla
+     * review finale whole-branch (10 risultati tornati su 29 reali). Il
+     * vecchio `limit 1000` scritto a mano e' stato sostituito: un limite fisso
+     * avrebbe di nuovo troncato un ente con piu' di 1000 atti.
      *
      * `sort [...]`: ordine esplicito e deterministico (data piu' recente
      * prima, `published` come tiebreaker) - senza un sort esplicito l'ordine
@@ -178,24 +179,23 @@ class Art23Serializer
         $rootNodeId = (int)\eZINI::instance('content.ini')->variable('NodeSettings', 'RootNode');
         $tagIds = array_keys($tagMap);
         $query = 'classes [document] and raw[subattr_document_type___tag_ids____si] in [' . implode(',', $tagIds) . '] and subtree [' . $rootNodeId . ']'
-            . ' sort [publication_start_time=>desc, published=>desc] limit 1000';
-        $queryBuilder = new \Opencontent\Opendata\Api\QueryLanguage\EzFind\QueryBuilder();
-        $queryObject = $queryBuilder->instanceQuery($query);
-
-        // eZFunctionHandler::execute('ezfind', ...) richiede un dispatch di
-        // modulo completo - non disponibile in un contesto cron/CLI (stesso
-        // motivo gia' documentato in Art31Serializer::fetchDocumentsByKeys()).
-        $solr = new \eZSolr();
-        $params = (array)$queryObject->convert();
-        $params['Limitation'] = array();
-        $searchResult = $solr->search('', $params);
+            . ' sort [publication_start_time=>desc, published=>desc]';
+        // `Limitation => accessWord yes`, NON un array vuoto: ezfind con un array
+        // vuoto non applica il filtro di policy, ma
+        // eZSolrExternalDataAware::search() (estensione di questo progetto)
+        // scarta comunque ogni risultato che l'utente corrente non puo'
+        // leggere (`can_read`) a meno che `Limitation` contenga `accessWord`
+        // - quindi con `[]` un visitatore anonimo (cron, pagina pubblica)
+        // non vedeva i provvedimenti non pubblici, che invece devono restare
+        // in elenco senza link (ticket sulla pagina Provvedimenti).
+        $objects = \OpenPABootstrapItalia\Anac\SolrQueryReader::fetchObjects(
+            $query,
+            \OpenPABootstrapItalia\Anac\SolrQueryReader::PAGE_SIZE,
+            ['Limitation' => ['accessWord' => 'yes']]
+        );
 
         $rows = [];
-        foreach ($searchResult['SearchResult'] as $resultNode) {
-            $object = $resultNode->attribute('object');
-            if (!$object instanceof \eZContentObject) {
-                continue;
-            }
+        foreach ($objects as $object) {
             $dataMap = $object->fetchDataMap(false, \SchemaPubblicazioneLookup::EXPORT_LANGUAGE);
             if (!isset($dataMap['document_type'])) {
                 continue;
@@ -366,7 +366,14 @@ class Art23Serializer
         return $this->toCsvGruppo($this->getDirigenti($provvedimenti));
     }
 
-    private function isPublic(\eZContentObject $object)
+    /**
+     * @return bool true se il Documento e' in stato `privacy.public` adesso.
+     *         Un provvedimento che ha raggiunto la fine della pubblicazione
+     *         (stato privato/scaduto) resta elencato, ma senza accesso al
+     *         documento: serve sia all'export (niente provvedimento/allegati)
+     *         sia alla tabella live (niente link, vedi PageProvvedimentiProvider).
+     */
+    public function isPublic(\eZContentObject $object)
     {
         $publicStates = \OpenPABase::initStateGroup('privacy', ['public']);
         $publicStateId = (int)$publicStates['privacy.public']->attribute('id');
