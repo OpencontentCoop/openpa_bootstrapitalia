@@ -225,7 +225,7 @@ function publishArt31(eZCLI $cli, array $schemaBindings)
  * + un JSON combinato con identificativo proprio ('art.23', diverso dai due
  * CSV - stesso principio gia' visto per art.13-pa/art.31 "file unico").
  *
- * Un solo fetch condiviso (Art23Serializer::fetchProvvedimenti()) per CSV e
+ * Un solo fetch condiviso (Art23Serializer::fetchProvvedimentiPerExport()) per CSV e
  * JSON nella stessa esecuzione, stesso principio di publishArt31().
  */
 function publishArt23(eZCLI $cli, array $schemaBindings)
@@ -244,7 +244,11 @@ function publishArt23(eZCLI $cli, array $schemaBindings)
         $rootNodeId = $pageObject->attribute('main_node')->attribute('node_id');
 
         $serializer = new \OpenPABootstrapItalia\Anac\Serializer\Art23Serializer();
-        $provvedimenti = $serializer->fetchProvvedimenti();
+        // Versione per l'export: righe semplici lette a blocchi, memoria
+        // costante anche con migliaia di provvedimenti (fetchProvvedimenti()
+        // conserva un eZContentObject per riga: oltre ~2.000 atti il cron
+        // supererebbe memory_limit).
+        $provvedimenti = $serializer->fetchProvvedimentiPerExport();
         $organi = $serializer->getOrgani($provvedimenti);
         $dirigenti = $serializer->getDirigenti($provvedimenti);
 

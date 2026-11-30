@@ -26,8 +26,8 @@
 .live-rendering-clamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden}
 .live-rendering-clamp.is-expanded{display:block;-webkit-line-clamp:unset;overflow:visible}
 div[id^="live-rendering-"][id$="_wrapper"]{font-size:0.9rem}
-table[id^="live-rendering-"] th{white-space:nowrap}
-.live-rendering-toggle:focus:not(:focus-visible){box-shadow:none;outline:none}
+/* Distanza tra l'ultima riga e il bordo della pagina corrente (tutte le tabelle live). */
+div[id^="live-rendering-"][id$="_wrapper"] .dataTables_paginate{margin-top:.5rem}
 {/literal}
 </style>
 
@@ -52,6 +52,7 @@ table[id^="live-rendering-"] th{white-space:nowrap}
     <h3 class="h4" id="live-rendering-{$block.dom_id}-title">{$block.title|wash()}</h3>
     {/if}
     <script type="application/json" id="live-rendering-{$block.dom_id}-data">{$block.rows_json}</script>
+    {if $block.filters_json}<script type="application/json" id="live-rendering-{$block.dom_id}-filters">{$block.filters_json}</script>{/if}
     {if or($block.schema|eq('art.23-org'), $block.schema|eq('art.23-altra-tipologia'))}
     {* Stesso stile del filtro "Filtra per fase" dei Bandi di gara
        (children_table_fields.tpl): form-group m-0 + form-label p-0 m-0 +
@@ -189,10 +190,44 @@ $(document).ready(function () {ldelim}
             : "{'Show all'|i18n('bootstrapitalia/anac_export')|wash()}");
     {rdelim});
 
+    // Filtri correnti delle tabelle con paginazione lato server (art.23),
+    // letti a ogni richiesta ajax da DataTables (vedi ajax.data sotto).
+    var art23Filters = {ldelim}{rdelim};
+
     {foreach $live_rendering.blocks as $block}
     $('#live-rendering-{$block.dom_id}-table').DataTable({ldelim}
+        {if $block.server_side}
+        {* Paginazione lato server: in pagina non ci sono righe, ogni pagina,
+           ordinamento, ricerca e filtro e' una richiesta alla view
+           anac_export/live_rows (Solr), cosi' il costo non dipende dal
+           numero totale di atti. *}
+        serverSide: true,
+        processing: true,
+        {* In modalita' lato server il testo include "(filtrati da N elementi
+           totali)" appena c'e' un filtro: lungo e inutile per il cittadino,
+           si toglie la parte tra parentesi lasciando "Vista da 1 a 10 di N elementi". *}
+        infoCallback: function (settings, start, end, max, total, pre) {ldelim}
+            return pre.replace(/\s*\([^)]*\)\s*$/, '');
+        {rdelim},
+        ajax: {ldelim}
+            url: "{'anac_export/live_rows'|ezurl(no)}",
+            data: function (d) {ldelim}
+                var f = art23Filters['live-rendering-{$block.dom_id}-table'] || {ldelim}{rdelim};
+                d.schema = '{$block.schema}';
+                d.denominazione = f.denominazione || '';
+                d.struttura = f.struttura || '';
+                d.anno = f.anno || '';
+                d.da = f.da || '';
+                d.a = f.a || '';
+            {rdelim}
+        {rdelim},
+        {else}
         data: readEmbeddedRows('live-rendering-{$block.dom_id}-data'),
         serverSide: false,
+        {/if}
+        {* Solo i numeri di pagina: "Precedente"/"Successivo" non servono e
+           allargano la barra di paginazione. *}
+        pagingType: 'numbers',
         scrollX: true,
         pageLength: 10,
         lengthMenu: [10, 20, 25, 50, 100],
@@ -239,8 +274,8 @@ $(document).ready(function () {ldelim}
                 if (type === 'sort' || type === 'type') {ldelim} return row.dataTimestamp || 0; {rdelim}
                 return data;
             {rdelim} {rdelim},
-            {ldelim} data: 'numero' {rdelim},
-            {ldelim} data: 'denominazione' {rdelim},
+            {ldelim} data: 'numero', orderable: false {rdelim},
+            {ldelim} data: 'denominazione', orderable: false {rdelim},
             {ldelim} data: 'oggetto', render: function (data, type, row) {ldelim}
                 if (type !== 'display' || !row.url) {ldelim} return data; {rdelim}
                 var div = document.createElement('div');
@@ -250,7 +285,7 @@ $(document).ready(function () {ldelim}
                 a.innerHTML = div.innerHTML;
                 return a.outerHTML;
             {rdelim} {rdelim},
-            {ldelim} data: 'strutturaResponsabile' {rdelim}
+            {ldelim} data: 'strutturaResponsabile', orderable: false {rdelim}
         ],
         order: [[0, 'desc']]
         {else}
@@ -276,78 +311,12 @@ $(document).ready(function () {ldelim}
     {rdelim});
     {/foreach}
 
-    var art23PeriodoInputs = {ldelim}{rdelim};
-    var art23AnnoFilters = {ldelim}{rdelim};
-    var art23StrutturaFilters = {ldelim}{rdelim};
-
-    $.fn.dataTable.ext.search.push(function (settings, searchData, index, rowData) {ldelim}
-        var tableId = settings.nTable.id;
-
-        var anno = art23AnnoFilters[tableId];
-        if (anno && String(rowData.anno) !== anno) {ldelim} return false; {rdelim}
-
-        // Filtro per id di organizzazione (non sulla stringa visualizzata
-        // strutturaResponsabile): un documento con piu' organizzazioni
-        // collegate deve comparire filtrando per UNA SOLA di esse - trovato
-        // dalla review finale whole-branch (spec §2.1, unitaOrganizzativaId).
-        var strutturaId = art23StrutturaFilters[tableId];
-        if (strutturaId) {ldelim}
-            var organizzazioni = rowData.organizzazioni || [];
-            var match = organizzazioni.some(function (org) {ldelim}
-                return String(org.id) === strutturaId;
-            {rdelim});
-            if (!match) {ldelim} return false; {rdelim}
-        {rdelim}
-
-        var range = art23PeriodoInputs[tableId];
-        if (range) {ldelim}
-            var fromValue = range.from.val();
-            var toValue = range.to.val();
-            if (fromValue || toValue) {ldelim}
-                var from = fromValue ? (new Date(fromValue)).getTime() / 1000 : null;
-                var to = toValue ? ((new Date(toValue)).getTime() / 1000 + 86399) : null;
-                // Stessa data mostrata in colonna "Data" (act_date/data_di_firma,
-                // con fallback a publication_start_time solo se le prime due
-                // mancano - vedi PageProvvedimentiProvider::flattenRows()), non
-                // la finestra di pubblicazione del Documento: altrimenti una riga
-                // con "Data" fuori dall'intervallo scelto compariva comunque,
-                // confondendo chi usa il filtro (richiesto da Marco).
-                var data = rowData.dataTimestamp || 0;
-                if (from !== null && data < from) {ldelim} return false; {rdelim}
-                if (to !== null && data > to) {ldelim} return false; {rdelim}
-            {rdelim}
-        {rdelim}
-
-        return true;
-    {rdelim});
-
-    function populateArt23Filter($select, rows, field) {ldelim}
-        var values = [];
-        rows.forEach(function (row) {ldelim}
-            if (row[field] && values.indexOf(row[field]) === -1) {ldelim} values.push(row[field]); {rdelim}
-        {rdelim});
-        values.sort();
-        values.forEach(function (value) {ldelim}
-            $select.append($('<option></option>').attr('value', value).text(value));
-        {rdelim});
-    {rdelim}
-
-    // A differenza di populateArt23Filter() (un valore testuale per riga),
-    // 'organizzazioni' e' un array per riga (un documento puo' avere piu'
-    // organizzazioni collegate) - dedup per id, non per nome (due
-    // organizzazioni con lo stesso nome in rami diversi dell'albero
-    // resterebbero comunque due filtri distinti).
-    function populateArt23OrganizzazioniFilter($select, rows) {ldelim}
-        var byId = {ldelim}{rdelim};
-        rows.forEach(function (row) {ldelim}
-            (row.organizzazioni || []).forEach(function (org) {ldelim}
-                byId[org.id] = org.nome;
-            {rdelim});
-        {rdelim});
-        Object.keys(byId).sort(function (a, b) {ldelim}
-            return byId[a].localeCompare(byId[b]);
-        {rdelim}).forEach(function (id) {ldelim}
-            $select.append($('<option></option>').attr('value', id).text(byId[id]));
+    // Popola un filtro a tendina da una lista di valori ricevuta dal server
+    // (opzioni calcolate con le faccette Solr, vedi
+    // Art23Serializer::getFilterOptions()).
+    function populateArt23Select($select, options) {ldelim}
+        (options || []).forEach(function (option) {ldelim}
+            $select.append($('<option></option>').attr('value', option.value).text(option.label));
         {rdelim});
     {rdelim}
 
@@ -406,40 +375,37 @@ $(document).ready(function () {ldelim}
     {rdelim}
 
     {foreach $live_rendering.blocks as $block}
-    {if or($block.schema|eq('art.23-org'), $block.schema|eq('art.23-altra-tipologia'))}
+    {if $block.server_side}
     (function () {ldelim}
         var domId = '{$block.dom_id}';
-        var rows = readEmbeddedRows('live-rendering-' + domId + '-data');
-        var table = $('#live-rendering-' + domId + '-table').DataTable();
         var tableId = 'live-rendering-' + domId + '-table';
+        var table = $('#' + tableId).DataTable();
+        var options = readEmbeddedRows('live-rendering-' + domId + '-filters');
+        if (Array.isArray(options)) {ldelim} options = {ldelim}{rdelim}; {rdelim}
+        art23Filters[tableId] = {ldelim}{rdelim};
 
-        populateArt23Filter($('#live-rendering-' + domId + '-filter-denominazione'), rows, 'denominazione');
-        populateArt23OrganizzazioniFilter($('#live-rendering-' + domId + '-filter-struttura'), rows);
-        populateArt23Filter($('#live-rendering-' + domId + '-filter-anno'), rows, 'anno');
+        populateArt23Select($('#live-rendering-' + domId + '-filter-denominazione'),
+            (options.denominazioni || []).map(function (value) {ldelim} return {ldelim} value: value, label: value {rdelim}; {rdelim}));
+        populateArt23Select($('#live-rendering-' + domId + '-filter-struttura'),
+            (options.strutture || []).map(function (org) {ldelim} return {ldelim} value: org.id, label: org.nome {rdelim}; {rdelim}));
+        populateArt23Select($('#live-rendering-' + domId + '-filter-anno'),
+            (options.anni || []).map(function (year) {ldelim} return {ldelim} value: year, label: String(year) {rdelim}; {rdelim}));
 
-        $('#live-rendering-' + domId + '-filter-denominazione').on('change', function () {ldelim}
-            table.column(2).search(this.value ? '^' + $.fn.dataTable.util.escapeRegex(this.value) + '$' : '', true, false).draw();
-        {rdelim});
-        $('#live-rendering-' + domId + '-filter-struttura').on('change', function () {ldelim}
-            art23StrutturaFilters[tableId] = this.value || null;
-            table.draw();
-        {rdelim});
-        $('#live-rendering-' + domId + '-filter-anno').on('change', function () {ldelim}
-            art23AnnoFilters[tableId] = this.value || null;
-            table.draw();
-        {rdelim});
+        function bindFilter(selector, key) {ldelim}
+            $(selector).on('change', function () {ldelim}
+                art23Filters[tableId][key] = this.value || '';
+                table.ajax.reload();
+            {rdelim});
+        {rdelim}
+        bindFilter('#live-rendering-' + domId + '-filter-denominazione', 'denominazione');
+        bindFilter('#live-rendering-' + domId + '-filter-struttura', 'struttura');
+        bindFilter('#live-rendering-' + domId + '-filter-anno', 'anno');
+        bindFilter('#live-rendering-' + domId + '-filter-data-da', 'da');
+        bindFilter('#live-rendering-' + domId + '-filter-data-a', 'a');
 
         enhanceArt23Select($('#live-rendering-' + domId + '-filter-denominazione'));
         enhanceArt23Select($('#live-rendering-' + domId + '-filter-struttura'));
         enhanceArt23Select($('#live-rendering-' + domId + '-filter-anno'));
-
-        art23PeriodoInputs[tableId] = {ldelim}
-            from: $('#live-rendering-' + domId + '-filter-data-da'),
-            to: $('#live-rendering-' + domId + '-filter-data-a')
-        {rdelim};
-        $('#live-rendering-' + domId + '-filter-data-da, #live-rendering-' + domId + '-filter-data-a').on('change', function () {ldelim}
-            table.draw();
-        {rdelim});
     {rdelim})();
     {/if}
     {/foreach}

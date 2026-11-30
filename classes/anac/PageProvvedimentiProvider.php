@@ -19,6 +19,60 @@ class PageProvvedimentiProvider
         $this->serializer = $serializer ?: new Serializer\Art23Serializer();
     }
 
+    /**
+     * Risposta per DataTables in modalita' lato server (una pagina di righe):
+     * stesse righe appiattite di getOrganiRowsJson()/getDirigentiRowsJson(),
+     * ma solo per la pagina richiesta e con filtri/ordinamento/ricerca
+     * eseguiti da Solr - vedi Art23Serializer::searchPage().
+     *
+     * @param string $group 'organi' | 'dirigenti'
+     * @param array $request parametri della richiesta (GET): draw, start,
+     *        length, order[0][column]/[dir], search[value], denominazione,
+     *        struttura, anno, da, a
+     * @return string JSON {draw, recordsTotal, recordsFiltered, data}
+     */
+    public function getTablePageJson($group, array $request)
+    {
+        $order = isset($request['order'][0]) ? (array)$request['order'][0] : [];
+        // Colonne ordinabili: 0 = Data, 3 = Oggetto (le altre non hanno un
+        // campo Solr su cui ordinare in modo coerente con cio' che si vede).
+        $sort = (isset($order['column']) && (int)$order['column'] === 3) ? 'oggetto' : 'data';
+
+        $page = $this->serializer->searchPage($group, [
+            'denominazione' => isset($request['denominazione']) ? (string)$request['denominazione'] : '',
+            'struttura' => isset($request['struttura']) ? (int)$request['struttura'] : 0,
+            'anno' => isset($request['anno']) ? (int)$request['anno'] : 0,
+            'da' => isset($request['da']) ? (string)$request['da'] : null,
+            'a' => isset($request['a']) ? (string)$request['a'] : null,
+            'q' => isset($request['search']['value']) ? (string)$request['search']['value'] : '',
+            'sort' => $sort,
+            'dir' => isset($order['dir']) ? (string)$order['dir'] : 'desc',
+            'start' => isset($request['start']) ? (int)$request['start'] : 0,
+            'length' => isset($request['length']) ? (int)$request['length'] : 10,
+        ]);
+
+        return json_encode([
+            'draw' => isset($request['draw']) ? (int)$request['draw'] : 0,
+            'recordsTotal' => $page['total'],
+            'recordsFiltered' => $page['filtered'],
+            'data' => $this->flattenRows($page['rows']),
+        ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE);
+    }
+
+    /**
+     * @param string $group 'organi' | 'dirigenti'
+     * @return string JSON {denominazioni: [], strutture: [{id, nome}], anni: []},
+     *         sicuro per l'incorporamento in pagina
+     */
+    public function getFilterOptionsJson($group)
+    {
+        // Stessi flag di rowsJson(): il valore finisce in un blocco <script> come JSON.
+        return json_encode(
+            $this->serializer->getFilterOptions($group),
+            JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE
+        );
+    }
+
     public function getOrganiRowsJson()
     {
         return $this->rowsJson($this->serializer->getOrgani());

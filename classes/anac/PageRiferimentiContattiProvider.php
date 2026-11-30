@@ -19,7 +19,7 @@ class PageRiferimentiContattiProvider
 
     public function __construct(Serializer\Art13Serializer $serializer = null)
     {
-        $this->serializer = $serializer ?: new Serializer\Art13Serializer();
+        $this->serializer = $serializer ?: Serializer\Art13Serializer::shared();
     }
 
     /**
