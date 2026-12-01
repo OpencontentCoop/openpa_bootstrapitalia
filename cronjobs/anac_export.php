@@ -932,7 +932,16 @@ function publishArt2627(eZCLI $cli, array $schemaBindings)
                 return $serializer->toJsonCriteri($first, $last);
             });
             $cli->notice("anac_export: schema {$criteriIdentifier} ok, ultima modifica {$criteriTracking['dataUltimaModifica']}");
-            (new \OpenPABootstrapItalia\Anac\ExportErrorTracker($criteriIdentifier))->clear($criteriRootObject);
+            $criteriTracker = new \OpenPABootstrapItalia\Anac\ExportErrorTracker($criteriIdentifier);
+            // Export riuscito ma con righe escluse (anno < 2000, minimo dello schema ANAC): il
+            // redattore va avvisato nel banner, quindi niente clear() ma un avviso.
+            $righeEscluseCriteri = $serializer->messaggioRigheEscluse('criteri');
+            if ($righeEscluseCriteri !== null) {
+                $cli->warning("anac_export: schema {$criteriIdentifier}: {$righeEscluseCriteri}");
+                $criteriTracker->recordError($righeEscluseCriteri, $criteriRootObject);
+            } else {
+                $criteriTracker->clear($criteriRootObject);
+            }
         } catch (\Exception $e) {
             eZDebug::writeError($e->getMessage(), 'anac_export.php: art.26-27-criteri');
             $cli->error('anac_export: schema art.26-27-criteri fallito: ' . $e->getMessage());
@@ -970,7 +979,7 @@ function publishArt2627(eZCLI $cli, array $schemaBindings)
             // controllo va fatto qui, PRIMA di chiamarlo (stesso pattern
             // di publishArt20() per i blocchi co.1/co.2).
             $righeAtti = $serializer->fetchRigheAtti();
-            if (!empty($righeAtti)) {
+            if (!empty($righeAtti) && $serializer->hasRigheAttiPubblicabili()) {
                 $attiIdentifier = \OpenPABootstrapItalia\Anac\Serializer\Art2627Serializer::SCHEMA_IDENTIFIER_ATTI;
                 $attiPublisher = new \OpenPABootstrapItalia\Anac\ExportPublisher($attiIdentifier, $attiRootNodeId);
                 $attiTracking = $attiPublisher->publishWithDates(
@@ -983,6 +992,14 @@ function publishArt2627(eZCLI $cli, array $schemaBindings)
                 $cli->notice("anac_export: schema {$attiIdentifier} ok, ultima modifica {$attiTracking['dataUltimaModifica']}");
                 $attiSucceeded[] = $attiIdentifier;
                 (new \OpenPABootstrapItalia\Anac\ExportErrorTracker($attiIdentifier))->clear($attiRootObject);
+            }
+
+            // Righe escluse per anno < 2000 (minimo dello schema ANAC): avviso nel banner del
+            // dataset principale, sovrascrive il clear() fatto sopra (vedi criteri).
+            $righeEscluseAtti = $serializer->messaggioRigheEscluse('atti');
+            if ($righeEscluseAtti !== null) {
+                $cli->warning("anac_export: schema {$attiConcessioneIdentifier}: {$righeEscluseAtti}");
+                (new \OpenPABootstrapItalia\Anac\ExportErrorTracker($attiConcessioneIdentifier))->recordError($righeEscluseAtti, $attiRootObject);
             }
         } catch (\Exception $e) {
             eZDebug::writeError($e->getMessage(), 'anac_export.php: art.26-27-atti');

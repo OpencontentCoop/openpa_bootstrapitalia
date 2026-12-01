@@ -1035,6 +1035,17 @@ in blocchi `{attoNormativo, attiAmministrativi}`, con `attiAmministrativi`
 CSV e JSON hanno quindi forma strutturale diversa sugli stessi dati, non
 solo una differenza di formato.
 
+**Anno minimo 2000 (cms#489)**: lo schema ANAC art.26-27 usa per tutti gli anni
+(atto normativo, attuativo, concessione, revoca) `commons#/definitions/Anno` con
+`minimum: 2000`, verificato sullo schema reale il 2026-12-01. Una norma come la
+L. 241/1990 produrrebbe un JSON che ANAC rifiuta (e art.26-27 non è validato
+localmente come art.23). `Art2627Serializer` esclude dall'export (CSV e JSON) le
+righe con un anno < 2000 e le riporta in `messaggioRigheEscluse()`: il cron, a
+export riuscito, le segnala nel banner del redattore invece di fare `clear()`.
+La pagina pubblica non è toccata. Se il dataset resta senza righe pubblicabili il
+JSON "atti" è omesso (`hasRigheAttiPubblicabili()`). Da chiarire con ANAC se per
+le norme pre-2000 esiste una prassi diversa.
+
 **La revoca vive sullo stesso record dell'atto di concessione**, non come
 riga/record separato: nel dataset "Atti di concessione" i campi
 `numero_atto_revoca`/`anno_atto_revoca`/`motivazione_revoca` sono colonne
