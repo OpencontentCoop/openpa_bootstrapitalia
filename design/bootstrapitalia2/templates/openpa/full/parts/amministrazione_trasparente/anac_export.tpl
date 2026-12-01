@@ -12,7 +12,7 @@
         {/if}
         {def $failed_exports = array()}
         {foreach $exports as $export}
-            {if $export.error}
+            {if and($export.error, not($export.error_is_duplicate))}
                 {set $failed_exports = $failed_exports|array_merge(array($export))}
             {/if}
         {/foreach}
