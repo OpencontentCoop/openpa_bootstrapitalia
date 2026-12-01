@@ -83,6 +83,49 @@ class openpa_bootstrapitaliaHandler extends eZContentObjectEditHandler
     }
 
     /**
+     * Con StrictUrlValidation attiva toglie gli spazi a inizio e fine degli URL (attributi ezurl)
+     * prima che il kernel li salvi. Non fa nulla se la validazione rigorosa è disabilitata.
+     *
+     * @param eZHTTPTool $http
+     * @param eZModule $module
+     * @param eZContentClass $class
+     * @param eZContentObject $object
+     * @param eZContentObjectVersion $version
+     * @param eZContentObjectAttribute[] $contentObjectAttributes
+     * @param int $editVersion
+     * @param string $editLanguage
+     * @param string $fromLanguage
+     */
+    function fetchInput(
+        $http,
+        &$module,
+        &$class,
+        $object,
+        &$version,
+        $contentObjectAttributes,
+        $editVersion,
+        $editLanguage,
+        $fromLanguage
+    ) {
+        if (!StrictUrlSettings::isEnabled()) {
+            return;
+        }
+
+        $classIdentifier = $class->attribute('identifier');
+        foreach ($contentObjectAttributes as $contentObjectAttribute) {
+            $contentClassAttribute = $contentObjectAttribute->contentClassAttribute();
+            if ($contentClassAttribute->attribute('data_type_string') !== eZURLType::DATA_TYPE_STRING
+                || StrictUrlSettings::isSkipped($classIdentifier, $contentClassAttribute->attribute('identifier'))) {
+                continue;
+            }
+            $name = 'ContentObjectAttribute_ezurl_url_' . $contentObjectAttribute->attribute('id');
+            if ($http->hasPostVariable($name)) {
+                $http->setPostVariable($name, StrictUrlChecker::normalize($http->postVariable($name)));
+            }
+        }
+    }
+
+    /**
      * @return BootstrapItaliaInputValidatorInterface[]
      */
     private function getRegisteredValidators(
