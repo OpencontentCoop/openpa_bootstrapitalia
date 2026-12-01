@@ -229,6 +229,21 @@ class ObjectHandlerServiceContentTrasparenza extends ObjectHandlerServiceBase
             $exports[] = $export;
         }
 
+        // Piu' schemi possono avere stessa etichetta e stesso errore (es.
+        // "Atti di concessione" in CSV e in JSON, entrambi generati dagli
+        // stessi dati): l'errore va elencato una volta sola nel riquadro.
+        $errorsSeen = [];
+        foreach ($exports as $index => $export) {
+            $exports[$index]['error_is_duplicate'] = false;
+            if ($export['error'] !== null) {
+                $key = $export['label'] . '|' . $export['error']['message'];
+                if (isset($errorsSeen[$key])) {
+                    $exports[$index]['error_is_duplicate'] = true;
+                }
+                $errorsSeen[$key] = true;
+            }
+        }
+
         return $exports;
     }
 
