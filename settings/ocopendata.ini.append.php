@@ -35,6 +35,7 @@ Converters[opening_hours_specification]=FullRelationsAttributeConverter
 Converters[openpacomuniitaliani]=OpenPAComuniItalianiAttributeConverter
 Converters[openparole]=OpenPARoleAttributeConverter
 Converters[openpareverserelationlist]=OpenPAReverseRelationListAttributeConverter
+Converters[ezurl]=StrictUrlAttributeConverter
 
 [ExtraDataProviders]
 Class[event]=ezfIndexSubAttributeGeo

@@ -348,6 +348,19 @@ InputValidators[]=EventContactPointValidator
 InputValidators[]=EventPlacesValidator
 #InputValidators[]=OneOfFieldValidator:class_identifier;attribute_identifier,attribute_identifier,...
 InputValidators[]=MaxRelationsValidator
+InputValidators[]=StrictUrlValidator
+# Validazione rigorosa degli indirizzi nei campi "link esterno" (attributi ezurl): form di modifica e API ocopendata.
+# Se enabled: toglie gli spazi a inizio e fine e rifiuta ciò che non è un indirizzo valido tra gli schemi ammessi.
+# I campi con valori già salvati non validi danno errore al salvataggio: attivare per ente solo dopo la bonifica dei dati.
+StrictUrlValidation=disabled
+StrictUrlAllowedSchemes[]
+StrictUrlAllowedSchemes[]=https
+StrictUrlAllowedSchemes[]=http
+StrictUrlAllowedSchemes[]=mailto
+StrictUrlAllowedSchemes[]=tel
+# Attributi esclusi dal controllo, nel formato classe/attributo
+StrictUrlSkip[]
+#StrictUrlSkip[]=classe/attributo
 #MaxRelations[class_identifier/attribute_identifier]=max_count
 MaxRelations[document/image]=1
 MaxRelations[public_service/image]=1
