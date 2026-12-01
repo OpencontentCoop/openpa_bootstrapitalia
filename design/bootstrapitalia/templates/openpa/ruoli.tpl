@@ -325,6 +325,13 @@
 	        e.preventDefault();
 	    });
 
+	    $('#name').on('keydown', function (e) {
+			if (e.key === 'Enter') {
+				e.preventDefault();
+				$('#FindContents').trigger('click');
+			}
+	    });
+
 		reset.on('click', function (e) {
 	        $('#name').val('');
 			if (onlyExpired.is(':checked')){
@@ -339,7 +346,6 @@
 		onlyExpired.on('change', function (){
 			currentPage = 0;
 			runQuery(buildQuery());
-			e.preventDefault();
 		})
 
 	    $('#AddContent').on('click', function (e) {	        
