@@ -9,6 +9,7 @@ $eZTemplateOperatorArray = [
             'filtered_search_params_query_string',
             'openpa_roles_parent_node_id',
             'clean_filename',
+            'safe_url',
             'class_identifier_by_id',
             'page_block',
             'current_theme',

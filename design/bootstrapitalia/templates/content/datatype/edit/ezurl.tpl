@@ -7,7 +7,7 @@
     {def $id_base = concat( 'ezcoa-', $attribute.contentclassattribute_id, '_', $attribute.contentclass_attribute_identifier )}
 {/if}
 {if $placeholder}<label>{$placeholder}</label>{/if}
-<p><input placeholder="http://www.google.com" id="{$id_base}_url" class="{$html_class}" type="text" name="{$attribute_base}_ezurl_url_{$attribute.id}" value="{$attribute.content|wash( xhtml )}" /></p>
+<p><input placeholder="https://www.esempio.it" id="{$id_base}_url" class="{$html_class}" type="text" inputmode="url" autocomplete="off" name="{$attribute_base}_ezurl_url_{$attribute.id}" value="{$attribute.content|wash( xhtml )}" /></p>
 <p><input placeholder="{'Text'|i18n( 'design/standard/content/datatype' )}"id="{$id_base}_text" class="{$html_class}" class="{$html_class}" type="text" name="{$attribute_base}_ezurl_text_{$attribute.id}" value="{$attribute.data_text|wash( xhtml )}" /></p>
 
 {/default}

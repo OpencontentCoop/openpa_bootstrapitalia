@@ -34,6 +34,7 @@ class OpenPABootstrapItaliaOperators
             'filtered_search_params_query_string',
             'openpa_roles_parent_node_id',
             'clean_filename',
+            'safe_url',
             'class_identifier_by_id',
             'page_block',
             'current_theme',
@@ -1032,6 +1033,12 @@ class OpenPABootstrapItaliaOperators
             case 'clean_filename':
 
                 $operatorValue = self::cleanFileName($operatorValue);
+
+                break;
+
+            case 'safe_url':
+
+                $operatorValue = StrictUrlChecker::safeHref($operatorValue);
 
                 break;
 
