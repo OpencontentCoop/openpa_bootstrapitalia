@@ -70,6 +70,102 @@ class Art2627Serializer
         return $rows;
     }
 
+    /**
+     * Anno minimo accettato dallo schema ANAC (commons#/definitions/Anno,
+     * `minimum: 2000`, usato da tutti gli anni di art.26-27: atto normativo,
+     * atto attuativo, concessione, revoca). Verificato sullo schema reale il
+     * 2026-12-01 (cms#489): un atto del 1990 produce un JSON che ANAC rifiuta.
+     */
+    const ANNO_MINIMO = 2000;
+
+    /** @var array righe escluse dall'export per anno < ANNO_MINIMO, chiave "<dataset>|<numero>|<anno>" (senza duplicati tra CSV e JSON) */
+    private $righeEscluse = [];
+
+    /**
+     * Le righe con un anno inferiore a ANNO_MINIMO (es. una norma del 1990 come
+     * atto normativo) non possono stare nell'export ANAC: vengono escluse (il
+     * resto del dataset si pubblica) e tracciate in getRigheEscluse() perche' il
+     * cron le segnali al redattore. La pagina pubblica non e' toccata.
+     *
+     * @param string $dataset 'criteri' | 'atti'
+     * @param array $anni coppie [etichetta, anno|null] degli anni della riga
+     */
+    private function annoValido($dataset, $numero, array $anni)
+    {
+        foreach ($anni as $anno) {
+            if ($anno !== null && $anno < self::ANNO_MINIMO) {
+                $this->righeEscluse[$dataset . '|' . $numero . '|' . $anno] = [
+                    'dataset' => $dataset,
+                    'numero' => $numero,
+                    'anno' => $anno,
+                ];
+
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function righeCriteriMappate()
+    {
+        return array_values(array_filter(
+            array_map([$this, 'mapRigaCriteri'], $this->fetchRigheCriteri()),
+            function ($riga) {
+                return $this->annoValido('criteri', $riga['numeroAttoNormativo'], [$riga['annoAttoNormativo'], $riga['annoAttoAttuativo']]);
+            }
+        ));
+    }
+
+    private function righeAttiMappate()
+    {
+        return array_values(array_filter(
+            array_map([$this, 'mapRigaAtti'], $this->fetchRigheAtti()),
+            function ($riga) {
+                return $this->annoValido('atti', $riga['numero'], [$riga['anno'], $riga['revoca'] !== null ? $riga['revoca']['anno'] : null]);
+            }
+        ));
+    }
+
+    /**
+     * @return bool true se almeno una riga degli atti di concessione e' pubblicabile
+     *         (il JSON "atti" va omesso se non ce ne sono, vedi toJsonAtti())
+     */
+    public function hasRigheAttiPubblicabili()
+    {
+        return !empty($this->righeAttiMappate());
+    }
+
+    /**
+     * @param string $dataset 'criteri' | 'atti'
+     * @return array[] righe escluse finora da questo serializer per il dataset
+     *         (valorizzato solo dopo aver chiamato i metodi toCsv*()/toJson*())
+     */
+    public function getRigheEscluse($dataset)
+    {
+        return array_values(array_filter($this->righeEscluse, function ($riga) use ($dataset) {
+            return $riga['dataset'] === $dataset;
+        }));
+    }
+
+    /**
+     * Messaggio per il banner del redattore, null se non ci sono righe escluse.
+     */
+    public function messaggioRigheEscluse($dataset)
+    {
+        $righe = $this->getRigheEscluse($dataset);
+        if (empty($righe)) {
+            return null;
+        }
+        $elenco = implode(', ', array_map(function ($r) {
+            return $r['numero'] . ' (' . $r['anno'] . ')';
+        }, $righe));
+
+        return count($righe) === 1
+            ? "Una riga non e' stata pubblicata nell'export ANAC perche' ha un anno anteriore al " . self::ANNO_MINIMO . " (minimo previsto dallo schema ANAC): $elenco. Resta visibile nella pagina."
+            : count($righe) . " righe non sono state pubblicate nell'export ANAC perche' hanno un anno anteriore al " . self::ANNO_MINIMO . " (minimo previsto dallo schema ANAC): $elenco. Restano visibili nella pagina.";
+    }
+
     // ---------------------------------------------------------------
     // art. 26 co. 1 - Criteri e modalità
     // ---------------------------------------------------------------
@@ -165,7 +261,7 @@ class Art2627Serializer
             'NUM_ATTO_AMMINISTRATIVO_ATTUATIVO', 'ANNO_ATTO_AMMINISTRATIVO_ATTUATIVO', 'LINK_ATTO_AMMINISTRATIVO_ATTUATIVO',
         ])];
 
-        foreach (array_map([$this, 'mapRigaCriteri'], $this->fetchRigheCriteri()) as $riga) {
+        foreach ($this->righeCriteriMappate() as $riga) {
             $lines[] = \OpenPABootstrapItalia\Anac\CsvLineBuilder::line([
                 $riga['numeroAttoNormativo'], $riga['annoAttoNormativo'], $riga['linkAttoNormativo'],
                 $riga['numeroAttoAttuativo'] ?? '', $riga['annoAttoAttuativo'] ?? '', $riga['linkAttoAttuativo'] ?? '',
@@ -183,7 +279,7 @@ class Art2627Serializer
      */
     public function toJsonCriteri($dataPrimaPubblicazione, $dataUltimaModifica)
     {
-        $righeMappate = array_map([$this, 'mapRigaCriteri'], $this->fetchRigheCriteri());
+        $righeMappate = $this->righeCriteriMappate();
         $gruppi = $this->raggruppaPerAttoNormativo($righeMappate);
 
         if (empty($gruppi)) {
@@ -288,7 +384,7 @@ class Art2627Serializer
             'PEO', 'PEC', 'MODALITA_INDIVIDUAZIONE_BENEFICIARIO', 'LINK_INFO_PROGETTO',
         ])];
 
-        foreach (array_map([$this, 'mapRigaAtti'], $this->fetchRigheAtti()) as $riga) {
+        foreach ($this->righeAttiMappate() as $riga) {
             $lines[] = \OpenPABootstrapItalia\Anac\CsvLineBuilder::line([
                 $riga['numero'], $riga['anno'], $riga['beneficiario'], $riga['importo'], $riga['norma'],
                 $riga['responsabile']['nominativo'], $riga['responsabile']['qualifica'], $riga['responsabile']['ufficio'],
@@ -310,7 +406,7 @@ class Art2627Serializer
     {
         $lines = [\OpenPABootstrapItalia\Anac\CsvLineBuilder::line(['NUMERO', 'ANNO', 'MOTIVAZIONE'])];
 
-        foreach (array_map([$this, 'mapRigaAtti'], $this->fetchRigheAtti()) as $riga) {
+        foreach ($this->righeAttiMappate() as $riga) {
             if ($riga['revoca'] === null) {
                 continue;
             }
@@ -330,7 +426,7 @@ class Art2627Serializer
      */
     public function toJsonAtti($dataPrimaPubblicazione, $dataUltimaModifica)
     {
-        $righe = array_map([$this, 'mapRigaAtti'], $this->fetchRigheAtti());
+        $righe = $this->righeAttiMappate();
 
         if (empty($righe)) {
             return null;
