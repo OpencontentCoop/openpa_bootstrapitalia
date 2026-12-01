@@ -46,6 +46,28 @@ $s = new class($criteri, $atti) extends Art2627Serializer {
     public function fetchRigheAtti() { return $this->a; }
 };
 
+// anno mancante: ammesso, la riga non va esclusa (solo un anno presente e < 2000 e' un errore)
+$conAnnoMancante = new class([['numero_atto_normativo' => 'N. 9', 'anno_atto_normativo' => '', 'link_atto_normativo' => 'https://x.it', 'numero_atto_attuativo' => 'B 1', 'anno_atto_attuativo' => '', 'link_atto_attuativo' => 'https://y.it']], [$atto('M', '', '')]) extends Art2627Serializer {
+    private $c; private $a;
+    public function __construct($c, $a) { $this->c = $c; $this->a = $a; }
+    public function fetchRigheCriteri() { return $this->c; }
+    public function fetchRigheAtti() { return $this->a; }
+};
+$csvCriteriVuoto = $conAnnoMancante->toCsvCriteri();
+$csvAttiVuoto = $conAnnoMancante->toCsvAttiConcessione();
+// CSV: la cella dell'anno resta vuota (non 0)
+check('anno mancante: CSV criteri con celle anno vuote', "N. 9;;https://x.it;B 1;;https://y.it", explode("\n", trim($csvCriteriVuoto))[1]);
+check('anno mancante: CSV atti con anno vuoto (non 0)', 'M;;', substr(explode("\n", trim($csvAttiVuoto))[1], 0, 3));
+// JSON: la chiave anno e' omessa (non null, non 0)
+$jsonCriteriVuoto = json_decode($conAnnoMancante->toJsonCriteri('01/01/2026', '01/01/2026'), true);
+check('anno mancante: JSON atto normativo senza chiave anno', false, array_key_exists('anno', $jsonCriteriVuoto['criteriModalita'][0]['attoNormativo']));
+check('anno mancante: JSON atto attuativo senza chiave anno', false, array_key_exists('anno', $jsonCriteriVuoto['criteriModalita'][0]['attiAmministrativi'][0]));
+$jsonAttiVuoto = json_decode($conAnnoMancante->toJsonAtti('01/01/2026', '01/01/2026'), true);
+check('anno mancante: JSON atto di concessione senza chiave anno', false, array_key_exists('anno', $jsonAttiVuoto['attiDiConcessione'][0]));
+check('anno mancante: nessuna riga criteri esclusa', null, $conAnnoMancante->messaggioRigheEscluse('criteri'));
+check('anno mancante: nessuna riga atti esclusa', null, $conAnnoMancante->messaggioRigheEscluse('atti'));
+check('anno mancante: la riga degli atti e\' pubblicata', true, $conAnnoMancante->hasRigheAttiPubblicabili());
+
 check('nessuna esclusione prima di generare', null, $s->messaggioRigheEscluse('criteri'));
 
 $csv = $s->toCsvCriteri();
