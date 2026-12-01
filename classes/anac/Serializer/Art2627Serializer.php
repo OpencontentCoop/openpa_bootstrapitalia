@@ -88,7 +88,9 @@ class Art2627Serializer
      * cron le segnali al redattore. La pagina pubblica non e' toccata.
      *
      * @param string $dataset 'criteri' | 'atti'
-     * @param array $anni coppie [etichetta, anno|null] degli anni della riga
+     * @param array $anni anni della riga: null = anno mancante (campo vuoto, vedi
+     *        normalizeAnno()). Un anno mancante e' ammesso, non e' un errore: si
+     *        esclude solo un anno presente e < ANNO_MINIMO.
      */
     private function annoValido($dataset, $numero, array $anni)
     {
@@ -105,6 +107,33 @@ class Art2627Serializer
         }
 
         return true;
+    }
+
+    /**
+     * Anno di un atto: null se il campo e' vuoto (NON 0: un anno vuoto resta
+     * vuoto, non diventa un valore inventato che lo schema ANAC rifiuterebbe).
+     * Nel CSV e' una cella vuota, nel JSON la chiave `anno` e' omessa
+     * (vedi senzaAnnoVuoto()).
+     *
+     * @return int|null
+     */
+    private static function normalizeAnno($value)
+    {
+        $value = trim((string)$value);
+
+        return $value === '' ? null : (int)$value;
+    }
+
+    /**
+     * Per il JSON: toglie la chiave `anno` se vuota, non la scrive mai come null/0.
+     */
+    private static function senzaAnnoVuoto(array $atto)
+    {
+        if (array_key_exists('anno', $atto) && $atto['anno'] === null) {
+            unset($atto['anno']);
+        }
+
+        return $atto;
     }
 
     private function righeCriteriMappate()
@@ -191,10 +220,10 @@ class Art2627Serializer
 
         return [
             'numeroAttoNormativo' => trim((string)$data['numero_atto_normativo']),
-            'annoAttoNormativo' => (int)trim((string)$data['anno_atto_normativo']),
+            'annoAttoNormativo' => self::normalizeAnno($data['anno_atto_normativo']),
             'linkAttoNormativo' => trim((string)$data['link_atto_normativo']),
             'numeroAttoAttuativo' => $numeroAttuativo !== '' ? $numeroAttuativo : null,
-            'annoAttoAttuativo' => $numeroAttuativo !== '' ? (int)trim((string)$data['anno_atto_attuativo']) : null,
+            'annoAttoAttuativo' => $numeroAttuativo !== '' ? self::normalizeAnno($data['anno_atto_attuativo']) : null,
             'linkAttoAttuativo' => $numeroAttuativo !== '' ? trim((string)$data['link_atto_attuativo']) : null,
         ];
     }
@@ -223,11 +252,11 @@ class Art2627Serializer
 
             if (!isset($gruppi[$chiave])) {
                 $gruppi[$chiave] = [
-                    'attoNormativo' => [
+                    'attoNormativo' => self::senzaAnnoVuoto([
                         'numero' => $riga['numeroAttoNormativo'],
                         'anno' => $riga['annoAttoNormativo'],
                         'link' => $riga['linkAttoNormativo'],
-                    ],
+                    ]),
                     'attiAmministrativi' => null,
                 ];
                 $ordine[] = $chiave;
@@ -237,11 +266,11 @@ class Art2627Serializer
                 if ($gruppi[$chiave]['attiAmministrativi'] === null) {
                     $gruppi[$chiave]['attiAmministrativi'] = [];
                 }
-                $gruppi[$chiave]['attiAmministrativi'][] = [
+                $gruppi[$chiave]['attiAmministrativi'][] = self::senzaAnnoVuoto([
                     'numero' => $riga['numeroAttoAttuativo'],
                     'anno' => $riga['annoAttoAttuativo'],
                     'link' => $riga['linkAttoAttuativo'],
-                ];
+                ]);
             }
         }
 
@@ -354,7 +383,7 @@ class Art2627Serializer
 
         return [
             'numero' => trim((string)$data['numero']),
-            'anno' => (int)trim((string)$data['anno']),
+            'anno' => self::normalizeAnno($data['anno']),
             'beneficiario' => trim((string)$data['beneficiario']),
             'importo' => \OpenPABootstrapItalia\Anac\ImportoNormalizer::normalize($data['importo']),
             'norma' => trim((string)$data['identificativo_norma']),
@@ -370,7 +399,7 @@ class Art2627Serializer
             'linkProgetto' => trim((string)($data['link_progetto'] ?? '')) !== '' ? trim((string)$data['link_progetto']) : null,
             'revoca' => $numeroRevoca !== '' ? [
                 'numero' => $numeroRevoca,
-                'anno' => (int)trim((string)$data['anno_atto_revoca']),
+                'anno' => self::normalizeAnno($data['anno_atto_revoca']),
                 'motivazione' => trim((string)$data['motivazione_revoca']),
             ] : null,
         ];
@@ -433,7 +462,7 @@ class Art2627Serializer
         }
 
         $attiDiConcessione = array_map(function ($riga) {
-            $atto = [
+            $atto = self::senzaAnnoVuoto([
                 'numero' => $riga['numero'],
                 'anno' => $riga['anno'],
                 'beneficiario' => $riga['beneficiario'],
@@ -454,12 +483,12 @@ class Art2627Serializer
                     return $v !== null;
                 }),
                 'modalita' => $riga['modalita'],
-            ];
+            ]);
             if ($riga['linkProgetto'] !== null) {
                 $atto['linkProgetto'] = $riga['linkProgetto'];
             }
             if ($riga['revoca'] !== null) {
-                $atto['attoDiRevoca'] = $riga['revoca'];
+                $atto['attoDiRevoca'] = self::senzaAnnoVuoto($riga['revoca']);
             }
 
             return $atto;

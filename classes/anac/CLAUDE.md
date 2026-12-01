@@ -1042,6 +1042,7 @@ L. 241/1990 produrrebbe un JSON che ANAC rifiuta (e art.26-27 non è validato
 localmente come art.23). `Art2627Serializer` esclude dall'export (CSV e JSON) le
 righe con un anno < 2000 e le riporta in `messaggioRigheEscluse()`: il cron, a
 export riuscito, le segnala nel banner del redattore invece di fare `clear()`.
+Un anno **mancante** (campo vuoto) è ammesso e non fa escludere la riga: si esclude solo un anno presente e < 2000. L'anno vuoto resta vuoto (`normalizeAnno()` → `null`, mai `0`): cella vuota nel CSV, chiave `anno` omessa nel JSON.
 La pagina pubblica non è toccata. Se il dataset resta senza righe pubblicabili il
 JSON "atti" è omesso (`hasRigheAttiPubblicabili()`). Da chiarire con ANAC se per
 le norme pre-2000 esiste una prassi diversa.
