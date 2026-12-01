@@ -12,14 +12,14 @@
         {/if}
         {def $failed_exports = array()}
         {foreach $exports as $export}
-            {if $export.error}
+            {if and($export.error, not($export.error_is_duplicate))}
                 {set $failed_exports = $failed_exports|array_merge(array($export))}
             {/if}
         {/foreach}
         {if count($failed_exports)|gt(0)}
             <div class="alert alert-danger" role="alert">
                 <p class="fw-semibold mb-2">{'Some ANAC exports are not up to date'|i18n('bootstrapitalia/anac_export')}</p>
-                <p class="mb-2">{'A new export attempt will be made on %date%. Fix the following errors:'|i18n('bootstrapitalia/anac_export', null, hash('%date%', $next_attempt))}</p>
+                <p class="mb-2">{'A new export attempt will be made tomorrow. Fix the following errors:'|i18n('bootstrapitalia/anac_export')|wash()}</p>
                 <ul class="mb-0 small">
                     {foreach $failed_exports as $export}
                         <li class="mb-2">

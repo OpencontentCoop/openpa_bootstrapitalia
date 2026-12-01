@@ -329,7 +329,7 @@ $(document).ready(function () {ldelim}
     // search_people_by_role.tpl, l'uso gia' funzionante di questa libreria
     // nel progetto): displayMenu 'overlay' (il menu va in overlay sul resto
     // della pagina invece di spingerlo in basso), dropdownArrow disabilitata,
-    // autoselect false. Niente preserveNullOptions (default libreria, non
+    // placeholder "Seleziona", autoselect false. Niente preserveNullOptions (default libreria, non
     // impostato nemmeno da jquery.opendata_remote_gui.js): "Tutti" non
     // compare tra i suggerimenti, sarebbe ridondante con il campo vuoto
     // (gia' di per se' "nessun filtro" = "Tutti") - richiesto da Marco.
@@ -353,6 +353,7 @@ $(document).ready(function () {ldelim}
             showAllValues: true,
             autoselect: false,
             displayMenu: 'overlay',
+            placeholder: "{'Select'|i18n('bootstrapitalia/anac_export')|wash()}",
             dropdownArrow: function () {ldelim} return null; {rdelim},
             defaultValue: '',
             onConfirm: function (query) {ldelim}

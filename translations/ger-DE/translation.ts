@@ -2526,8 +2526,8 @@ Sie werden vor allem dazu verwendet, die Qualität von Websites zu messen und zu
       <translation>Einige ANAC-Exporte sind nicht aktuell</translation>
     </message>
     <message>
-      <source>A new export attempt will be made on %date%. Fix the following errors:</source>
-      <translation>Ein neuer Exportversuch wird am %date% unternommen. Beheben Sie die folgenden Fehler:</translation>
+      <source>A new export attempt will be made tomorrow. Fix the following errors:</source>
+      <translation>Im Laufe des morgigen Tages wird ein neuer Exportversuch unternommen. Beheben Sie die folgenden Fehler:</translation>
     </message>
     <message>
       <source>Last attempt: %date%</source>
@@ -2728,6 +2728,10 @@ Sie werden vor allem dazu verwendet, die Qualität von Websites zu messen und zu
     <message>
       <source>Non-executive office</source>
       <translation>Amt ohne Führungsauftrag</translation>
+    </message>
+    <message>
+      <source>Select</source>
+      <translation>Auswählen</translation>
     </message>
   </context>
 </TS>
