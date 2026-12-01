@@ -62,7 +62,6 @@ class ObjectHandlerServiceContentTrasparenza extends ObjectHandlerServiceBase
 
         $this->fnData['has_anac_exports'] = 'hasAnacExports';
         $this->fnData['anac_exports'] = 'getAnacExports';
-        $this->fnData['anac_export_next_attempt'] = 'getAnacExportNextAttempt';
 
         $this->fnData['live_rendering_blocks'] = 'getLiveRenderingBlocks';
     }
@@ -337,34 +336,6 @@ class ObjectHandlerServiceContentTrasparenza extends ObjectHandlerServiceBase
             default:
                 return false;
         }
-    }
-
-    /**
-     * Data del prossimo tentativo del cron ANAC (cronjobs/anac_export.php,
-     * registrato su [CronjobPart-changesection]), mostrata nel banner errori
-     * cosi' chi legge sa quando il dato corretto verra' ripreso in
-     * considerazione, senza dover sapere nulla sul funzionamento del cron.
-     * Orari fissi (01:00 e 15:00, vedi classes/anac/CLAUDE.md, "Latenza") -
-     * non lette da nessun INI, lo scheduling del cron vive fuori da questo
-     * repo (crontab dell'infrastruttura SaaS).
-     *
-     * @return string gg/mm/aaaa del prossimo 01:00 o 15:00 futuro rispetto a ora
-     */
-    protected function getAnacExportNextAttempt()
-    {
-        $now = new \DateTime();
-        $todayFirstRun = (new \DateTime())->setTime(1, 0);
-        $todaySecondRun = (new \DateTime())->setTime(15, 0);
-
-        if ($now < $todayFirstRun) {
-            $next = $todayFirstRun;
-        } elseif ($now < $todaySecondRun) {
-            $next = $todaySecondRun;
-        } else {
-            $next = (new \DateTime('tomorrow'))->setTime(1, 0);
-        }
-
-        return $next->format('d/m/Y');
     }
 
     /**
