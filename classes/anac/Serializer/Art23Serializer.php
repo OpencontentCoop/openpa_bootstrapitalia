@@ -388,7 +388,25 @@ class Art23Serializer
         $ids = $tagIds !== null ? $tagIds : array_keys($groupTagMap);
         // Un tag puo' avere sinonimi indicizzati con id propri (vedi
         // resolveTagMap()): gli id del filtro vengono sempre dalla mappa.
-        return 'classes [document] and raw[subattr_document_type___tag_ids____si] in [' . implode(',', $ids) . '] and subtree [' . $rootNodeId . ']';
+        return 'classes [document] and raw[subattr_document_type___tag_ids____si] in [' . implode(',', $ids) . '] and subtree [' . $rootNodeId . ']'
+            . $this->buildVisibilityClause();
+    }
+
+    /**
+     * Clausola Solr: un Documento non pubblico resta in elenco SOLO se e' andato
+     * privato per logica dell'albo, cioe' ha il booleano
+     * `private_after_publication_end_time` attivo (la regola di cambio stato
+     * `set_private_by_publication_end_time` lo porta a privacy.private alla
+     * fine della pubblicazione: resta elencato, senza link). Un documento
+     * reso privato a mano dal redattore, o non ancora pubblico, non va
+     * elencato. I documenti pubblici sono sempre inclusi.
+     */
+    private function buildVisibilityClause()
+    {
+        $publicStates = \OpenPABase::initStateGroup('privacy', ['public']);
+        $publicStateId = (int)$publicStates['privacy.public']->attribute('id');
+
+        return ' and (raw[meta_object_states_si] in [' . $publicStateId . '] or raw[attr_private_after_publication_end_time_b] = true)';
     }
 
     /**
@@ -463,6 +481,7 @@ class Art23Serializer
         $rootNodeId = (int)\eZINI::instance('content.ini')->variable('NodeSettings', 'RootNode');
 
         return 'classes [document] and raw[subattr_document_type___tag_ids____si] in [' . implode(',', array_keys($tagMap)) . '] and subtree [' . $rootNodeId . ']'
+            . $this->buildVisibilityClause()
             . ' sort [publication_start_time=>desc, published=>desc]';
     }
 

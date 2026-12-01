@@ -121,8 +121,13 @@ assert_eq(count(array_intersect($expectedIds, $foundIds)), 12, 'Tutti e 12 i doc
 assert_eq(count($foundIds), count(array_unique($foundIds)), 'Nessun documento compare due volte (paginazione senza duplicati)');
 
 // Un visitatore anonimo (come il cron e la pagina pubblica) deve vedere
-// anche i provvedimenti NON pubblici: restano in elenco (senza link).
+// anche i provvedimenti NON pubblici andati privati per logica dell'albo
+// (booleano private_after_publication_end_time attivo): restano in elenco
+// (senza link). Un privato SENZA il flag (reso privato a mano) non compare.
 $privacyStates = OpenPABase::initStateGroup('privacy', ['public', 'private']);
+$flag = $objects[0]->dataMap()['private_after_publication_end_time'];
+$flag->setAttribute('data_int', 1);
+$flag->store();
 $objects[0]->assignState($privacyStates['privacy.private']);
 $solrIndexer->addObject(eZContentObject::fetch((int)$objects[0]->attribute('id')), false);
 $solrIndexer->commit();
@@ -131,7 +136,19 @@ $anonymous = eZUser::fetch((int)eZUser::anonymousId());
 eZUser::setCurrentlyLoggedInUser($anonymous, (int)eZUser::anonymousId());
 $anonymousIds = array_map(function ($row) { return (int)$row['object']->attribute('id'); }, (new \OpenPABootstrapItalia\Anac\Serializer\Art23Serializer())->fetchProvvedimenti());
 assert_true(in_array((int)$objects[0]->attribute('id'), $anonymousIds, true), 'Anonymous vede anche il provvedimento non pubblico (resta in elenco)');
-assert_eq(count(array_intersect($expectedIds, $anonymousIds)), 12, 'Anonymous vede tutti e 12 i provvedimenti di test (pubblici e privato)');
+assert_eq(count(array_intersect($expectedIds, $anonymousIds)), 12, 'Anonymous vede tutti e 12 i provvedimenti di test (pubblici e privato con flag)');
+
+// Privato a mano (senza flag): escluso dall'elenco.
+$manualFlag = $objects[1]->dataMap()['private_after_publication_end_time'];
+$manualFlag->setAttribute('data_int', 0);
+$manualFlag->store();
+$objects[1]->assignState($privacyStates['privacy.private']);
+$solrIndexer->addObject(eZContentObject::fetch((int)$objects[1]->attribute('id')), false);
+$solrIndexer->commit();
+sleep(2);
+$anonymousIds = array_map(function ($row) { return (int)$row['object']->attribute('id'); }, (new \OpenPABootstrapItalia\Anac\Serializer\Art23Serializer())->fetchProvvedimenti());
+assert_true(!in_array((int)$objects[1]->attribute('id'), $anonymousIds, true), 'Un provvedimento privato senza flag (reso privato a mano) non compare');
+assert_eq(count(array_intersect($expectedIds, $anonymousIds)), 11, 'Restano 11 dei 12 provvedimenti di test');
 eZUser::setCurrentlyLoggedInUser($adminUser, $adminUser->attribute('contentobject_id'), eZUser::NO_SESSION_REGENERATE);
 
 echo "\n$PASSED passed, $FAILED failed\n";
