@@ -1566,6 +1566,17 @@ pubblici, che devono restare in elenco (tabella live senza link, export senza
 file/allegati). Serve `['accessWord' => 'yes']`. Test:
 `tests/test_art23_fetch_provvedimenti_more_than_default_limit.php`.
 
+**Quali provvedimenti non pubblici restano in elenco** - un Documento non
+pubblico e' elencato SOLO se ha il booleano `private_after_publication_end_time`
+attivo (andato privato per logica dell'albo, regola di cambio stato
+`set_private_by_publication_end_time`): resta in elenco senza link/allegati.
+Un privato senza flag (reso privato a mano dal redattore) o non ancora
+pubblico e' escluso; i pubblici sono sempre inclusi. Il filtro e' nella query
+Solr (`Art23Serializer::buildVisibilityClause()`: `meta_object_states_si` =
+stato `privacy.public` OR `attr_private_after_publication_end_time_b` = true),
+quindi vale per export, tabella live, totali e filtri. Test:
+`tests/test_art23_private_visibility.php`.
+
 **`hideContentWithRedirect()`: guardia sui figli** - se una delle due
 pagine legacy ha figli reali nell'albero (`childrenCount(false) > 0`), lo
 step imposta solo lo stato privato e SALTA la rimozione dell'alias/il
