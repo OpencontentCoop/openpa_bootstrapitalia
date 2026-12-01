@@ -2801,5 +2801,9 @@ Sono utilizzati essenzialmente per misurare e migliorare la qualità dei siti at
       <source>Final budget</source>
       <translation>Bilancio consuntivo</translation>
     </message>
+    <message>
+      <source>Select</source>
+      <translation>Seleziona</translation>
+    </message>
   </context>
 </TS>

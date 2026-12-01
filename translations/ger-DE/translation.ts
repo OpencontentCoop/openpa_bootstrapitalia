@@ -2729,5 +2729,9 @@ Sie werden vor allem dazu verwendet, die Qualität von Websites zu messen und zu
       <source>Non-executive office</source>
       <translation>Amt ohne Führungsauftrag</translation>
     </message>
+    <message>
+      <source>Select</source>
+      <translation>Auswählen</translation>
+    </message>
   </context>
 </TS>
