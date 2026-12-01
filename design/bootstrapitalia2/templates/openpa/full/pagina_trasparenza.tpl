@@ -21,9 +21,24 @@
      $editor_group_has_content = false()
      $user_identifiers = array( 
         'applicabilita',
+        'applicabilita_specifica',
         'riferimenti_normativi',
+        'riferimenti_normativi_specifici',
         'contenuto_obbligo' )
+     $user_extra_identifiers = array( 'applicabilita_specifica', 'riferimenti_normativi_specifici' )
+     $riferimenti_specifici = false()
+     $applicabilita_specifica = false()
+     $extra_attribute = false()
+     $show_main = false()
+     $show_extra = false()
      $user_group_has_content = false()}        
+
+{if $node|has_attribute('riferimenti_normativi_specifici')}
+    {set $riferimenti_specifici = $node|attribute('riferimenti_normativi_specifici')}
+{/if}
+{if $node|has_attribute('applicabilita_specifica')}
+    {set $applicabilita_specifica = $node|attribute('applicabilita_specifica')}
+{/if}
 
 {foreach $table_view.show as $attribute_identifier}
     {if or($openpa[$attribute_identifier].has_content, $openpa[$attribute_identifier].full.show_empty)}
@@ -104,9 +119,24 @@
             <section class="callout w-100 mw-100 note">
                 <h3 class="callout-title">{display_icon('it-help-circle', 'svg', 'icon')}{'Citizen\'s Guide'|i18n('bootstrapitalia')}</h3>
                 {foreach $node.data_map as $identifier => $attribute}
-                    {if and( $user_identifiers|contains( $identifier ), $attribute.has_content, $attribute.data_text|ne('') )}        
-                        <h4 class="h6">{$attribute.contentclass_attribute_name}</h4>
-                        <div class="richtext-wrapper lora neutral-1-color-a7 mb-3">{attribute_view_gui attribute=$attribute}</div>
+                    {if and( $user_identifiers|contains( $identifier ), $user_extra_identifiers|contains( $identifier )|not() )}
+                        {set $extra_attribute = false()}
+                        {if $identifier|eq('riferimenti_normativi')}
+                            {set $extra_attribute = $riferimenti_specifici}
+                        {elseif $identifier|eq('applicabilita')}
+                            {set $extra_attribute = $applicabilita_specifica}
+                        {/if}
+                        {set $show_main = and( $attribute.has_content, $attribute.data_text|ne('') )}
+                        {set $show_extra = false()}
+                        {if $extra_attribute}
+                            {set $show_extra = and( $extra_attribute.has_content, $extra_attribute.data_text|ne('') )}
+                        {/if}
+                        {* i campi "specifici" stanno sotto la stessa etichetta del campo principale *}
+                        {if or( $show_main, $show_extra )}
+                            <h4 class="h6">{$attribute.contentclass_attribute_name}</h4>
+                            {if $show_main}<div class="richtext-wrapper lora neutral-1-color-a7 {if $show_extra}mb-2{else}mb-3{/if}">{if $attribute.data_type_string|ne('ezxmltext')}<p>{attribute_view_gui attribute=$attribute}</p>{else}{attribute_view_gui attribute=$attribute}{/if}</div>{/if}
+                            {if $show_extra}<div class="richtext-wrapper lora neutral-1-color-a7 mb-3">{if $extra_attribute.data_type_string|ne('ezxmltext')}<p>{attribute_view_gui attribute=$extra_attribute}</p>{else}{attribute_view_gui attribute=$extra_attribute}{/if}</div>{/if}
+                        {/if}
                     {/if}
                 {/foreach}
             </section>            
@@ -119,7 +149,7 @@
                 {foreach $node.data_map as $identifier => $attribute}
                   {if and( $editor_identifiers|contains( $identifier ), $attribute.has_content, $attribute.data_text|ne('') )}        
                     <h4 class="h6">{$attribute.contentclass_attribute_name}</h4>
-                    <div class="richtext-wrapper lora neutral-1-color-a7 mb-3">{attribute_view_gui attribute=$attribute}</div>
+                    <div class="richtext-wrapper lora neutral-1-color-a7 mb-3">{if $attribute.data_type_string|ne('ezxmltext')}<p>{attribute_view_gui attribute=$attribute}</p>{else}{attribute_view_gui attribute=$attribute}{/if}</div>
                   {/if}
                 {/foreach}
                 {if $trasparenza.has_table_fields}                
@@ -249,4 +279,4 @@
     </div>
 </section>
 
-{undef $root_node $tree_menu $table_view $summary_items $editor_group_has_content $editor_identifiers}
+{undef $root_node $tree_menu $table_view $summary_items $editor_group_has_content $editor_identifiers $user_extra_identifiers $riferimenti_specifici $applicabilita_specifica $extra_attribute $show_main $show_extra}
