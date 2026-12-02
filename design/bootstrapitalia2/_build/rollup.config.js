@@ -159,5 +159,5 @@ export default [
     ],
   },
   {input: 'src/scss/rivoli.scss', output: {dir: '../stylesheets'},plugins: [scss({output: '../stylesheets/rivoli.css',outputStyle: 'compressed',watch: 'src/scss'})]},
-  {input: 'src/scss/pensplan.scss', output: {dir: '../stylesheets'},plugins: [scss({output: '../stylesheets/pensplan.css',outputStyle: 'compressed',watch: 'src/scss'})]},
+  {input: 'src/scss/orangegray.scss', output: {dir: '../stylesheets'},plugins: [scss({output: '../stylesheets/orangegray.css',outputStyle: 'compressed',watch: 'src/scss'})]},
 ]
