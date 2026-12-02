@@ -241,7 +241,8 @@ abstract class AbstractBootstrapItaliaInputValidator implements BootstrapItaliaI
                 return $this->hasBinary($contentClassAttribute, $contentObjectAttribute);
 
             case eZURLType::DATA_TYPE_STRING:
-                return $this->hasUrl($contentObjectAttribute);
+                // hasUrl() restituisce la stringa grezza del POST: " " convertito in bool sarebbe true
+                return StrictUrlChecker::normalize((string)$this->hasUrl($contentObjectAttribute)) !== '';
 
             case OCMultiBinaryType::DATA_TYPE_STRING:
                 return $this->hasMultiBinary($contentClassAttribute, $contentObjectAttribute);

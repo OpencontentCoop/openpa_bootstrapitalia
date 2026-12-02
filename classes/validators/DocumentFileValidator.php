@@ -20,7 +20,8 @@ class DocumentFileValidator extends AbstractBootstrapItaliaInputValidator
                     $file = $this->hasBinary($contentClassAttribute, $contentObjectAttribute);
                     $fileName = $contentClassAttribute->attribute('name');
                 } elseif ($contentClassAttribute->attribute('identifier') == 'link') {
-                    $link = $this->hasUrl($contentObjectAttribute);
+                    // hasUrl() restituisce la stringa grezza del POST: uno spazio non è un link compilato
+                    $link = StrictUrlChecker::normalize((string)$this->hasUrl($contentObjectAttribute)) !== '';
                     $linkName = $contentClassAttribute->attribute('name');
                 } elseif ($contentClassAttribute->attribute('identifier') == 'attachments') {
                     $attachments = $this->hasMultiBinary($contentClassAttribute, $contentObjectAttribute);
