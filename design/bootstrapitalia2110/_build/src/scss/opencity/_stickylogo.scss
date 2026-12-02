@@ -1,0 +1,23 @@
+// Logo aggiuntivo opzionale (attributo "sticky_logo" della homepage):
+// quando l'header è sticky sostituisce il logo principale, sia nel logo clonato
+// da header-sticky.js (desktop) sia nel logo originale (breakpoint piccoli).
+// Nascosto di default con style inline nel template (common.css si carica in fondo
+// alla pagina), da qui solo la visualizzazione nella sticky.
+.it-header-sticky.is-sticky .it-brand-wrapper.has-sticky-logo,
+.it-brand-wrapper.has-sticky-logo.cloned-element {
+  a img.icon:not(.sticky-extra-logo) {
+    display: none;
+  }
+
+  a img.sticky-extra-logo {
+    display: inline-block !important;
+  }
+}
+
+// Il logo clonato da header-sticky.js esiste solo da desktop: se si restringe la finestra
+// il clone resta dentro il pannello hamburger, quindi sotto lg va nascosto
+@media (max-width: 991.98px) {
+  .it-brand-wrapper.has-sticky-logo.cloned-element {
+    display: none !important;
+  }
+}
