@@ -1,45 +1,35 @@
 //usando http://colorizer.org/
-// Colori allineati al sito pensplan.com (issue personalizzazione-sito#61)
-// Versione per bootstrapitalia2110, stessa grafica di bootstrapitalia2/pensplan.scss
+// Tema arancione e grigio (primario grigio, accento arancione)
 //
 // Uso consigliato dalle Impostazioni Tema: "Header center in versione chiara" attivo,
 // "Header nav in versione chiara" NON attivo, "Slim header in versione chiara" NON attivo
 
-$pensplan-primary: #505759;
-$pensplan-slim: #4e4b48;
-$pensplan-accent: #ff8200;
-$pensplan-on-accent: #101820;
-$pensplan-dark: #303534;
-
-$primary: $pensplan-primary;
+$orangegray-primary: #505759;
+$orangegray-slim: #4e4b48;
+$orangegray-accent: #ff8200;
+$orangegray-on-accent: #101820;
+$orangegray-dark: #303534;
 
 $primary-h: 193.33;
 $primary-s: 10.11;
 $primary-b: 34.9;
 
-$primary-a6: $pensplan-primary;
-$primary-a7: $pensplan-primary;
-$primary-a10: $pensplan-dark;
-$primary-a12: $pensplan-dark;
+$primary-a6: $orangegray-primary;
+$primary-a7: $orangegray-primary;
+$primary-a10: $orangegray-dark;
+$primary-a12: $orangegray-dark;
 
-$header-slim-bg-color: $pensplan-slim;
-$header-slim-button-color: $pensplan-accent;
-$header-slim-button-hover-color: darken($pensplan-accent, 5%);
+$header-slim-bg-color: $orangegray-slim;
+$header-slim-button-color: $orangegray-accent;
+$header-slim-button-hover-color: darken($orangegray-accent, 5%);
 
 // con "Header center in versione chiara" l'header è bianco con elementi $primary
 $header-center-theme-light-bg-color: #fff;
-$header-center-theme-light-text-color: $pensplan-primary;
+$header-center-theme-light-text-color: $orangegray-primary;
 
-$footer-top-background: $pensplan-dark;
-$card-teaser-border: rgba($primary, 0.1);
+$footer-comuni-bg-color: $orangegray-dark;
 
 @import "default";
-
-// il footer usa $footer-comuni-bg-color, ridefinito in custom/_variables senza !default
-.it-footer-main,
-.it-footer .it-footer-main {
-  background-color: $pensplan-dark;
-}
 
 // slim header: pulsante arancione con testo scuro
 .it-header-slim-wrapper .it-header-slim-right-zone,
@@ -47,9 +37,9 @@ $card-teaser-border: rgba($primary, 0.1);
   button,
   .btn,
   .it-access-top-wrapper > a {
-    color: $pensplan-on-accent;
+    color: $orangegray-on-accent;
     .icon {
-      fill: $pensplan-on-accent;
+      fill: $orangegray-on-accent;
     }
   }
 }
@@ -58,14 +48,14 @@ $card-teaser-border: rgba($primary, 0.1);
 // (default.scss ridefinisce $header-center-bg-color senza !default, quindi si sovrascrive qui)
 @include media-breakpoint-up(lg) {
   .it-header-navbar-wrapper {
-    background: $pensplan-accent;
+    background: $orangegray-accent;
   }
   .it-header-navbar-wrapper:not(.theme-light-desk) {
     .navbar .navbar-collapsable .navbar-nav li a.nav-link {
-      color: $pensplan-on-accent;
+      color: $orangegray-on-accent;
     }
     .navbar .navbar-collapsable .navbar-nav li a.nav-link.dropdown-toggle svg {
-      fill: $pensplan-on-accent;
+      fill: $orangegray-on-accent;
     }
   }
 }
@@ -74,9 +64,9 @@ $card-teaser-border: rgba($primary, 0.1);
 .it-header-center-wrapper .it-header-center-content-wrapper .it-search-wrapper a.rounded-icon,
 .it-header-center-wrapper.theme-light .it-header-center-content-wrapper .it-search-wrapper a.rounded-icon,
 .it-header-center-wrapper.theme-light .it-header-center-content-wrapper .it-search-wrapper a {
-  background: $pensplan-dark;
+  background: $orangegray-dark;
   &:hover {
-    background: lighten($pensplan-dark, 5%);
+    background: lighten($orangegray-dark, 5%);
   }
   svg {
     fill: #fff;
@@ -90,32 +80,32 @@ $card-teaser-border: rgba($primary, 0.1);
 .btn-primary,
 .button-disabled,
 .defaultbutton {
-  color: $pensplan-on-accent;
-  background-color: $pensplan-accent;
-  border-color: $pensplan-accent;
+  color: $orangegray-on-accent;
+  background-color: $orangegray-accent;
+  border-color: $orangegray-accent;
   &:hover,
   &:not(:disabled):not(.disabled):active {
-    color: $pensplan-on-accent;
-    background-color: darken($pensplan-accent, 8%);
-    border-color: darken($pensplan-accent, 10%);
+    color: $orangegray-on-accent;
+    background-color: darken($orangegray-accent, 8%);
+    border-color: darken($orangegray-accent, 10%);
   }
   &:focus {
-    box-shadow: 0 0 0 0.25rem rgba($pensplan-accent, 0.5);
+    box-shadow: 0 0 0 0.25rem rgba($orangegray-accent, 0.5);
   }
 }
 
 // pulsanti outline: bordo e testo scuri
 .btn-outline-primary {
-  color: $pensplan-on-accent;
-  box-shadow: inset 0 0 0 2px $pensplan-on-accent;
+  color: $orangegray-on-accent;
+  box-shadow: inset 0 0 0 2px $orangegray-on-accent;
   &:hover {
-    color: $pensplan-on-accent;
-    box-shadow: inset 0 0 0 2px $pensplan-on-accent;
+    color: $orangegray-on-accent;
+    box-shadow: inset 0 0 0 2px $orangegray-on-accent;
   }
 }
 a.btn-outline-primary.selected,
 a.btn-outline-primary:hover {
   color: #fff;
-  background-color: $pensplan-on-accent;
-  border-color: $pensplan-on-accent;
+  background-color: $orangegray-on-accent;
+  border-color: $orangegray-on-accent;
 }
