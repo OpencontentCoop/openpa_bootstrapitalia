@@ -2522,6 +2522,14 @@ They are essentially used to measure and improve the quality of sites by analysi
       <translation>Download the template (CSV)</translation>
     </message>
     <message>
+      <source>Open the template and follow the instructions it contains: it already has the right headers. Then upload your file, or paste the link to your spreadsheet, in the next step.</source>
+      <translation>Open the template and follow the instructions it contains: it already has the right headers. Then upload your file, or paste the link to your spreadsheet, in the next step.</translation>
+    </message>
+    <message>
+      <source>Open the template</source>
+      <translation>Open the template</translation>
+    </message>
+    <message>
       <source>Allowed values for</source>
       <translation>Allowed values for</translation>
     </message>

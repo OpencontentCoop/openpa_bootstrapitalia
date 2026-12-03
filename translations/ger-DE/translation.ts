@@ -2733,6 +2733,22 @@ Sie werden vor allem dazu verwendet, die Qualität von Websites zu messen und zu
       <source>Select</source>
       <translation>Auswählen</translation>
     </message>
+    <message>
+      <source>Administrative procedures</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Offices responsible for procedures</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Offices for submitting applications</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Holders of substitute power</source>
+      <translation type="unfinished"/>
+    </message>
   </context>
   <context>
     <name>bootstrapitalia/csvimport</name>
@@ -2759,6 +2775,14 @@ Sie werden vor allem dazu verwendet, die Qualität von Websites zu messen und zu
     <message>
       <source>Download the template (CSV)</source>
       <translation>Vorlage herunterladen (CSV)</translation>
+    </message>
+    <message>
+      <source>Open the template and follow the instructions it contains: it already has the right headers. Then upload your file, or paste the link to your spreadsheet, in the next step.</source>
+      <translation>Öffnen Sie die Vorlage und folgen Sie den enthaltenen Anweisungen: Sie hat bereits die richtigen Spaltenüberschriften. Laden Sie anschließend Ihre Datei hoch oder fügen Sie im nächsten Schritt den Link zu Ihrer Tabelle ein.</translation>
+    </message>
+    <message>
+      <source>Open the template</source>
+      <translation>Vorlage öffnen</translation>
     </message>
     <message>
       <source>Allowed values for</source>

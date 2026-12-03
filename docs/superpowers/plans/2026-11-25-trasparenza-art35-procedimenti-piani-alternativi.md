@@ -135,6 +135,8 @@ policies:
 
 ### 1.3 Binding schema
 
+Le cinque opzioni (`art.35-proc`, `art.35-uff`, `art.35-uff-istanze`, `art.35-uff-sost`, `art.35`) si aggiungono in coda al selettore `schema_pubblicazione` di `pagina_trasparenza` (modulo `trasparenza`, dove stanno già quelle di art.12 e art.36) e in `SchemaPubblicazioneLookup` (`openpa_bootstrapitalia`). **Id 36–40**, non 32–36: il branch `trasparenza-additional-scheme-32` (art. 32, Raffaele) occupa già gli id 32–35 nello stesso selettore. Gli id vengono salvati nei contenuti, quindi non possono coincidere. Il conflitto di testo sulla stessa riga resta (si aggiunge in coda in entrambi): chi fa la seconda merge lo risolve affiancando le due serie, senza toccare gli id.
+
 `patch_content` sulla pagina "Tipologie di procedimento" con `schema_pubblicazione: [art.35-proc, ...]` (identificatori esatti dallo schema reale, come art.13/23/26-27; vedi `modules/trasparenza-c1/CLAUDE.md`, tabella "Binding schema ANAC ↔ contenuto"). I remote_id delle pagine si prendono dall'albero C1, non per analogia.
 
 ---

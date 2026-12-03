@@ -364,6 +364,12 @@ StrictUrlSkip[]
 #MaxRelations[class_identifier/attribute_identifier]=max_count
 MaxRelations[document/image]=1
 MaxRelations[public_service/image]=1
+# art.35 Tipologie di procedimento: lo schema ANAC vuole un solo oggetto per ufficio/servizio/titolare
+MaxRelations[administrative_procedure/responsible_office]=1
+MaxRelations[administrative_procedure/competent_office]=1
+MaxRelations[administrative_procedure/related_public_service]=1
+MaxRelations[administrative_procedure/substitute_power_holder]=1
+MaxRelations[administrative_procedure/application_office]=1
 # Regola "almeno un contenuto per fase" del bando di gara (file, documenti correlati, note, link esterno).
 # Se disabled la regola non viene applicata (es. enti che pubblicano con il solo link alla BDNCP).
 # Restano attivi i controlli su CIG e link alla procedura (BDNCP).

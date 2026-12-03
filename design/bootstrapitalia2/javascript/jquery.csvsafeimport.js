@@ -251,8 +251,11 @@
       note,
       classes.length > 1 ? field('csv-safe-type', L.type, h('div', { class: 'select-wrapper p-0 mt-1' }, [typeSelect])) : h('p', { class: 'fw-semibold', text: current.name }),
       h('h3', { class: 'h6', text: L.step1 }),
-      h('p', { class: 'mb-3', text: L.help }),
-      h('p', { class: 'mb-4' }, [h('a', { class: 'btn btn-outline-primary btn-xs', href: base + '/template?' + query({ ClassIdentifier: current.identifier }), text: L.template })]),
+      // modello a indirizzo fisso (csvimport.ini TemplateUrl, solo https: il server scarta gli altri): link in una scheda nuova al posto del download del CSV
+      h('p', { class: 'mb-3', text: current.template_url ? L.help_link : L.help }),
+      h('p', { class: 'mb-4' }, [current.template_url
+        ? h('a', { class: 'btn btn-outline-primary btn-xs', href: current.template_url, target: '_blank', rel: 'noopener noreferrer', text: L.template_link })
+        : h('a', { class: 'btn btn-outline-primary btn-xs', href: base + '/template?' + query({ ClassIdentifier: current.identifier }), text: L.template })]),
       valueLinks.length ? h('div', { class: 'mb-3', id: 'csv-safe-values', hidden: 'hidden' }, [valuesBlock]) : null,
       h('h3', { class: 'h6 mt-4', text: L.step2 }),
       field('csv-safe-file', L.file, fileControl, h('span', { class: 'form-text cmp-input__text', text: L.limits.replace('%rows', current.max_rows).replace('%mb', current.max_mb) }), 'mt-0 mb-3'),

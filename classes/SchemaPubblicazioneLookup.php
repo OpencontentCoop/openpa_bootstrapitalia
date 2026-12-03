@@ -75,6 +75,11 @@ class SchemaPubblicazioneLookup
         'art.29-as' => 29,
         'art.29-PA-prev' => 30,
         'art.29-PA-cons' => 31,
+        'art.35-proc' => 36,
+        'art.35-uff' => 37,
+        'art.35-uff-istanze' => 38,
+        'art.35-uff-sost' => 39,
+        'art.35' => 40,
     ];
 
     /**
@@ -120,6 +125,11 @@ class SchemaPubblicazioneLookup
         'art.29-as' => 'Subjective scope',
         'art.29-PA-prev' => 'Draft budget',
         'art.29-PA-cons' => 'Final budget',
+        'art.35-proc' => 'Administrative procedures',
+        'art.35-uff' => 'Offices responsible for procedures',
+        'art.35-uff-istanze' => 'Offices for submitting applications',
+        'art.35-uff-sost' => 'Holders of substitute power',
+        'art.35' => 'Administrative procedures',
     ];
 
     /**

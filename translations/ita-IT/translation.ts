@@ -2805,6 +2805,22 @@ Sono utilizzati essenzialmente per misurare e migliorare la qualità dei siti at
       <source>Select</source>
       <translation>Seleziona</translation>
     </message>
+    <message>
+      <source>Administrative procedures</source>
+      <translation>Procedimenti amministrativi</translation>
+    </message>
+    <message>
+      <source>Offices responsible for procedures</source>
+      <translation>Uffici responsabili dei procedimenti</translation>
+    </message>
+    <message>
+      <source>Offices for submitting applications</source>
+      <translation>Uffici per la presentazione delle istanze</translation>
+    </message>
+    <message>
+      <source>Holders of substitute power</source>
+      <translation>Titolari del potere sostitutivo</translation>
+    </message>
   </context>
   <context>
     <name>bootstrapitalia/csvimport</name>
@@ -2831,6 +2847,14 @@ Sono utilizzati essenzialmente per misurare e migliorare la qualità dei siti at
     <message>
       <source>Download the template (CSV)</source>
       <translation>Scarica il modello (CSV)</translation>
+    </message>
+    <message>
+      <source>Open the template and follow the instructions it contains: it already has the right headers. Then upload your file, or paste the link to your spreadsheet, in the next step.</source>
+      <translation>Apri il modello e segui le istruzioni che contiene: ha già le intestazioni giuste. Poi carica il tuo file, oppure incolla il link al tuo foglio, nel passo successivo.</translation>
+    </message>
+    <message>
+      <source>Open the template</source>
+      <translation>Apri il modello</translation>
     </message>
     <message>
       <source>Allowed values for</source>
