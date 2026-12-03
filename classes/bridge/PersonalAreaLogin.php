@@ -14,6 +14,11 @@ class PersonalAreaLogin
     private $accesses;
 
     /**
+     * @var bool true se l'ente ha salvato la pagina di accesso (pal_accesses presente nel database)
+     */
+    private $accessesStored = false;
+
+    /**
      * @var string
      */
     private $uri;
@@ -169,10 +174,43 @@ class PersonalAreaLogin
         $this->accesses[$key] = $access;
     }
 
+    /**
+     * Testo dei metodi di accesso per il login box (es. "SPID/CIE"), secondo le spunte della
+     * "Pagina di accesso all'area personale".
+     * Restituisce null se l'ente non ha mai salvato quella pagina: in quel caso non si manda niente
+     * e vale il default del widget (SPID/CIE), senza cambiare il comportamento degli enti esistenti.
+     */
+    public function getLoginProviderLabel(): ?string
+    {
+        $this->loadAccesses();
+        if (!$this->accessesStored) {
+            return null;
+        }
+
+        return self::buildLoginProviderLabel($this->accesses);
+    }
+
+    /**
+     * SPID è sempre presente; gli altri metodi seguono l'ordine delle spunte nella pagina di impostazioni.
+     */
+    public static function buildLoginProviderLabel(array $accesses): string
+    {
+        $labels = ['spid' => 'SPID', 'cie' => 'CIE', 'eidas' => 'eIDAS', 'cns' => 'CNS'];
+        $enabled = [];
+        foreach ($labels as $key => $label) {
+            if ($key === 'spid' || !empty($accesses[$key])) {
+                $enabled[] = $label;
+            }
+        }
+
+        return implode('/', $enabled);
+    }
+
     private function loadAccesses()
     {
         if ($this->accesses === null) {
-            $data = json_decode($this->getStorage('pal_accesses'), true);
+            $data = json_decode((string)$this->getStorage('pal_accesses'), true);
+            $this->accessesStored = !empty($data);
             if (empty($data)) {
                 $data = [
                     'spid' => true,
@@ -187,5 +225,6 @@ class PersonalAreaLogin
     public function storeAccesses()
     {
         $this->setStorage('pal_accesses', json_encode($this->accesses));
+        $this->accessesStored = true;
     }
 }
