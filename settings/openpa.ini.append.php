@@ -241,6 +241,12 @@ HideExportIfEmpty[]=art.26-27-atti
 HideExportIfEmpty[]=art.29-as
 HideExportIfEmpty[]=art.29-PA-prev
 HideExportIfEmpty[]=art.29-PA-cons
+# art.35: senza procedimenti (o senza procedimenti su istanza di parte / con potere sostitutivo) niente link ai file vuoti
+HideExportIfEmpty[]=art.35-proc
+HideExportIfEmpty[]=art.35-uff
+HideExportIfEmpty[]=art.35-uff-istanze
+HideExportIfEmpty[]=art.35-uff-sost
+HideExportIfEmpty[]=art.35
 
 # Schemi ANAC (identificativi ExportErrorTracker, es. art.13-pa) per cui un
 # EmptyExportException (nessun dato trovato, non un errore di validazione)
@@ -258,6 +264,12 @@ HideExportErrors[]=art.13-pa
 HideExportErrors[]=art.13-se
 # art.4-bis: dataset "Dati sui pagamenti" ancora senza righe (caso normale all'inizio)
 HideExportErrors[]=art.4-bis
+# art.35: pagina agganciata ma ancora nessun procedimento (caso normale all'inizio)
+HideExportErrors[]=art.35-proc
+HideExportErrors[]=art.35-uff
+HideExportErrors[]=art.35-uff-istanze
+HideExportErrors[]=art.35-uff-sost
+HideExportErrors[]=art.35
 
 # Ambito soggettivo da riportare nell'export art.36 (IBAN e pagamenti
 # informatici) per un ente C2: "SocietaInControlloPubblico" o

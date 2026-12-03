@@ -334,6 +334,25 @@ class ObjectHandlerServiceContentTrasparenza extends ObjectHandlerServiceBase
 
                 return true;
 
+            case \OpenPABootstrapItalia\Anac\Serializer\Art35Serializer::SCHEMA_IDENTIFIER_PROC:
+            case \OpenPABootstrapItalia\Anac\Serializer\Art35Serializer::SCHEMA_IDENTIFIER_UFF:
+            case \OpenPABootstrapItalia\Anac\Serializer\Art35Serializer::SCHEMA_IDENTIFIER_UFF_ISTANZE:
+            case \OpenPABootstrapItalia\Anac\Serializer\Art35Serializer::SCHEMA_IDENTIFIER_UFF_SOST:
+            case \OpenPABootstrapItalia\Anac\Serializer\Art35Serializer::SCHEMA_IDENTIFIER_JSON:
+                // file senza dati: il link non ha senso (un ente che non usa il potere sostitutivo
+                // o non ha procedimenti su istanza di parte non pubblica quei due file)
+                $source = \OpenPABootstrapItalia\Anac\Serializer\Art35Serializer::describeSource(
+                    $this->container->getContentObject()->attribute('main_node_id')
+                );
+                if ($schema === \OpenPABootstrapItalia\Anac\Serializer\Art35Serializer::SCHEMA_IDENTIFIER_UFF_ISTANZE) {
+                    return !$source['istanze'];
+                }
+                if ($schema === \OpenPABootstrapItalia\Anac\Serializer\Art35Serializer::SCHEMA_IDENTIFIER_UFF_SOST) {
+                    return !$source['sostitutivo'];
+                }
+
+                return $source['procedimenti'] === 0;
+
             case \OpenPABootstrapItalia\Anac\Serializer\Art29Serializer::SCHEMA_IDENTIFIER_PA_PREV:
                 return $this->isBilancioDatasetEmpty('bilancio_preventivo');
 
