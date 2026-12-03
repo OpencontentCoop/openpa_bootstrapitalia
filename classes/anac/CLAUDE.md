@@ -1306,15 +1306,16 @@ Togliere `art.42` dalla pagina **non basta** a fermare l'export.
 - un campo obbligatorio vuoto, caso possibile solo da import o API perché il dataset li ha `required`;
 - una data presente, inclusa la proroga, anteriore al 2000.
 
-Deviazione voluta da art.32: si controllano prima gli obbligatori vuoti (esclusione), poi date e link (eccezione). Un `provvedimento` vuoto esclude quindi la riga, mentre in art.32 un `url_sentenza` vuoto fa fallire l'export.
+Deviazione voluta da art.32: si controllano prima gli obbligatori vuoti su tutta la riga (esclusione), poi in una seconda passata date, importi e link (eccezione). Un `provvedimento` vuoto esclude quindi la riga, mentre in art.32 un `url_sentenza` vuoto fa fallire l'export.
 
 Le righe mappate sono calcolate una sola volta per istanza: `hasRighePubblicabili()`, `toCsv()` e `toJson()` lavorano sullo stesso insieme, e la callback del cron non restituisce mai `null`. Si evita così un CSV senza JSON: `publish()` con callback `null` scrive il solo CSV.
 
 **Export fallito** (eccezione con numero del provvedimento e nome del campo):
 - una data non interpretabile o impossibile: sono ammessi `g/m/aaaa`, `gg/mm/aaaa` e `aaaa-mm-gg`, niente timestamp (vedi art.32);
-- un link `provvedimento` non `http(s)` valido, controllato su ogni riga, non solo nel JSON.
+- un link `provvedimento` non `http(s)` valido, controllato su ogni riga, non solo nel JSON; lo schema è minuscolo, come il pattern `Url` che è case-sensitive (`HTTPS://` è rifiutato);
+- un importo che non rispetta il pattern `Importo`: arriva solo da dati scritti saltando il normalizer del tipo `amount`. L'errore riporta numero e campo, non l'indice generico del validator.
 
-Gli importi arrivano dal tipo `amount`, già normalizzato: basta `trim()`. Il JSON è comunque validato con `JsonSchemaValidator`.
+Gli importi arrivano dal tipo `amount`, già normalizzato: non si rinormalizzano, ma si verifica il pattern riga per riga. Il JSON è comunque validato con `JsonSchemaValidator`.
 
 Il nodo di ancoraggio è dato da `anchorForSchema()` (ex `art32AnchorFor()`, condivisa con art.32): la pagina che dichiara lo schema, altrimenti il nodo del dataset.
 

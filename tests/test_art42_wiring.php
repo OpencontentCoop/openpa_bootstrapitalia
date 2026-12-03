@@ -59,6 +59,7 @@ $parent = eZContentObject::fetchByRemoteID('dataset');
 $parentNodeId = $parent ? (int)$parent->attribute('main_node_id') : 2;
 $suffissoBackup = '__test_art42_' . uniqid();
 $spostato = null;
+$idReale = null;
 $temporaneo = null;
 
 $ripristina = function () use (&$spostato, &$temporaneo, $suffissoBackup, $remoteId) {
@@ -103,7 +104,7 @@ $serializer = function () use (&$temporaneo) {
 try {
     $reale = eZContentObject::fetchByRemoteID($remoteId);
     if ($reale instanceof eZContentObject) {
-        $spostato = (int)$reale->attribute('id');
+        $spostato = $idReale = (int)$reale->attribute('id');
         $reale->setAttribute('remote_id', $remoteId . $suffissoBackup);
         $reale->store();
     }
@@ -151,7 +152,10 @@ try {
 } finally {
     $ripristina();
 }
-check('remote_id del dataset reale ripristinato', null, $spostato);
+if ($idReale !== null) {
+    eZContentObject::clearCache();
+    check('remote_id del dataset reale ripristinato', $remoteId, eZContentObject::fetch($idReale)->attribute('remote_id'));
+}
 
 echo "\n$PASSED controlli ok, $FAILED falliti\n";
 $script->shutdown();
