@@ -5,10 +5,13 @@
  *   l'hash si calcola su quello invece che sul CSV; omesso = comportamento
  *   precedente (hash sul CSV).
  * - SchemaPubblicazioneLookup: id ezselection 32-35 ed etichette.
- * - DatasetVisibility: un dataset art.32 privato rende la sorgente non
- *   pubblica (link all'export nascosto in pagina).
  * - HideExportIfEmpty attivo per art.32-cc/qs/ca.
- * Crea un dataset temporaneo `costi_contabilizzati` se assente e lo rimuove.
+ * - Per costi_contabilizzati, servizi_in_rete e class_action: dataset vuoto
+ *   => sorgente vuota (link nascosto), una riga => sorgente piena, senza
+ *   incroci tra i tre; dataset privato => sorgente non pubblica, solo per il
+ *   proprio schema.
+ * Usa dataset di prova con i remote_id reali; i dataset reali, se presenti,
+ * vengono solo rinominati per la durata del test e mai modificati.
  *
  * Run:
  *   docker exec cms-app-1 sh -c \
@@ -98,37 +101,117 @@ try {
     }
 }
 
-// --- DatasetVisibility: dataset art.32 privato ---
-$tempDataset = null;
-$dataset = eZContentObject::fetchByRemoteID('costi_contabilizzati');
-if (!$dataset instanceof eZContentObject) {
-    $parent = eZContentObject::fetchByRemoteID('dataset');
-    $tempDataset = eZContentFunctions::createAndPublishObject([
-        'class_identifier' => 'dataset',
-        'parent_node_id' => $parent ? $parent->attribute('main_node_id') : 2,
-        'remote_id' => 'costi_contabilizzati',
-        'attributes' => ['title' => 'Costi contabilizzati (test art.32)'],
-    ]);
-    $dataset = eZContentObject::fetchByRemoteID('costi_contabilizzati');
-}
+// --- Visibilita' in pagina dei tre dataset art.32: vuoto e privato ---
+// Per ogni schema un dataset di prova con il remote_id reale: se il dataset
+// reale esiste gli si cambia temporaneamente il remote_id (ripristinato nel
+// finally e, in caso di errore fatale, dalla shutdown function), cosi' i suoi
+// dati non vengono mai toccati.
+$datasetArt32 = [
+    'art.32-cc' => 'costi_contabilizzati',
+    'art.32-qs' => 'servizi_in_rete',
+    'art.32-ca' => 'class_action',
+];
 $states = OpenPABase::initStateGroup('privacy', ['public', 'private', 'scheduled', 'expired']);
-$initial = $dataset->attribute('state_id_array');
-try {
-    $dataset->assignState($states['privacy.private']);
-    check('art.32-cc: dataset privato => sorgente non pubblica', false, \OpenPABootstrapItalia\Anac\DatasetVisibility::isSchemaSourcePublic('art.32-cc'));
-    $dataset->assignState($states['privacy.public']);
-    check('art.32-cc: dataset pubblico => sorgente pubblica', true, \OpenPABootstrapItalia\Anac\DatasetVisibility::isSchemaSourcePublic('art.32-cc'));
-    check('art.32-cs: nessun dataset => sempre pubblica', true, \OpenPABootstrapItalia\Anac\DatasetVisibility::isSchemaSourcePublic('art.32-cs'));
-} finally {
-    if ($tempDataset instanceof eZContentObject) {
-        eZContentObjectOperations::remove((int)$tempDataset->attribute('id'), false);
-    } else {
-        foreach ($states as $state) {
-            if (in_array((int)$state->attribute('id'), array_map('intval', $initial), true)) {
-                $dataset->assignState($state);
-            }
+$parent = eZContentObject::fetchByRemoteID('dataset');
+$parentNodeId = $parent ? (int)$parent->attribute('main_node_id') : 2;
+$suffissoBackup = '__test_art32_' . uniqid();
+$spostati = [];
+$temporanei = [];
+
+$ripristina = function () use (&$spostati, &$temporanei, $suffissoBackup) {
+    foreach ($temporanei as $remoteId => $temp) {
+        $dataMap = $temp->dataMap();
+        if (isset($dataMap['csv_resource'])) {
+            $dataMap['csv_resource']->content()->truncate($dataMap['csv_resource']);
+        }
+        eZContentObjectOperations::remove((int)$temp->attribute('id'), false);
+    }
+    $temporanei = [];
+    foreach ($spostati as $remoteId => $objectId) {
+        $reale = eZContentObject::fetch($objectId);
+        if ($reale instanceof eZContentObject && $reale->attribute('remote_id') === $remoteId . $suffissoBackup) {
+            $reale->setAttribute('remote_id', $remoteId);
+            $reale->store();
         }
     }
+    $spostati = [];
+};
+register_shutdown_function($ripristina);
+
+$definizioneMinima = json_encode(['itemName' => 'riga', 'fields' => [
+    ['identifier' => 'anno', 'label' => 'Anno', 'type' => 'string', 'required' => 'false', 'enum' => null],
+]]);
+$nuovoServizio = function () {
+    return (new ReflectionClass('ObjectHandlerServiceContentTrasparenza'))->newInstanceWithoutConstructor();
+};
+$sorgenteVuota = function ($service, $schema) {
+    $metodo = new ReflectionMethod($service, 'isAnacSchemaSourceEmpty');
+    $metodo->setAccessible(true);
+    return $metodo->invoke($service, $schema);
+};
+$aggiungiRiga = function (eZContentObject $dataset) {
+    $dataMap = $dataset->dataMap();
+    $definition = $dataMap['csv_resource']->content();
+    $definition->createDataset($definition->create(['anno' => '2025'], $dataMap['csv_resource']));
+};
+
+try {
+    foreach ($datasetArt32 as $schema => $remoteId) {
+        $reale = eZContentObject::fetchByRemoteID($remoteId);
+        if ($reale instanceof eZContentObject) {
+            $spostati[$remoteId] = (int)$reale->attribute('id');
+            $reale->setAttribute('remote_id', $remoteId . $suffissoBackup);
+            $reale->store();
+        }
+        $temporanei[$remoteId] = eZContentFunctions::createAndPublishObject([
+            'class_identifier' => 'dataset',
+            'parent_node_id' => $parentNodeId,
+            'remote_id' => $remoteId,
+            'attributes' => ['title' => "Test art.32 $remoteId", 'csv_resource' => $definizioneMinima],
+        ]);
+        check("$schema: dataset di prova creato", true, $temporanei[$remoteId] instanceof eZContentObject);
+    }
+
+    // Tutti vuoti => tutte le sorgenti vuote; art.32-cs non dipende da un dataset.
+    $service = $nuovoServizio();
+    foreach ($datasetArt32 as $schema => $remoteId) {
+        check("$schema: dataset senza righe => sorgente vuota", true, $sorgenteVuota($service, $schema));
+    }
+    check('art.32-cs: nessun controllo di vuoto (fail-safe false)', false, $sorgenteVuota($service, 'art.32-cs'));
+
+    // Una riga in un solo dataset alla volta: diventa non vuota solo la sua
+    // sorgente (cache per remote_id, nessun incrocio tra i tre schemi).
+    $conRighe = [];
+    foreach ($datasetArt32 as $schema => $remoteId) {
+        $aggiungiRiga($temporanei[$remoteId]);
+        $conRighe[$schema] = true;
+        $service = $nuovoServizio();
+        foreach ($datasetArt32 as $altro => $altroRemoteId) {
+            check("riga in $remoteId: sorgente $altro " . (isset($conRighe[$altro]) ? 'piena' : 'ancora vuota'), !isset($conRighe[$altro]), $sorgenteVuota($service, $altro));
+        }
+    }
+
+    // Privato uno alla volta: si nasconde solo il link del suo schema.
+    foreach ($datasetArt32 as $schema => $remoteId) {
+        $temporanei[$remoteId]->assignState($states['privacy.private']);
+        // assignState() aggiorna solo l'istanza su cui e' chiamato: senza
+        // svuotare la cache in memoria fetchByRemoteID() restituirebbe una
+        // copia con lo stato precedente (artefatto del test, in produzione
+        // ogni richiesta parte da cache vuota).
+        eZContentObject::clearCache();
+        foreach ($datasetArt32 as $altro => $altroRemoteId) {
+            check("$remoteId privato: sorgente $altro " . ($altro === $schema ? 'non pubblica' : 'pubblica'), $altro !== $schema, \OpenPABootstrapItalia\Anac\DatasetVisibility::isSchemaSourcePublic($altro));
+        }
+        check("$remoteId privato: art.32-cs resta pubblica", true, \OpenPABootstrapItalia\Anac\DatasetVisibility::isSchemaSourcePublic('art.32-cs'));
+        $temporanei[$remoteId]->assignState($states['privacy.public']);
+        eZContentObject::clearCache();
+        check("$schema: dataset di nuovo pubblico => sorgente pubblica", true, \OpenPABootstrapItalia\Anac\DatasetVisibility::isSchemaSourcePublic($schema));
+    }
+} finally {
+    $ripristina();
+}
+foreach ($datasetArt32 as $remoteId) {
+    check("$remoteId: remote_id del dataset reale ripristinato", true, !isset($spostati[$remoteId]));
 }
 
 echo "\n$PASSED controlli ok, $FAILED falliti\n";
