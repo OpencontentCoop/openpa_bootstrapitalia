@@ -364,12 +364,16 @@ StrictUrlSkip[]
 #MaxRelations[class_identifier/attribute_identifier]=max_count
 MaxRelations[document/image]=1
 MaxRelations[public_service/image]=1
-InputValidators[]=BandoCigValidator:bando;pubblicazione,pubblicazione_relations,notes_pubblicazione,pubblicazione_external_link
-InputValidators[]=BandoCigValidator:bando;affidamento,affidamento_relations,notes_affidamento,affidamento_external_link
-InputValidators[]=BandoCigValidator:bando;esecutiva,esecutiva_relations,notes_esecutiva,esecutiva_external_link
-InputValidators[]=BandoCigValidator:bando;sponsorizzazioni,sponsorizzazioni_relations,notes_sponsorizzazioni,sponsorizzazioni_external_link
-InputValidators[]=BandoCigValidator:bando;somma_urgenza,somma_urgenza_relations,notes_somma_urgenza,somma_urgenza_external_link
-InputValidators[]=BandoCigValidator:bando;finanza,finanza_relations,notes_finanza,finanza_external_link
+# Regola "almeno un contenuto per fase" del bando di gara (file, documenti correlati, note, link esterno).
+# Se disabled la regola non viene applicata (es. enti che pubblicano con il solo link alla BDNCP).
+# Restano attivi i controlli su CIG e link alla procedura (BDNCP).
+BandoPhaseValidation=enabled
+InputValidators[]=BandoPhaseValidator:bando;pubblicazione,pubblicazione_relations,notes_pubblicazione,pubblicazione_external_link
+InputValidators[]=BandoPhaseValidator:bando;affidamento,affidamento_relations,notes_affidamento,affidamento_external_link
+InputValidators[]=BandoPhaseValidator:bando;esecutiva,esecutiva_relations,notes_esecutiva,esecutiva_external_link
+InputValidators[]=BandoPhaseValidator:bando;sponsorizzazioni,sponsorizzazioni_relations,notes_sponsorizzazioni,sponsorizzazioni_external_link
+InputValidators[]=BandoPhaseValidator:bando;somma_urgenza,somma_urgenza_relations,notes_somma_urgenza,somma_urgenza_external_link
+InputValidators[]=BandoPhaseValidator:bando;finanza,finanza_relations,notes_finanza,finanza_external_link
 InputValidators[]=BandoCigValidator:bando;codice_identificativo_gara
 InputValidators[]=BandoCigValidator:bando;location
 # Campi che compaiono in alto nella pagina di modifica del contenuto, prima dei tab
