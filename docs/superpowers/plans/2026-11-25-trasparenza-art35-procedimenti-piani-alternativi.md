@@ -1,145 +1,214 @@
-# Trasparenza art. 35 "Tipologie di procedimento" — due piani alternativi
+# Trasparenza art. 35 "Tipologie di procedimento" — piano (classe dedicata + import)
 
-> Documento di confronto, non ancora una decisione. Copre solo profilo C1, solo italiano (niente tedesco in questo giro). Issue di riferimento da aprire su GitLab dopo la scelta dell'approccio.
+> Scelta di Marco (2026-12-03): **Piano A**, classe dedicata `administrative_procedure`. Il Piano B (dataset generico) è scartato: dati ufficio/titolare duplicati riga per riga, nessuna relazione, `infoInoltroIstanze` escluso. Resta nella storia git di questo file.
+> Solo profilo C1 (vedi "Ambito"), solo italiano (niente tedesco in questo giro). Issue: https://gitlab.com/opencity-labs/sito-istituzionale/cms/-/work_items/487 (da aggiornare a piano validato, in forma snella).
 
-**Pagina di test:** https://www.comune-qa.bugliano.pi.it/Amministrazione-Trasparente/Attivita-e-procedimenti/Tipologie-di-procedimento — oggi pagina di trasparenza vuota (solo testo libero), nessun dato strutturato.
+## Ambito: solo C1 fino a fine 2026
+
+**Decisione di Marco (2026-12-03): da qui a fine anno si fa solo il profilo C1.** Il profilo C2 è rimandato al 2027.
+
+Nota per il futuro: la guida ANAC dell'art. 35 (https://guida-servizi.anticorruzione.it/it/help/trasparenza/schemi/art.35/, aggiornata al 18/09/2026) **si applica anche agli enti del C2** (enti pubblici economici, società e enti di diritto privato in controllo pubblico, art. 2-bis c. 2 d.lgs. 33/2013), limitatamente ai procedimenti relativi all'attività amministrativa. L'albero C2 ha già la pagina "Tipologie di procedimento" (`t_c2_tipologie-di-procedimento`), con lo stesso percorso di pubblicazione e lo stesso schema. Quando si farà il C2 serviranno: binding `schema_pubblicazione` sulla seconda pagina e la pagina C2 nelle due funzioni dell'installer (§1.2). Gli enti del co. 3 restano fuori perimetro.
+
+Conseguenza pratica: le variabili dell'installer cercano solo la pagina C1 (§1.2) e, se non c'è, restituiscono valori neutri senza lanciare eccezioni; ogni passo di questa funzionalità (classe, ruolo, binding) si esegue solo se la pagina C1 esiste (`content_exists(a8ba76963914fcf6f41adfc6fc979232)`, come le variabili `has_..._page` degli altri schemi). Su un tenant C2 il modulo continua a installarsi e non cambia niente.
+
+**Pagina di test:** https://www.comune-qa.bugliano.pi.it/Amministrazione-Trasparente/Attivita-e-procedimenti/Tipologie-di-procedimento — oggi pagina di trasparenza vuota (solo testo libero).
 
 **Schema di riferimento:** `art.35-v1.0.schema.json` (scaricato e verificato), 4 CSV ufficiali (`art.35-proc`, `art.35-uff`, `art.35-uff-istanze`, `art.35-uff-sost`) + 1 JSON (`art.35-*.json`).
 
-**Repo coinvolti:** `installer` (content model) e `openpa_bootstrapitalia` (serializer/export), branch `trasparenza-additional-scheme-35` su entrambi, da `main`/`master`.
+---
+
+## Repo e branch
+
+| Repo | Branch (da) | Cosa contiene |
+|---|---|---|
+| `installer` | `feature/anac-art35-administrative-procedure` (da `main`) | nel modulo opzionale `trasparenza-additional-anac-schemes`: classe `administrative_procedure`, ruolo con i permessi di gestione e di import, binding `schema_pubblicazione` |
+| `openpa_bootstrapitalia` | `trasparenza-additional-scheme-35` (rebasato su `master` dopo la PR #209 dell'import) | serializer, cron, tabella live-render, abilitazione dell'import (due ini), `MaxRelations`, link al modello nel modale |
+| `occsvimport` | `feature/safe-import-template-url-max-relations` (da `master`) | `TemplateUrl[<classe>]` in `csvimport.ini` (la vista `classes` lo restituisce); il Controlla rispetta `MaxRelations` di `openpa.ini` |
+
+Dipendenza già risolta: l'interfaccia dell'import (modale in toolbar) era solo su `dev`; PR #209 mergiata il 2026-12-03, ora è in `master`. Il backend (`csvimport/safe_import`) era già in `master` di `occsvimport`.
+
+Bump versione del modulo installer: **solo su richiesta di Marco a fine lavoro**, non prima.
 
 ---
 
-## Piano A — Content Type dedicato
+## 1. Installer — classe, permessi, binding (modulo opzionale)
 
-### Modello dati
+L'art. 35 è uno **schema opzionale** (adesione volontaria): tutto il lato installer va nel modulo **`trasparenza-additional-anac-schemes`**, non in `trasparenza` né in `trasparenza-c1`. Così gli enti che non aderiscono non ricevono né la classe né i permessi, e C1/C2 non cambiano. Il modulo dipende già solo da `trasparenza` (per `pagina_trasparenza`) e si aggancia a entrambi i profili con `patch_content` a doppio tentativo (vedi il suo `CLAUDE.md`).
 
-Nuova classe eZ `administrative_procedure` (installer YAML) — identificatori in inglese, come il resto delle classi del prodotto (`organization`, `public_service`, `public_person`, `opening_hours_specification`), etichette e descrizioni in italiano:
+### 1.1 Classe `administrative_procedure`
+
+Nuova cartella `modules/trasparenza-additional-anac-schemes/classes/administrative_procedure.yml` (oggi il modulo ha solo `contents`: è la prima classe che porta). Una classe in più ha costo zero finché l'ente non crea contenuti.
+
+Identificatori in inglese, etichette e descrizioni in italiano:
 
 | Identificatore | Etichetta italiana | Tipo | Obbligatorio | Descrizione per il redattore |
 |---|---|---|---|---|
 | `title` | Denominazione | ezstring | sì | Nome del procedimento, facilmente comprensibile dal cittadino |
-| `procedure_type` | Tipologia | ezstring | sì | Categoria del procedimento secondo la classificazione interna dell'ente (testo libero, nessun vocabolario imposto: ogni ente ha la propria tabella dei procedimenti) |
+| `procedure_type` | Tipologia | ezstring | sì | Categoria del procedimento secondo la classificazione interna dell'ente (testo libero, nessun vocabolario imposto) |
 | `description` | Descrizione | ezxmltext | sì | Breve descrizione del procedimento e del suo oggetto |
 | `legal_references` | Riferimenti normativi | ezstring | sì | Norme (legge, regolamento) che disciplinano il procedimento |
-| `organizational_unit` | Unità organizzativa | ezstring | no | Denominazione dell'unità organizzativa competente, se diversa dall'ufficio responsabile indicato sotto |
-| `responsible_office` | Ufficio responsabile | ezobjectrelationlist (limite 1 da setup) → `organization` | sì | Ufficio che istruisce il procedimento — seleziona l'unità organizzativa già censita in Organizzazione: da lì si prendono automaticamente denominazione e contatti |
-| `competent_office` | Ufficio competente | ezobjectrelationlist (limite 1 da setup) → `organization` | no | Ufficio che adotta il provvedimento finale, solo se diverso dall'ufficio responsabile — il nominativo del responsabile si deriva da `organization.office_manager` (ruolo "Responsabile") |
-| `information_access` | Accesso alle informazioni | ezstring | sì | Come un interessato può avere informazioni sullo stato del proprio procedimento (es. telefono, PEC, sportello) |
-| `completion_term` | Conclusione del procedimento | ezstring | sì | Termine entro cui il procedimento si conclude (es. "90 giorni dalla presentazione dell'istanza") |
-| `substitute_declaration` | Dichiarazione sostitutiva | select/bool SI-NO | sì | Indica se il provvedimento finale può essere sostituito da un'autocertificazione dell'interessato |
-| `tacit_consent` | Silenzio assenso | select/bool SI-NO | sì | Indica se il silenzio dell'amministrazione, decorso il termine, equivale ad accoglimento della richiesta |
-| `legal_remedies` | Strumenti di tutela | ezstring | sì | Come un interessato può opporsi all'esito del procedimento (es. ricorso al TAR, ricorso gerarchico) |
-| `related_public_service` | Servizio pubblico collegato | ezobjectrelationlist (limite 1 da setup) → `public_service` | no | Scheda del Servizio pubblico da cui si accede online al procedimento, se esiste — la sua pagina diventa il link di accesso al servizio |
-| `service_activation_time` | Tempi di attivazione servizio | ezstring | no | Da compilare solo se non c'è un servizio online collegato: indica quando sarà disponibile (vincolo "almeno uno tra i due" solo in guida, non bloccante — stesso schema di PEO/PEC su art.26-27) |
-| `online_payments` | Pagamenti informatici | ezurl | sì | Link alla pagina dove effettuare eventuali pagamenti collegati al procedimento |
-| `substitute_power_holder` | Titolare potere sostitutivo | ezobjectrelationlist (limite 1 da setup) → `public_person` | no | Persona a cui rivolgersi in caso di inerzia del responsabile del procedimento — qualifica derivata dal ruolo della persona |
-| `substitute_power_activation` | Attivazione potere sostitutivo | ezstring | no | Come attivare il potere sostitutivo (es. "PEC all'indirizzo istituzionale") |
-| `application_office` | Ufficio istanze | ezobjectrelationlist (limite 1 da setup) → `organization` | no | Compila solo se il procedimento si avvia su richiesta del cittadino: seleziona l'ufficio dove presentare la domanda (anche se coincide con l'ufficio responsabile sopra). **Se lasci vuoto questo campo, il procedimento è considerato avviato d'ufficio** e questa parte non viene pubblicata |
+| `organizational_unit` | Unità organizzativa | ezstring | no | Unità organizzativa competente, se diversa dall'ufficio responsabile |
+| `responsible_office` | Ufficio responsabile | ezobjectrelationlist → `organization` | sì | Ufficio che istruisce il procedimento: da qui si prendono denominazione e contatti |
+| `competent_office` | Ufficio competente | ezobjectrelationlist → `organization` | no | Ufficio che adotta il provvedimento finale, solo se diverso dal responsabile (il nominativo si deriva da `organization.office_manager`) |
+| `information_access` | Accesso alle informazioni | ezstring | sì | Come avere informazioni sullo stato del proprio procedimento (telefono, PEC, sportello) |
+| `completion_term` | Conclusione del procedimento | ezstring | sì | Termine di conclusione (es. "90 giorni dalla presentazione dell'istanza") |
+| `substitute_declaration` | Dichiarazione sostitutiva | ezselection SI/NO | sì | Se il provvedimento finale può essere sostituito da un'autocertificazione |
+| `tacit_consent` | Silenzio assenso | ezselection SI/NO | sì | Se il silenzio, decorso il termine, equivale ad accoglimento |
+| `legal_remedies` | Strumenti di tutela | ezstring | sì | Come opporsi all'esito (ricorso al TAR, ricorso gerarchico) |
+| `related_public_service` | Servizio pubblico collegato | ezobjectrelationlist → `public_service` | no | Scheda del servizio da cui si accede online, se esiste |
+| `service_activation_time` | Tempi di attivazione servizio | ezstring | no | Solo se non c'è un servizio online collegato (vincolo "almeno uno dei due" solo in guida, non bloccante) |
+| `online_payments` | Pagamenti informatici | ezurl | sì | Link alla pagina dei pagamenti collegati |
+| `substitute_power_holder` | Titolare potere sostitutivo | ezobjectrelationlist → `public_person` | no | Persona a cui rivolgersi in caso di inerzia; la qualifica si deriva dal ruolo |
+| `substitute_power_activation` | Attivazione potere sostitutivo | ezstring | no | Come attivare il potere sostitutivo |
+| `application_office` | Ufficio istanze | ezobjectrelationlist → `organization` | no | Solo per procedimenti su istanza di parte; **se vuoto il procedimento è considerato avviato d'ufficio** e questa parte non viene pubblicata |
 
-**Tutte le relazioni sono `ezobjectrelationlist` (stessa convenzione di `organization`/`time_indexed_role`, mai `ezobjectrelation` semplice in questo prodotto), ma limitate a 1 oggetto tramite la configurazione di selezione della classe.** Lo schema JSON ANAC definisce `ufficioResponsabile`, `ufficioCompetente`, `servizioOnline`, `potereSostitutivo` e `infoInoltroIstanze` come **oggetti singoli**, non array: se il redattore potesse selezionarne più di uno non ci sarebbe un modo univoco di scegliere quale oggetto mappare in quel campo del JSON — da qui il limite a 1 in fase di setup della classe, non un vincolo di datatype.
+**Relazioni a un solo valore.** Lo schema ANAC vuole oggetti singoli (`ufficioResponsabile`, `ufficioCompetente`, `servizioOnline`, `potereSostitutivo`, `infoInoltroIstanze`), ma `ezobjectrelationlist` non ha un limite massimo nella definizione della classe. Si usa la validazione che il prodotto ha già (come per l'immagine di `document` e `public_service`): `openpa.ini`, blocco `[AttributeHandlers]`, `MaxRelations[classe/attributo]=N`, applicata dal `MaxRelationsValidator` nel form di modifica ("è possibile inserire al massimo 1 elemento"). Si aggiungono in `openpa_bootstrapitalia/settings/openpa.ini.append.php`:
 
-**Verificato: `potereSostitutivo.qualifica`/`ufficio` si risolvono tramite relazione inversa a `time_indexed_role`** (classe esistente "Ruolo di una persona nel tempo", già usata per art.13 "Titolari di incarichi politici"): il serializer cerca gli oggetti `time_indexed_role` il cui campo `person` include `substitute_power_holder`, e legge `role` (tag → qualifica) e `for_entity` (relazione a `organization` → ufficio).
+```ini
+MaxRelations[administrative_procedure/responsible_office]=1
+MaxRelations[administrative_procedure/competent_office]=1
+MaxRelations[administrative_procedure/related_public_service]=1
+MaxRelations[administrative_procedure/substitute_power_holder]=1
+MaxRelations[administrative_procedure/application_office]=1
+```
 
-**Scelta del ruolo "attuale" quando la persona ne ha più di uno: zero logica nuova da scrivere, esiste già.** `OpenPARoles` (`datatypes/openparole/openparoles.php`) è la classe già usata da tutto il sito per questa stessa selezione — incluso `Art13Serializer::fetchResponsabile()`, che risolve `office_manager` esattamente allo stesso modo. Filtra per validità temporale (`start_time`/`end_time`, scarta i ruoli scaduti), ordina per `priorita` discendente, prende il primo risultato (`reset($roles)`). Per `substitute_power_holder` basta lo stesso identico pattern. (`ruolo_principale` non c'entra con questa selezione: è usato altrove, per il raggruppamento dell'organigramma.)
+Tre punti da coprire, perché il validatore da solo non basta:
+1. **Form di modifica:** il `MaxRelationsValidator` è generico per ini. Da provare in locale sulla nuova classe (se il form usato dai redattori è un connettore ocopendata, il controllo oggi esiste solo in `DocumentClassConnector`: in quel caso va esteso, non copiato).
+2. **Import:** non passa dai validatori, quindi una cella con due uffici oggi passa il Controlla. L'import (`occsvimport`) deve leggere lo stesso `MaxRelations` (con controllo che il blocco esista: l'estensione non dipende da `openpa`) e dare errore al Controlla ("al massimo N"). Va nel branch `occsvimport` del §2.4.
+3. **Export:** difesa finale nel serializer: se una relazione ha più di un oggetto, l'export di quello schema va in errore con messaggio chiaro (`recordAnacExportError()`), mai il primo scelto in silenzio (può succedere con dati inseriti da API o prima dell'attivazione del limite).
 
-### Cosa si vede in pagina
+`potereSostitutivo.qualifica`/`ufficio` si risolvono per relazione inversa a `time_indexed_role` (come art.13), scegliendo il ruolo "attuale" con `OpenPARoles` (filtra per validità, ordina per `priorita`, prende il primo, come `Art13Serializer::fetchResponsabile()`).
 
-Una sola tabella live-render "Tipologie di procedimento" (DataTables, stesso stile di Provvedimenti/art.23), con filtri Tipologia / Ufficio responsabile / Anno (se rilevante) e ricerca testuale. Nessun elenco figli nativo, nessun link di dettaglio per riga (decisione di Marco: niente pagina di dettaglio individuale, a meno che non diventi necessario). Il blocco "altri contenuti" della pagina va escluso per questa classe — vedi dettaglio tecnico sotto Stima e rischi.
+### 1.2 Permessi: ruolo dedicato nel modulo opzionale
 
-### Cosa viene esportato
+Lo step `role` dell'installer **cancella tutte le policy del ruolo e le riscrive dal suo yml** (provato in locale il 2026-12-02): dal modulo opzionale non si può aggiungere una policy al ruolo `Editor Trasparenza` di C1, o la si perderebbe al primo aggiornamento di C1 (e viceversa). Quindi:
 
-| File | Prodotto? | Contenuto |
-|---|---|---|
-| `art.35-proc-*.csv` | ✅ sì | tutti i campi piatti + riferimenti a ufficio/servizio risolti dalle relazioni |
-| `art.35-uff-*.csv` | ✅ sì | **derivato dalle relazioni**: una riga per ogni `organization` effettivamente referenziata (come `responsible_office` o `competent_office`) da almeno un procedimento — nessuna duplicazione, nessun rischio di disallineamento nomi |
-| `art.35-uff-istanze-*.csv` | ✅ sì | derivato da `application_office` + `opening_hours_specification`, una riga per fascia oraria interpretabile, solo per i procedimenti dove `application_office` è valorizzato |
-| `art.35-uff-sost-*.csv` | ✅ sì | derivato dalla relazione a `public_person`, una riga per titolare distinto |
-| `art.35-*.json` | ✅ sì | `procedimenti[]` completo con `ufficioResponsabile`, `ufficioCompetente` (se presente), `servizioOnline`, `potereSostitutivo` (se presente), `infoInoltroIstanze` (se `application_office` valorizzato) |
+- Nuovo file `roles/Editor-Procedimenti-Amministrativi.yml` nel modulo opzionale: un ruolo **separato** ("Editor Procedimenti Amministrativi"), con
+  1. `content/create` per `administrative_procedure` con `ParentClass: classid(pagina_trasparenza)`, `content/edit`, `content/remove` per la stessa classe;
+  2. `csvimport/safe_import`, **senza limitazioni** (classe e sottoalbero si controllano nel codice con `checkAccess('create')`, vedi `occsvimport/CLAUDE.md`). Mai `csvimport/*` né `csvimport/import`: aprirebbero le viste legacy, senza validazione.
+- Step `role` nel modulo con `apply_to: - editors_trasparenza` (il gruppo "Editors Amministrazione Trasparente", stesso remote_id in C1 e C2): i redattori di trasparenza ricevono il ruolo senza toccare il loro. Gli utenti restano assegnati anche se il ruolo viene riscritto.
+- **Creazione, modifica e cancellazione limitate alla sola pagina "Tipologie di procedimento":** un redattore non deve poter creare procedimenti in nessun'altra pagina, né toccare quelli spostati altrove. Si usano le limitazioni native di eZ:
 
-### Permessi
+```yaml
+name: 'Editor Procedimenti Amministrativi'
+policies:
+    -
+        ModuleName: content
+        FunctionName: create
+        Limitation:
+            Class:
+                - classid(administrative_procedure)
+            ParentClass:
+                - classid(pagina_trasparenza)
+            Node:
+                - $procedimenti_page_node
+    -
+        ModuleName: content
+        FunctionName: edit
+        Limitation:
+            Class:
+                - classid(administrative_procedure)
+            Subtree:
+                - $procedimenti_page_path_string
+    -
+        ModuleName: content
+        FunctionName: remove
+        Limitation:
+            Class:
+                - classid(administrative_procedure)
+            Subtree:
+                - $procedimenti_page_path_string
+    -
+        ModuleName: csvimport
+        FunctionName: safe_import
+        Limitation: {  }
+```
 
-Nuova policy `content/create` + `content/edit` (+ `content/remove`, per coerenza con le altre classi dello stesso ruolo) per la classe `administrative_procedure`, aggiunta al ruolo **Editor Trasparenza** (`installer/modules/trasparenza-c1/roles/Editor-Trasparenza.yml`) — lo stesso ruolo che oggi gestisce già `document`, `public_person`, `link`, `nota_trasparenza`, ecc. sotto `Subtree: $content_Amministrazione-Trasparente_path_string`. La policy di `create` va vincolata con `ParentClass: classid(pagina_trasparenza)` (coerente con l'essere figli diretti della pagina "Tipologie di procedimento", che è una `pagina_trasparenza`) — stesso pattern già usato per le altre classi di questo ruolo. Nessun ruolo nuovo da creare, nessuna policy aggiuntiva per l'export pubblico dei file (già coperta in modo generico dalla policy `anac_export/file` sul ruolo `Anonymous`).
+  Per `create`, `Node` vale come nodo genitore (da **provare in locale con un redattore vero**; se non fosse così, `Subtree` anche per `create`). L'import eredita la restrizione, perché controlla con `checkAccess('create')` sul nodo. Limite noto: se un amministratore sposta la pagina, le restrizioni non la seguono.
+- **Le due variabili** si dichiarano in `installer.yml` (sezione `variables:`) con due metodi statici nuovi di `openpa_bootstrapitalia/classes/BootstrapItaliaInstallerUtils.php`, stesso pattern di `resolveComuneSpatialName` (**scritti**, test in `tests/test_installer_procedimenti_page_resolvers.php`, 7 verifiche verdi):
+  - `procedimenti_page_node` → `BootstrapItaliaInstallerUtils::resolveProcedimentiPageNodeId`
+  - `procedimenti_page_path_string` → `BootstrapItaliaInstallerUtils::resolveProcedimentiPagePathString`
 
-### Stima e rischi
-- Classe + policy sul ruolo Editor Trasparenza: poche ore, lavoro meccanico.
-- Fix a `getExcludeClassesForExtraChildren()` (figli diretti della pagina, vedi sotto): piccolo, un'ora circa.
-- Binding `schema_pubblicazione` sulla pagina "Tipologie di procedimento" (patch_content, stesso meccanismo già usato per art.13/23/26-27): poche ore.
-- Form di inserimento: **gratis** (nativo eZ, incluso il picker per le relazioni).
-- Nuovo provider live-rendering: ~1 giorno, pattern collaudato 3 volte (art.13/23/31).
-- Parser orari (`opening_hours_specification` → `FasciaOraria` ANAC) + gestione errore per-schema se un giorno non è interpretabile: mezza giornata circa.
-- Serializer + cron + `ExportPublisher` + validazione JSON Schema: lavoro standard, stesso di qualunque nuovo schema ANAC già fatto.
-- **Totale indicativo: qualche giorno in più del piano B**, ma zero duplicazione dati, relazione nativa, export "uffici"/"potere sostitutivo"/"istanze" correttamente normalizzati, copertura quasi completa dello schema.
+  Servono perché l'installer valuta le variabili all'avvio senza gestire gli errori: `node_id_from_remote_id()` lancia un'eccezione se la pagina non esiste, e per il percorso (`Subtree`) non esiste una funzione pronta. I metodi leggono soltanto e cercano solo il remote_id di C1; a pagina mancante restituiscono `0` e `""`. Il modulo opzionale richiede quindi una versione di `openpa_bootstrapitalia` che li contiene.
+- Il ruolo si riscrive a ogni applicazione del modulo: eventuali personalizzazioni a mano su questo ruolo si perdono (stesso tema rinviato a una analisi dedicata). Le personalizzazioni vanno in un ruolo a parte.
+- Bump versione di `trasparenza-additional-anac-schemes` (oggi 0.2.1): solo su richiesta di Marco a fine lavoro.
 
-#### Figli diretti della pagina — problema individuato e risolto
+### 1.3 Binding schema
 
-Decisione di Marco: i procedimenti si creano come figli diretti della pagina "Tipologie di procedimento" (contenuti di trasparenza specifici di quella pagina, a differenza di `document`, riusato altrove). **L'idea è semplice: li lasciamo vivere lì, ma configuriamo il sistema perché non vengano elencati in automatico — si vedono solo attraverso la tabella live-render.**
-
-Oggi questo "spegnimento" dell'elenco automatico non è previsto per una classe con figli reali: il template della pagina ha un elenco generico "altri contenuti" che mostra tutti i figli diretti tranne una lista di classi escluse, e quella lista di esclusione non sa nulla della tabella live-render — mostrerebbe i procedimenti due volte (elenco automatico + tabella). **Fix:** aggiungere la nuova classe a quella lista di esclusione (`getExcludeClassesForExtraChildren()` in `classes/services/content_trasparenza.php:601-636`) — una riga in un metodo già esistente, non un redesign.
-
----
-
-## Piano B — Dataset generico (come "Atti di concessione")
-
-### Modello dati
-
-Uno o due dataset (framework `occustomfind/datatypes/opendatadataset/`, stesso meccanismo di "Atti di concessione"):
-
-- **Opzione B1 (un solo dataset "Tipologie di procedimento")**: una riga = un procedimento, con TUTTI i campi di `responsible_office`/`competent_office`/`substitute_power_holder` **appiattiti e duplicati** sulla riga stessa (denominazione ufficio, telefono, PEO/PEC inseriti a mano ogni volta; stesso per il titolare del potere sostitutivo). Nessuna relazione: il framework Dataset non la supporta (verificato nel codice, nessun tipo di campo `relation` esiste).
-- **Opzione B2 (due dataset, "Procedimenti" + "Uffici")**: un secondo dataset "Uffici" riusabile, collegato al primo per **nome/denominazione testuale** (stesso meccanismo usato da ANAC nei propri CSV di esempio) — evita di ridigitare i contatti, ma introduce un rischio concreto di disallineamento (nome scritto in modo leggermente diverso = aggancio che si rompe), senza un vero vincolo di integrità.
-
-Consiglio, se si va di Dataset: **B1**, perché B2 introduce fragilità senza eliminarla del tutto (vedi sotto, l'import CSV/Google Sheet dovrebbe comunque fare matching per nome).
-
-I dataset non creano oggetti-figlio nell'albero: i record vivono dentro un'unica tabella in un attributo dell'oggetto "Tipologie di procedimento" stesso. Il problema dei "figli diretti" del Piano A non esiste in questo piano.
-
-### Cosa si vede in pagina
-
-Tabella generica del framework Dataset (stessa UX di "Atti di concessione"): ricerca, filtro per Anno/Ufficio già pronti, nessun codice nuovo.
-
-### Cosa viene esportato
-
-| File | Prodotto? | Contenuto |
-|---|---|---|
-| `art.35-proc-*.csv` | ✅ sì | tutti i campi, incluse le colonne ufficio/titolare duplicate riga per riga |
-| `art.35-uff-*.csv` | ⚠️ parziale/da decidere | per essere conforme all'esempio ANAC (una riga per ufficio distinto) servirebbe comunque una deduplica a posteriori nel serializer, sui valori testuali inseriti dai redattori — **stesso rischio di disallineamento per typo già discusso con Marco**; alternativa più semplice e più robusta: non generarlo affatto e lasciare i dati ufficio solo dentro `art.35-proc.csv` (si perde un po' di aderenza alla forma "esempio" di ANAC, resta comunque dato valido) |
-| `art.35-uff-istanze-*.csv` | ❌ no | escluso — nessuna relazione, nessun campo ripetibile nel framework Dataset per rappresentare più fasce orarie |
-| `art.35-uff-sost-*.csv` | ⚠️ stesso discorso di `art.35-uff` | stessa scelta da fare: deduplica fragile o non generarlo |
-| `art.35-*.json` | ✅ sì | stessa completezza del Piano A (il JSON non richiede normalizzazione, solo oggetti annidati) — unica differenza: i valori di `ufficioResponsabile`/`potereSostitutivo` vengono dai campi piatti del dataset, non da una relazione viva |
-
-### Stima e rischi
-- Nessun nuovo content_type, nessun nuovo provider: riusa l'infrastruttura Dataset esistente al 100%.
-- Binding `schema_pubblicazione` sulla pagina: stesso lavoro del Piano A.
-- Serializer + cron + `ExportPublisher` + validazione JSON Schema: stesso lavoro del Piano A.
-- **Totale indicativo: qualche giorno in meno del piano A**, ma: dati ufficio/titolare duplicati a ogni inserimento (nessuna fonte unica, un cambio di PEC richiede modifica manuale su ogni riga che lo cita), e i 2 CSV "lookup" (`art.35-uff`, `art.35-uff-sost`) o sono generati con un rischio di frammentazione per typo, o vengono omessi (minore aderenza al formato di esempio ANAC, ma dato comunque valido). `infoInoltroIstanze` escluso del tutto.
-
----
-
-## Confronto rapido
-
-| | Piano A — Content Type | Piano B — Dataset |
-|---|---|---|
-| Relazione a Ufficio/Persona | nativa, zero duplicazione | assente, dati duplicati per riga |
-| Figli diretti in pagina | sì (voluto), serve piccolo fix a `getExcludeClassesForExtraChildren()` (~1h) | non applicabile (nessun figlio, i record vivono in un attributo) |
-| CSV `art.35-uff` / `art.35-uff-sost` | normalizzati correttamente | a rischio typo, o omessi |
-| `infoInoltroIstanze` / `art.35-uff-istanze` | ✅ incluso, costo contenuto grazie al riuso delle relazioni | ❌ escluso (nessuna relazione, nessun campo ripetibile nel framework Dataset) |
-| Form di inserimento | gratis (nativo eZ + picker relazione) | gratis (Alpaca, già pronto) |
-| Tabella pubblica con filtri | da costruire (~1 giorno, pattern collaudato) | già pronta, zero codice |
-| Permessi | nuova policy su ruolo esistente (Editor Trasparenza) | nuova policy su ruolo esistente (Editor Dataset, da verificare) |
-| Sforzo totale stimato | qualche giorno in più | più snello |
-
-Nessuna raccomandazione finale in questo documento: la scelta dipende dai giorni effettivamente disponibili e da quanto pesa, per Marco, la qualità/normalizzazione dei 2 CSV "lookup" rispetto al tempo risparmiato.
+`patch_content` sulla pagina "Tipologie di procedimento" con `schema_pubblicazione: [art.35-proc, ...]` (identificatori esatti dallo schema reale, come art.13/23/26-27; vedi `modules/trasparenza-c1/CLAUDE.md`, tabella "Binding schema ANAC ↔ contenuto"). I remote_id delle pagine si prendono dall'albero C1, non per analogia.
 
 ---
 
-## Scope comune a entrambi i piani (deciso con Marco)
+## 2. openpa_bootstrapitalia — export, tabella, import
 
-- `tipologia` resta testo libero (nessun vocabolario: ANAC non impone un elenco e ogni ente ha la propria tabella dei procedimenti).
-- `accessoInformazioni` e `potereSostitutivo.attivazione` restano testo libero (ANAC non vincola un enum su questi campi; nessuna evidenza sufficiente per un vocabolario condiviso tra i 600 enti).
-- **`infoInoltroIstanze` (modulistica istanze di parte + array di fasce orarie) — INCLUSO nel Piano A, escluso nel Piano B.** Il blocco è molto più economico di una prima stima, grazie al riuso delle relazioni già previste:
-  - **Trigger implicito (idea di Marco):** niente campo SI/NO a parte — è la relazione `application_office` stessa a fare da segnale. Se valorizzata → istanza di parte, si emette `infoInoltroIstanze`; se vuota → blocco omesso. Il redattore la seleziona esplicitamente anche quando l'ufficio è lo stesso del responsabile (nessun fallback automatico silenzioso, per non avere un segnale ambiguo).
-  - **Ufficio (denominazione/indirizzo/contatti):** derivato da `application_office`, attraversando `organization.has_spatial_coverage → place.has_address` (indirizzo) e `place.opening_hours_specification` (orari) — stessa catena di relazioni già usata per `responsible_office`, solo un'altra relazione dello stesso tipo.
-  - **Modulistica:** non è un campo per-record. È un **URL fisso di sito**, risolto a export-time dal `remote_id` della pagina Modulistica del tenant (default `cfd0a916ca48eb7d4a78bb6beb7821f9`, verificato in locale su "Comune di Marcon": `/Amministrazione/Documenti-e-dati/Modulistica`) tramite `eZContentObject::fetchByRemoteID()` + `url_alias` del nodo principale — robusto a traduzioni/rinomina del path. Da valutare se serve renderlo configurabile per ente in futuro (stesso pattern ini già visto altrove in questo modulo), non necessario ora.
-  - **Orari:** derivati dalla matrice `opening_hours_specification.opening_hours` (colonne fisse Lunedì-Domenica, **valore di cella testo libero**, es. "9:00-12:00") — serve un parser per estrarre `oraInizio`/`oraFine` nel formato richiesto da ANAC. **Decisione di Marco: se anche un solo giorno non è interpretabile, l'export per questo schema va in errore** (stesso meccanismo già esistente di gestione errori per-schema nel cron, es. `recordAnacExportError()`), non uno skip silenzioso — così l'errore è visibile e correggibile dal redattore/amministratore, invece di pubblicare dati silenziosamente incompleti.
-  - Resta comunque il quarto CSV (`art.35-uff-istanze`) da scrivere nel serializer, con le sue colonne e righe ripetute per fascia oraria — lavoro meccanico.
-  - **Nel Piano B (Dataset) resta escluso:** il framework Dataset non ha relazioni (niente riuso di ufficio/orari) né un tipo di campo ripetibile/array — includerlo lì richiederebbe duplicare tutto a mano per ogni procedimento, senza nessuno dei riusi che lo rendono economico nel Piano A.
-- **Binding `schema_pubblicazione`:** la pagina "Tipologie di procedimento" deve dichiarare gli identificatori schema ANAC che pubblica tramite l'attributo `schema_pubblicazione` (ezselection su `pagina_trasparenza`), stesso meccanismo già in produzione per art.13/23/26-27 (vedi `installer/modules/trasparenza-c1/CLAUDE.md`, tabella "Binding schema ANAC ↔ contenuto") — serve un `patch_content` dedicato nell'installer, comune a entrambi i piani.
+### 2.1 Cosa si vede in pagina
+
+Una tabella live-render "Tipologie di procedimento" (DataTables, stesso stile di Provvedimenti/art.23), con filtri Tipologia / Ufficio responsabile e ricerca testuale. Nessun link di dettaglio per riga. Il blocco "altri contenuti" va escluso per questa classe: aggiungerla a `getExcludeClassesForExtraChildren()` (`classes/services/content_trasparenza.php`), altrimenti i procedimenti compaiono due volte (elenco automatico + tabella).
+
+### 2.2 Cosa viene esportato
+
+| File | Contenuto |
+|---|---|
+| `art.35-proc-*.csv` | campi piatti + riferimenti a ufficio/servizio risolti dalle relazioni |
+| `art.35-uff-*.csv` | derivato: una riga per ogni `organization` referenziata da almeno un procedimento (come responsabile o competente), senza duplicati |
+| `art.35-uff-istanze-*.csv` | derivato da `application_office` + `opening_hours_specification`, una riga per fascia oraria, solo se `application_office` è valorizzato |
+| `art.35-uff-sost-*.csv` | derivato dalla relazione a `public_person`, una riga per titolare distinto |
+| `art.35-*.json` | `procedimenti[]` completo |
+
+Regole decise con Marco:
+- **`infoInoltroIstanze`:** il segnale è la relazione `application_office` (vuota = avviato d'ufficio, blocco omesso). Modulistica = URL fisso di sito, risolto a export-time dal remote_id della pagina Modulistica (default `cfd0a916ca48eb7d4a78bb6beb7821f9`).
+- **Orari:** la matrice `opening_hours_specification.opening_hours` ha celle di testo libero (es. "9:00-12:00"). **Se anche un solo giorno non è interpretabile, l'export di questo schema va in errore** (non salta in silenzio).
+- Serializer + cron + `ExportPublisher` + validazione JSON Schema: stesso lavoro di ogni altro schema ANAC già fatto. Checklist nuovo schema: traduzioni IT (`.ts` + POEditor), test dell'export in locale, checklist della issue ripercorsa in locale e su QA (vedi `classes/anac/CLAUDE.md`).
+
+### 2.3 Import per i redattori: abilitazione (due ini)
+
+In `csvimport.ini`, blocco `[SafeImport]` (default spento; si abilita una classe solo con **entrambi** i valori):
+
+```ini
+[SafeImport]
+EnabledClasses[]=administrative_procedure
+ImportKey[administrative_procedure]=title
+```
+
+- `ImportKey` = colonne che identificano una riga fra i figli già presenti nella pagina: stessa chiave e dati identici = "già presente", riga saltata; stessa chiave e dati diversi = **errore che blocca tutto il file** (`already_exists_different`, "tutto o niente"; il contenuto esistente non si modifica mai). Quindi rieseguire lo stesso file è sicuro, ma correggere un procedimento esistente non si fa con l'import. Proposta: `title` (Denominazione).
+- Dove va il file: `settings/csvimport.ini.append.php` di `openpa_bootstrapitalia` (vale per tutti gli enti, nessuna personalizzazione per ente). Va verificato in locale che l'`EnabledClasses[]` di default dell'estensione `occsvimport` non azzeri quello aggiunto (ordine di caricamento delle estensioni).
+- Su un ente senza la classe o senza la pagina, nessun effetto: la voce "Caricamento massivo da file" compare solo se l'utente ha `safe_import` e il nodo corrente accetta davvero la classe.
+- La classe deve passare `ClassImportability`: tutti i suoi attributi sono di tipo supportato (`ezstring`, `ezxmltext`, `ezselection`, `ezurl`, `ezobjectrelationlist`). Va provato su tutti.
+- Le relazioni si importano **per nome** del contenuto collegato: un nome non trovato dà errore al Controlla; un nome che corrisponde a più contenuti dà `relation_ambiguous` e chiede il codice del contenuto (nessun import parziale: "tutto o niente").
+- **Limite di un solo valore nelle relazioni:** oggi l'import non lo controlla; si aggiunge leggendo `MaxRelations` di `openpa.ini` (§1.1, punto 2).
+
+### 2.4 Modifica all'import: link al modello per tipo di contenuto
+
+Richiesta di Marco: per ogni classe poter stabilire **via ini un URL** che fa da modello; in quel caso il modale **non propone il download del CSV di modello ma il link diretto** a quell'URL (es. un Google Fogli da copiare, con intestazioni giuste, esempi e istruzioni).
+
+- **`occsvimport`:** nuovo `TemplateUrl[<classe>]` in `[SafeImport]` (`SafeImportConfig::normalize`). Accettato **solo `https://`** (niente `javascript:`, `http:`, `data:`): un valore non valido viene scartato e si torna al download automatico. La vista `classes` aggiunge `template_url` a ogni classe (assente se non configurato). La vista `template` (download) resta invariata, come ripiego. Test nuovi (logica pura): URL valido, schema non https scartato, classe senza URL; relazione con più oggetti del massimo configurato → errore, senza configurazione → nessun limite.
+- **`openpa_bootstrapitalia` (`jquery.csvsafeimport.js`):** se la classe corrente ha `template_url`, al posto del pulsante "Scarica il modello (CSV)" c'è un link "Apri il modello" che apre l'URL in una scheda nuova (`rel="noopener noreferrer"`); la frase di aiuto va adattata (non dice più "scarica"). Nuove stringhe: sorgenti in inglese nel template, traduzioni nei quattro `.ts` e su POEditor (contesto `bootstrapitalia/csvimport`).
+- Il link al modello non cambia nulla del resto: controllo, conferma, annullamento restano uguali.
+- Il valore dell'URL per `administrative_procedure`: da fornire (Google Fogli del modello). Se non c'è ancora, si parte con il download automatico e si aggiunge dopo con una riga di ini.
+
+---
+
+## 3. Test (in locale e poi su QA)
+
+Automatici (logica pura, PHP 7.4): `SafeImportConfig` con `TemplateUrl`; serializer art.35 (riga normale, relazione con più di un valore → errore, orario non interpretabile → errore, `application_office` vuoto → blocco omesso); `ClassImportability` sulla nuova classe.
+
+Manuali in locale:
+1. Applicare `trasparenza-additional-anac-schemes` con `ocinstall -r` (in locale servono `--ignore-requires`/`--ignore-conflicts`, vedi la prova del 2026-12-02) e verificare: classe presente, ruolo "Editor Procedimenti Amministrativi" con le policy `content` e `csvimport/safe_import`, assegnato al gruppo `editors_trasparenza` (SELECT sulle tabelle ruoli); verificare anche che il ruolo `Editor Trasparenza` di C1 non sia cambiato.
+2. Con un utente redattore (non admin): crea un procedimento a mano; compare nella tabella pubblica e non nell'elenco "altri contenuti".
+3. Caricamento massivo: modello (link o download), file con righe valide, con errori (nome ufficio non trovato, cella con due uffici), file già caricato (righe "già presenti").
+4. Export: i 4 CSV + JSON, validazione contro lo schema ANAC, errore visibile nel banner se un orario non è leggibile.
+
+Test snelli per i redattori (da copiare nella issue #487 a piano validato):
+- Creare un procedimento dalla pagina "Tipologie di procedimento" e vederlo in tabella.
+- Caricare in blocco un file di procedimenti dal modello e controllare il riepilogo prima di confermare.
+- Correggere un errore segnalato (es. ufficio con nome sbagliato) e ricaricare.
+- Annullare un caricamento appena fatto.
+- Aprire i file `art.35` pubblicati e confrontarli con la tabella.
+
+---
+
+## Scope comune (deciso con Marco)
+
+- `tipologia`, `accessoInformazioni` e `potereSostitutivo.attivazione`: testo libero, nessun vocabolario.
+- Nessuna pagina di dettaglio per procedimento, salvo necessità.
+- Binding `schema_pubblicazione`: stesso meccanismo di art.13/23/26-27.

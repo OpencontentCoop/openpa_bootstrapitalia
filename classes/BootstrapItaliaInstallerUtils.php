@@ -1465,4 +1465,69 @@ class BootstrapItaliaInstallerUtils
         // normale path di pagina, gia' pulito, nessun punto da preservare.
         eZURLAliasML::storePath($currentPath, 'eznode:' . $targetNodeId, false, $targetAliasId, true, false, true, false, true, true);
     }
+
+    /**
+     * remote_id della pagina "Tipologie di procedimento" del profilo C1
+     * (Amministrazione trasparente > Attivita' e procedimenti).
+     */
+    const PROCEDIMENTI_PAGE_REMOTE_ID_C1 = 'a8ba76963914fcf6f41adfc6fc979232';
+
+    /**
+     * Id del nodo della pagina "Tipologie di procedimento" (C1), per la
+     * limitazione `Node` di una policy (ruolo "Editor Procedimenti Amministrativi",
+     * modulo trasparenza-additional-anac-schemes).
+     *
+     * Serve al posto di `node_id_from_remote_id()` perche' l'installer valuta le
+     * variabili all'avvio, senza gestire gli errori: quella funzione lancia
+     * un'eccezione se la pagina non esiste e fermerebbe l'intero modulo. Qui,
+     * a pagina mancante, si restituisce 0 (nessun nodo) e `content_exists()`
+     * decide se eseguire gli step.
+     *
+     * steps:
+     *     variables:
+     *         -   name: procedimenti_page_node
+     *             value: 'BootstrapItaliaInstallerUtils::resolveProcedimentiPageNodeId'
+     *
+     * @return int
+     */
+    public static function resolveProcedimentiPageNodeId()
+    {
+        $node = self::fetchMainNodeByRemoteId(self::PROCEDIMENTI_PAGE_REMOTE_ID_C1);
+
+        return $node instanceof eZContentObjectTreeNode ? (int)$node->attribute('node_id') : 0;
+    }
+
+    /**
+     * Percorso del nodo della pagina "Tipologie di procedimento" (C1), per la
+     * limitazione `Subtree` di una policy (es. "/1/2/1432/1442/1502/"). Stessa
+     * logica di resolveProcedimentiPageNodeId(): a pagina mancante, stringa vuota.
+     *
+     * steps:
+     *     variables:
+     *         -   name: procedimenti_page_path_string
+     *             value: 'BootstrapItaliaInstallerUtils::resolveProcedimentiPagePathString'
+     *
+     * @return string
+     */
+    public static function resolveProcedimentiPagePathString()
+    {
+        $node = self::fetchMainNodeByRemoteId(self::PROCEDIMENTI_PAGE_REMOTE_ID_C1);
+
+        return $node instanceof eZContentObjectTreeNode ? (string)$node->attribute('path_string') : '';
+    }
+
+    /**
+     * @param string $remoteId
+     * @return eZContentObjectTreeNode|null
+     */
+    public static function fetchMainNodeByRemoteId($remoteId)
+    {
+        $object = eZContentObject::fetchByRemoteID((string)$remoteId);
+        if (!$object instanceof eZContentObject) {
+            return null;
+        }
+        $node = $object->mainNode();
+
+        return $node instanceof eZContentObjectTreeNode ? $node : null;
+    }
 }
