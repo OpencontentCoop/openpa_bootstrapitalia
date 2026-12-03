@@ -122,6 +122,7 @@ publishArt20($cli, $schemaBindings);
 publishArt2627($cli, $schemaBindings);
 publishArt23($cli, $schemaBindings);
 publishArt29($cli, $schemaBindings);
+publishArt32($cli, $schemaBindings);
 
 /**
  * Rete di sicurezza per le pagine con rendering live (vedi
@@ -1110,5 +1111,134 @@ function publishArt29(eZCLI $cli, array $schemaBindings)
             $cli->error('anac_export: schema art.29-PA-cons fallito: ' . $e->getMessage());
             recordAnacExportError($cli, $e, \OpenPABootstrapItalia\Anac\Serializer\Art29Serializer::SCHEMA_IDENTIFIER_PA_CONS, $anchorObject);
         }
+    }
+}
+
+/**
+ * Nodo di ancoraggio di un export art.32: la pagina di trasparenza che
+ * dichiara lo schema (schema_pubblicazione) se esiste, altrimenti il
+ * dataset (stesso principio di publishArt2627()/publishArt29()).
+ *
+ * @return array|null [eZContentObject $anchorObject, int $rootNodeId], null se nessun main_node valido
+ */
+function art32AnchorFor(array $schemaBindings, $identifier, eZContentObject $fallbackObject = null)
+{
+    $pageObject = isset($schemaBindings[$identifier]) ? $schemaBindings[$identifier] : null;
+    $anchorObject = $pageObject instanceof eZContentObject ? $pageObject : $fallbackObject;
+    if (!$anchorObject instanceof eZContentObject) {
+        return null;
+    }
+    $anchorNode = $anchorObject->attribute('main_node');
+    if (!$anchorNode instanceof eZContentObjectTreeNode) {
+        // main_node nullo (es. oggetto nel cestino): stesso controllo di publishArt29()
+        return null;
+    }
+
+    return [$anchorObject, (int)$anchorNode->attribute('node_id')];
+}
+
+/**
+ * Un dataset art.32 (cc/qs/ca): CSV sempre (sola intestazione a dataset
+ * vuoto), JSON omesso se nessuna riga pubblicabile (minItems: 1 / classAction
+ * obbligatoria nel proprio ramo oneOf). Righe con anno mancante o < 2000:
+ * escluse e segnalate nel banner del redattore (come art.26-27).
+ */
+function publishArt32Dataset(eZCLI $cli, array $schemaBindings, $identifier, $remoteId, $datasetKey, $csvMethod, $jsonMethod)
+{
+    $object = eZContentObject::fetchByRemoteID($remoteId);
+    if (!$object instanceof eZContentObject || isDatasetHiddenSoSkip($cli, $object, $identifier)) {
+        return;
+    }
+    $dataMap = $object->fetchDataMap(false, SchemaPubblicazioneLookup::EXPORT_LANGUAGE);
+    $attribute = $dataMap['csv_resource'] ?? null;
+    if ($attribute === null) {
+        $cli->error("anac_export: attributo csv_resource non trovato sul dataset {$remoteId}, schema {$identifier} saltato");
+
+        return;
+    }
+
+    $anchor = art32AnchorFor($schemaBindings, $identifier, $object);
+    if ($anchor === null) {
+        $cli->error("anac_export: nessun main_node valido per ancorare l'export {$identifier} (oggetto nel cestino?), schema saltato");
+
+        return;
+    }
+    list($anchorObject, $rootNodeId) = $anchor;
+
+    try {
+        $args = [
+            \OpenPABootstrapItalia\Anac\Serializer\Art32Serializer::DATASET_COSTI => [$attribute, null, null],
+            \OpenPABootstrapItalia\Anac\Serializer\Art32Serializer::DATASET_SERVIZI_IN_RETE => [null, $attribute, null],
+            \OpenPABootstrapItalia\Anac\Serializer\Art32Serializer::DATASET_CLASS_ACTION => [null, null, $attribute],
+        ][$datasetKey];
+        $serializer = new \OpenPABootstrapItalia\Anac\Serializer\Art32Serializer(...$args);
+
+        $csv = $serializer->$csvMethod();
+        $publisher = new \OpenPABootstrapItalia\Anac\ExportPublisher($identifier, $rootNodeId);
+        $tracking = $publisher->publish($csv, function ($first, $last) use ($serializer, $jsonMethod) {
+            return $serializer->$jsonMethod($first, $last);
+        });
+        $cli->notice("anac_export: schema {$identifier} ok, ultima modifica {$tracking['dataUltimaModifica']}");
+
+        $tracker = new \OpenPABootstrapItalia\Anac\ExportErrorTracker($identifier);
+        $righeEscluse = $serializer->messaggioRigheEscluse($datasetKey);
+        if ($righeEscluse !== null) {
+            $cli->warning("anac_export: schema {$identifier}: {$righeEscluse}");
+            $tracker->recordError($righeEscluse, $anchorObject);
+        } else {
+            $tracker->clear($anchorObject);
+        }
+    } catch (\Exception $e) {
+        eZDebug::writeError($e->getMessage(), "anac_export.php: {$identifier}");
+        $cli->error("anac_export: schema {$identifier} fallito: " . $e->getMessage());
+        recordAnacExportError($cli, $e, $identifier, $anchorObject);
+    }
+}
+
+/**
+ * art. 32 d.lgs. 33/2013 - Servizi erogati (cms#528, profilo C1; riusabile
+ * per C2, cms#570: remote_id dei dataset e identificativi di schema sono
+ * globali, non per profilo). Quattro export indipendenti: un errore su uno
+ * non blocca gli altri.
+ */
+function publishArt32(eZCLI $cli, array $schemaBindings)
+{
+    $serializerClass = \OpenPABootstrapItalia\Anac\Serializer\Art32Serializer::class;
+
+    publishArt32Dataset($cli, $schemaBindings, $serializerClass::SCHEMA_IDENTIFIER_CC, 'costi_contabilizzati', $serializerClass::DATASET_COSTI, 'toCsvCosti', 'toJsonCosti');
+    publishArt32Dataset($cli, $schemaBindings, $serializerClass::SCHEMA_IDENTIFIER_QS, 'servizi_in_rete', $serializerClass::DATASET_SERVIZI_IN_RETE, 'toCsvServiziInRete', 'toJsonServiziInRete');
+    publishArt32Dataset($cli, $schemaBindings, $serializerClass::SCHEMA_IDENTIFIER_CA, 'class_action', $serializerClass::DATASET_CLASS_ACTION, 'toCsvClassAction', 'toJsonClassAction');
+
+    // Carta dei servizi: nessun dataset, solo la pagina che dichiara art.32-cs.
+    $csIdentifier = $serializerClass::SCHEMA_IDENTIFIER_CS;
+    $anchor = art32AnchorFor($schemaBindings, $csIdentifier);
+    if ($anchor === null) {
+        return;
+    }
+    list($anchorObject, $rootNodeId) = $anchor;
+    try {
+        $serializer = new \OpenPABootstrapItalia\Anac\Serializer\Art32Serializer();
+        $tracker = new \OpenPABootstrapItalia\Anac\ExportErrorTracker($csIdentifier);
+        $carta = $serializer->fetchCartaServizi($rootNodeId);
+        if ($carta === null) {
+            // nessun Documento pubblicato nel nodo: nessun file (come l'organigramma art.13-org)
+            $cli->notice("anac_export: schema {$csIdentifier}: nessun documento pubblicato nel nodo, niente da esportare");
+            $tracker->clear($anchorObject);
+
+            return;
+        }
+        $csv = $serializer->toCsvCarta($carta['url']);
+        $publisher = new \OpenPABootstrapItalia\Anac\ExportPublisher($csIdentifier, $rootNodeId);
+        // Hash su CSV + file memorizzato: un file sostituito nello stesso
+        // Documento lascia invariato l'url ma deve generare una nuova versione.
+        $tracking = $publisher->publish($csv, function ($first, $last) use ($serializer, $carta) {
+            return $serializer->toJsonCarta($carta['url'], $first, $last);
+        }, $csv . "\n" . $carta['fingerprint']);
+        $cli->notice("anac_export: schema {$csIdentifier} ok, ultima modifica {$tracking['dataUltimaModifica']}");
+        $tracker->clear($anchorObject);
+    } catch (\Exception $e) {
+        eZDebug::writeError($e->getMessage(), "anac_export.php: {$csIdentifier}");
+        $cli->error("anac_export: schema {$csIdentifier} fallito: " . $e->getMessage());
+        recordAnacExportError($cli, $e, $csIdentifier, $anchorObject);
     }
 }

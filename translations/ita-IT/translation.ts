@@ -2802,6 +2802,22 @@ Sono utilizzati essenzialmente per misurare e migliorare la qualità dei siti at
       <translation>Bilancio consuntivo</translation>
     </message>
     <message>
+      <source>Service charter and quality standards</source>
+      <translation>Carta dei servizi e standard di qualità</translation>
+    </message>
+    <message>
+      <source>Accounted costs</source>
+      <translation>Costi contabilizzati</translation>
+    </message>
+    <message>
+      <source>Online services</source>
+      <translation>Servizi in rete</translation>
+    </message>
+    <message>
+      <source>Class action</source>
+      <translation>Class action</translation>
+    </message>
+    <message>
       <source>Select</source>
       <translation>Seleziona</translation>
     </message>

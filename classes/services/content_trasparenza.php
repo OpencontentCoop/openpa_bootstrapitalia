@@ -22,11 +22,8 @@ class ObjectHandlerServiceContentTrasparenza extends ObjectHandlerServiceBase
     /** @var array|null memoizzazione di fetchAttiDiConcessioneRighe() */
     private $attiDiConcessioneRigheCache = null;
 
-    /** @var bool|null memoizzazione di isBilancioDatasetEmpty('bilancio_preventivo') */
-    private $bilancioPreventivoEmptyCache = null;
-
-    /** @var bool|null memoizzazione di isBilancioDatasetEmpty('bilancio_consuntivo') */
-    private $bilancioConsuntivoEmptyCache = null;
+    /** @var bool[] memoizzazione di isDatasetEmpty(), per remote_id */
+    private $datasetEmptyCache = [];
 
     function run()
     {
@@ -276,8 +273,11 @@ class ObjectHandlerServiceContentTrasparenza extends ObjectHandlerServiceBase
     }
 
     /**
-     * Se il dataset "Bilancio preventivo" o "Bilancio consuntivo" (art.29,
-     * cms#556) e' vuoto - memoizzato per richiesta. A differenza di
+     * Se un dataset di uno schema ANAC (art.29 "Bilancio preventivo"/
+     * "Bilancio consuntivo", cms#556; art.32 costi contabilizzati, servizi in
+     * rete, class action, cms#528) e' vuoto - memoizzato per richiesta e per
+     * remote_id (una cache per dataset: con piu' dataset sulla stessa pagina
+     * il risultato di uno non deve mai valere per un altro). A differenza di
      * fetchAttiDiConcessioneRighe() sopra (che serve anche a mappare il
      * singolo stato di revoca), qui l'unico uso e' un controllo di
      * vuoto/non-vuoto (isAnacSchemaSourceEmpty()): basta
@@ -285,26 +285,26 @@ class ObjectHandlerServiceContentTrasparenza extends ObjectHandlerServiceBase
      * rendering della pagina "Bilanci" (trovato in revisione, 2026-11-26 -
      * la prima versione caricava l'intero dataset solo per un empty()).
      *
-     * @param string $remoteId 'bilancio_preventivo' o 'bilancio_consuntivo'
+     * @param string $remoteId remote_id del dataset
      * @return bool true se il dataset non esiste su questo sito o non ha righe
      */
-    private function isBilancioDatasetEmpty($remoteId)
+    private function isDatasetEmpty($remoteId)
     {
-        $cacheProperty = $remoteId === 'bilancio_preventivo' ? 'bilancioPreventivoEmptyCache' : 'bilancioConsuntivoEmptyCache';
-        if ($this->$cacheProperty === null) {
-            $this->$cacheProperty = true;
+        if (!array_key_exists($remoteId, $this->datasetEmptyCache)) {
+            $empty = true;
             $object = \eZContentObject::fetchByRemoteID($remoteId);
             if ($object instanceof \eZContentObject) {
                 $dataMap = $object->fetchDataMap(false, \SchemaPubblicazioneLookup::EXPORT_LANGUAGE);
                 $attribute = $dataMap['csv_resource'] ?? null;
                 if ($attribute !== null) {
                     $repository = new \OpendataDatasetSearchableRepository($attribute);
-                    $this->$cacheProperty = $repository->countSearchableObjects() === 0;
+                    $empty = $repository->countSearchableObjects() === 0;
                 }
             }
+            $this->datasetEmptyCache[$remoteId] = $empty;
         }
 
-        return $this->$cacheProperty;
+        return $this->datasetEmptyCache[$remoteId];
     }
 
     /**
@@ -335,18 +335,27 @@ class ObjectHandlerServiceContentTrasparenza extends ObjectHandlerServiceBase
                 return true;
 
             case \OpenPABootstrapItalia\Anac\Serializer\Art29Serializer::SCHEMA_IDENTIFIER_PA_PREV:
-                return $this->isBilancioDatasetEmpty('bilancio_preventivo');
+                return $this->isDatasetEmpty('bilancio_preventivo');
 
             case \OpenPABootstrapItalia\Anac\Serializer\Art29Serializer::SCHEMA_IDENTIFIER_PA_CONS:
-                return $this->isBilancioDatasetEmpty('bilancio_consuntivo');
+                return $this->isDatasetEmpty('bilancio_consuntivo');
 
             case \OpenPABootstrapItalia\Anac\Serializer\Art29Serializer::SCHEMA_IDENTIFIER_AS:
                 // "Ambito soggettivo" da solo non ha senso se NESSUNO dei
                 // due dataset ha righe - nascosto solo in quel caso (se
                 // solo uno dei due e' vuoto, l'altro schema resta
                 // comunque pubblicato e collegato).
-                return $this->isBilancioDatasetEmpty('bilancio_preventivo')
-                    && $this->isBilancioDatasetEmpty('bilancio_consuntivo');
+                return $this->isDatasetEmpty('bilancio_preventivo')
+                    && $this->isDatasetEmpty('bilancio_consuntivo');
+
+            case \OpenPABootstrapItalia\Anac\Serializer\Art32Serializer::SCHEMA_IDENTIFIER_CC:
+                return $this->isDatasetEmpty('costi_contabilizzati');
+
+            case \OpenPABootstrapItalia\Anac\Serializer\Art32Serializer::SCHEMA_IDENTIFIER_QS:
+                return $this->isDatasetEmpty('servizi_in_rete');
+
+            case \OpenPABootstrapItalia\Anac\Serializer\Art32Serializer::SCHEMA_IDENTIFIER_CA:
+                return $this->isDatasetEmpty('class_action');
 
             default:
                 return false;
