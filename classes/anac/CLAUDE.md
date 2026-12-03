@@ -1294,10 +1294,21 @@ Gli opzionali vuoti danno una cella CSV vuota e una chiave JSON **omessa**. Le r
 - `publishArt42()` non chiama `ExportPublisher` se `hasRighePubblicabili()` è falso.
 - Se il dataset si svuota dopo una pubblicazione, i file già pubblicati restano (storico immutabile) e il link in pagina è nascosto da `HideExportIfEmpty[]=art.42`.
 - La frase "L'obbligo di pubblicazione non è applicabile all'amministrazione" la scrive il redattore in `applicabilita`/`applicabilita_specifica`: nessun meccanismo automatico, decisione del 2026-12-03, come art.32.
+- **Righe tutte escluse dopo una pubblicazione** (dataset non vuoto, nessuna riga pubblicabile): nessuna nuova versione e il link in pagina resta sull'ultimo file pubblicato, perché `HideExportIfEmpty` guarda solo se il dataset è vuoto (`countSearchableObjects()`, economico in pagina pubblica). Il redattore vede le righe escluse nel banner. Scelta accettata: per nascondere il link si dovrebbe mappare l'intero dataset a ogni rendering della pagina.
+
+**Non adesione** (decisione del 2026-12-03, come art.32): il binding `schema_pubblicazione` non è obbligatorio. Senza binding, l'export si ancora al nodo del dataset (`anchorForSchema()`), quindi l'ente che non aderisce:
+- non installa il modulo, oppure
+- rende privato il dataset: il cron lo salta e il link in pagina viene nascosto (`DatasetVisibility`).
+
+Togliere `art.42` dalla pagina **non basta** a fermare l'export.
 
 **Righe escluse** (fuori da CSV e JSON, export riuscito, segnalate nel banner con `numero (data)`):
 - un campo obbligatorio vuoto, caso possibile solo da import o API perché il dataset li ha `required`;
 - una data presente, inclusa la proroga, anteriore al 2000.
+
+Deviazione voluta da art.32: si controllano prima gli obbligatori vuoti (esclusione), poi date e link (eccezione). Un `provvedimento` vuoto esclude quindi la riga, mentre in art.32 un `url_sentenza` vuoto fa fallire l'export.
+
+Le righe mappate sono calcolate una sola volta per istanza: `hasRighePubblicabili()`, `toCsv()` e `toJson()` lavorano sullo stesso insieme, e la callback del cron non restituisce mai `null`. Si evita così un CSV senza JSON: `publish()` con callback `null` scrive il solo CSV.
 
 **Export fallito** (eccezione con numero del provvedimento e nome del campo):
 - una data non interpretabile o impossibile: sono ammessi `g/m/aaaa`, `gg/mm/aaaa` e `aaaa-mm-gg`, niente timestamp (vedi art.32);

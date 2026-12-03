@@ -69,7 +69,7 @@ class Art42Serializer
     /** @var \eZContentObjectAttribute|null */
     private $attribute;
 
-    /** @var array etichetta riga => true */
+    /** @var string[] etichette delle righe escluse (una per riga, anche se ripetute) */
     private $righeEscluse = [];
 
     /** @var array|null righe mappate, ordinate (memo per CSV e JSON) */
@@ -114,11 +114,12 @@ class Art42Serializer
 
     /**
      * Messaggio per il banner del redattore, null se non ci sono righe
-     * escluse. Valorizzato dopo toCsv()/toJson()/hasRighePubblicabili().
+     * escluse.
      */
     public function messaggioRigheEscluse()
     {
-        $righe = array_keys($this->righeEscluse);
+        $this->righe();
+        $righe = $this->righeEscluse;
         if (empty($righe)) {
             return null;
         }
@@ -131,7 +132,10 @@ class Art42Serializer
     }
 
     /**
-     * Righe mappate (colonna CSV => valore) e pubblicabili, ordinate per
+     * Righe mappate (colonna CSV => valore) e pubblicabili, calcolate una
+     * sola volta per istanza: hasRighePubblicabili(), toCsv() e toJson()
+     * lavorano sullo stesso insieme anche se il dataset cambia nel mentre
+     * (altrimenti il cron potrebbe pubblicare un CSV senza JSON). Ordinate per
      * data di adozione decrescente con l'indice originale come tie-break
      * (usort di PHP 7.4 non e' stabile).
      */
@@ -178,7 +182,7 @@ class Art42Serializer
             $valore = trim((string)($data[$campo] ?? ''));
             if ($valore === '') {
                 if ($obbligatorio) {
-                    $this->righeEscluse[$etichetta($dataAdozioneGrezza)] = true;
+                    $this->righeEscluse[] = $etichetta($dataAdozioneGrezza);
 
                     return null;
                 }
@@ -193,7 +197,7 @@ class Art42Serializer
 
         foreach (self::CAMPI as $colonna => list(, , , $tipo)) {
             if ($tipo === 'data' && $riga[$colonna] !== '' && (int)substr($riga[$colonna], 6, 4) < self::ANNO_MINIMO) {
-                $this->righeEscluse[$etichetta($riga['DATA'])] = true;
+                $this->righeEscluse[] = $etichetta($riga['DATA']);
 
                 return null;
             }

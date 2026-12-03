@@ -1284,7 +1284,15 @@ function publishArt42(eZCLI $cli, array $schemaBindings)
             $csv = $serializer->toCsv();
             $publisher = new \OpenPABootstrapItalia\Anac\ExportPublisher($identifier, $rootNodeId);
             $tracking = $publisher->publish($csv, function ($first, $last) use ($serializer) {
-                return $serializer->toJson($first, $last);
+                // Mai null: publish() scriverebbe il solo CSV. Le righe sono
+                // memorizzate nel serializer, quindi qui non puo' succedere;
+                // il controllo resta come garanzia di CSV e JSON sempre in coppia.
+                $json = $serializer->toJson($first, $last);
+                if ($json === null) {
+                    throw new \RuntimeException('art.42: CSV con provvedimenti ma JSON vuoto, export non pubblicato');
+                }
+
+                return $json;
             });
             $cli->notice("anac_export: schema {$identifier} ok, ultima modifica {$tracking['dataUltimaModifica']}");
         } else {

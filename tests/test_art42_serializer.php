@@ -240,6 +240,20 @@ $s = s([riga(['numero' => 'SOLO-VECCHIO', 'data_adozione' => '05/05/1998'])]);
 check('solo righe escluse: nessuna riga pubblicabile', false, $s->hasRighePubblicabili());
 check('solo righe escluse: json null', null, $s->toJson('01/01/2026', '01/01/2026'));
 
+// --- obbligatori vuoti con etichetta di ripiego; url vuoto escluso, non eccezione ---
+$s = s([
+    riga(['numero' => '', 'data_adozione' => '01/01/2025', 'normativa' => '']),
+    riga(['numero' => 'SENZA-URL', 'provvedimento' => '']),
+    riga(['numero' => 'DOPPIO', 'normativa' => '']),
+    riga(['numero' => 'DOPPIO', 'normativa' => '']),
+]);
+check('obbligatori vuoti: nessuna riga pubblicabile', false, $s->hasRighePubblicabili());
+$msg = (string)$s->messaggioRigheEscluse();
+check('numero vuoto: etichetta "senza numero"', true, strpos($msg, 'senza numero (01/01/2025)') !== false);
+check('url vuoto: riga esclusa e citata', true, strpos($msg, 'SENZA-URL') !== false);
+check('due righe con la stessa etichetta: contate entrambe', true, strpos($msg, '4 provvedimenti') === 0);
+check('data adozione vuota: etichetta "senza data"', true, strpos((string)s([riga(['numero' => 'N', 'data_adozione' => ''])])->messaggioRigheEscluse(), 'N (senza data)') !== false);
+
 // --- URL del provvedimento ---
 foreach (['www.x.it/a.pdf', 'https://h.it/a b.pdf', 'https://h.it/qualità.pdf', '/content/download/1/2'] as $url) {
     throws("url non valido '$url' => eccezione con numero", function () use ($url) {
@@ -251,6 +265,18 @@ check('url http accettato', 'http://h.it/a.pdf', rileggiCsv(s([riga(['provvedime
 // --- importi tali e quali ---
 $r = rileggiCsv(s([riga(['costi_previsti' => '1.500,00', 'costi_sostenuti' => '-9.999,99'])])->toCsv())[1];
 check('importi tali e quali', ['1.500,00', '-9.999,99'], [$r[13], $r[14]]);
+
+// --- righe lette una sola volta: se il dataset cambia tra hasRighePubblicabili()
+// e toJson() (cron in corso mentre il redattore cancella), CSV e JSON restano coerenti ---
+$mutevole = new class([riga(['numero' => 'M1'])]) extends Art42Serializer {
+    private $r; public $letture = 0;
+    public function __construct($r) { $this->r = $r; }
+    public function fetchRighe() { $this->letture++; return $this->letture === 1 ? $this->r : []; }
+};
+check('memo: pubblicabile', true, $mutevole->hasRighePubblicabili());
+check('memo: csv con la riga', 'M1', rileggiCsv($mutevole->toCsv())[1][5]);
+check('memo: json non null dopo modifica del dataset', true, $mutevole->toJson('01/01/2026', '01/01/2026') !== null);
+check('memo: una sola lettura del dataset', 1, $mutevole->letture);
 
 // --- dataset vuoto ---
 $s = s([]);
