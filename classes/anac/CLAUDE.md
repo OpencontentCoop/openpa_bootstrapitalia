@@ -1233,7 +1233,8 @@ lo garantisce il dataset, non lo schema).
 che dichiara `art.32-cs` (nessun fallback a un dataset), `publication_start_time`
 più alto, a parità `published` poi id più alto. URL via
 `DocumentFileResolver::resolveUrlAndFingerprint()`: file -> primo allegato ->
-link esterno; nessuno dei tre => eccezione (banner). Nessun Documento nel nodo
+link esterno; nessuno dei tre, oppure url non http(s) valido (es. link
+`www.ente.it/carta.pdf`) => eccezione con il nome del Documento (banner). Nessun Documento nel nodo
 => nessuna pubblicazione, nessun errore (come l'organigramma art.13-org).
 L'url di `file` (`/content/download/<obj>/<attr>`) non cambia se il file viene
 sostituito nello stesso Documento: per questo `publish()` ha un terzo parametro

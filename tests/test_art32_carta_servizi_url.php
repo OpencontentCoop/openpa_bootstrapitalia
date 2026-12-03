@@ -42,13 +42,13 @@ function check($label, $expected, $actual)
     echo "FAIL $label\n  atteso:   " . var_export($expected, true) . "\n  ottenuto: " . var_export($actual, true) . "\n";
 }
 
-function throws($label, callable $fn, $class)
+function throws($label, callable $fn, $class, $contiene = null)
 {
     global $PASSED, $FAILED;
     try {
         $fn();
     } catch (\Exception $e) {
-        if ($e instanceof $class) {
+        if ($e instanceof $class && ($contiene === null || strpos($e->getMessage(), $contiene) !== false)) {
             $PASSED++;
             return;
         }
@@ -195,23 +195,24 @@ try {
     reindex([$e, $d]);
     check('parita di data: vince l ultimo inserito', 'https://esempio.it/e.pdf', $serializer->fetchCartaServizi($f2)['url']);
 
-    // --- link non valido: lo rifiuta la validazione dello schema ---
+    // --- link non valido: rifiutato subito, con il nome del Documento ---
+    // (prima lo rifiutava solo la validazione dello schema nel JSON, con un
+    // messaggio che non diceva quale Documento correggere; nessuna
+    // correzione silenziosa del link)
     $f3 = folder('art32 link non valido');
     $g = createObject('document', $f3, ['name' => 'Carta G', 'publication_start_time' => $giorno(4), 'link' => 'www.esempio.it/carta.pdf']);
     reindex([$g]);
-    // Il link viene restituito tale e quale (nessuna correzione silenziosa):
-    // il rifiuto lo fa toJsonCarta() validando lo schema, coperto da
-    // test_art32_serializer.php (qui l'intestazione richiederebbe il codice
-    // fiscale dell'ente configurato sul sito di test).
-    check('link senza schema restituito tale e quale', 'www.esempio.it/carta.pdf', $serializer->fetchCartaServizi($f3)['url']);
+    throws('link senza https:// => eccezione con il nome del Documento', function () use ($serializer, $f3) {
+        $serializer->fetchCartaServizi($f3);
+    }, \OpenPABootstrapItalia\Anac\InvalidVocabolarioException::class, 'Carta G');
 
     // --- documento senza file, allegati ne' link ---
     $f4 = folder('art32 documento vuoto');
     $h = createObject('document', $f4, ['name' => 'Carta H', 'publication_start_time' => $giorno(5)]);
     reindex([$h]);
-    throws('documento senza file, allegati ne link => eccezione', function () use ($serializer, $f4) {
+    throws('documento senza file, allegati ne link => eccezione con il nome del Documento', function () use ($serializer, $f4) {
         $serializer->fetchCartaServizi($f4);
-    }, \OpenPABootstrapItalia\Anac\InvalidVocabolarioException::class);
+    }, \OpenPABootstrapItalia\Anac\InvalidVocabolarioException::class, 'Carta H');
 } finally {
     $solr = eZSearch::getEngine();
     foreach (array_reverse($created) as $id) {

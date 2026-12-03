@@ -452,7 +452,7 @@ class Art32Serializer
      * cosi' la scelta non dipende dall'ordine di rilevanza di Solr.
      *
      * @return array|null ['url' => string, 'fingerprint' => string]; null se nessun documento
-     * @throws \OpenPABootstrapItalia\Anac\InvalidVocabolarioException se il documento scelto non ha file, allegati ne' link
+     * @throws \OpenPABootstrapItalia\Anac\InvalidVocabolarioException se il documento scelto non ha file, allegati ne' link, o se il suo url non e' un indirizzo http(s) valido (il messaggio nomina il documento)
      */
     public function fetchCartaServizi($rootNodeId)
     {
@@ -485,6 +485,17 @@ class Art32Serializer
         if ($resolved === null) {
             throw new \OpenPABootstrapItalia\Anac\InvalidVocabolarioException(
                 "Il documento '" . $latest->attribute('name') . "' (carta dei servizi) non ha file, allegati ne' link esterno"
+            );
+        }
+
+        // Stesso controllo dell'url della class action: senza, un link come
+        // "www.ente.it/carta.pdf" lo rifiuterebbe solo la validazione dello
+        // schema del JSON, con un messaggio che non dice quale Documento
+        // correggere.
+        $url = trim((string)$resolved['url']);
+        if (!preg_match('#^https?://#i', $url) || filter_var($url, FILTER_VALIDATE_URL) === false) {
+            throw new \OpenPABootstrapItalia\Anac\InvalidVocabolarioException(
+                "Link '{$url}' non valido nel documento '" . $latest->attribute('name') . "' (carta dei servizi): serve un indirizzo completo che inizi con https://, senza spazi"
             );
         }
 
