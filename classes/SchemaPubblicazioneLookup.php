@@ -79,6 +79,8 @@ class SchemaPubblicazioneLookup
         'art.32-cc' => 33,
         'art.32-qs' => 34,
         'art.32-ca' => 35,
+        // 36-40 riservati ad art.35 (branch trasparenza-additional-scheme-35)
+        'art.42' => 41,
     ];
 
     /**
@@ -128,6 +130,7 @@ class SchemaPubblicazioneLookup
         'art.32-cc' => 'Accounted costs',
         'art.32-qs' => 'Online services',
         'art.32-ca' => 'Class action',
+        'art.42' => 'Extraordinary and emergency interventions',
     ];
 
     /**

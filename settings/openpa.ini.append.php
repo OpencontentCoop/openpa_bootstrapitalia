@@ -244,6 +244,7 @@ HideExportIfEmpty[]=art.29-PA-cons
 HideExportIfEmpty[]=art.32-cc
 HideExportIfEmpty[]=art.32-qs
 HideExportIfEmpty[]=art.32-ca
+HideExportIfEmpty[]=art.42
 
 # Schemi ANAC (identificativi ExportErrorTracker, es. art.13-pa) per cui un
 # EmptyExportException (nessun dato trovato, non un errore di validazione)

@@ -275,7 +275,8 @@ class ObjectHandlerServiceContentTrasparenza extends ObjectHandlerServiceBase
     /**
      * Se un dataset di uno schema ANAC (art.29 "Bilancio preventivo"/
      * "Bilancio consuntivo", cms#556; art.32 costi contabilizzati, servizi in
-     * rete, class action, cms#528) e' vuoto - memoizzato per richiesta e per
+     * rete, class action, cms#528; art.42 provvedimenti straordinari, cms#530)
+     * e' vuoto - memoizzato per richiesta e per
      * remote_id (una cache per dataset: con piu' dataset sulla stessa pagina
      * il risultato di uno non deve mai valere per un altro). A differenza di
      * fetchAttiDiConcessioneRighe() sopra (che serve anche a mappare il
@@ -333,6 +334,9 @@ class ObjectHandlerServiceContentTrasparenza extends ObjectHandlerServiceBase
                 }
 
                 return true;
+
+            case \OpenPABootstrapItalia\Anac\Serializer\Art42Serializer::SCHEMA_IDENTIFIER:
+                return $this->isDatasetEmpty('provvedimenti_straordinari');
 
             case \OpenPABootstrapItalia\Anac\Serializer\Art29Serializer::SCHEMA_IDENTIFIER_PA_PREV:
                 return $this->isDatasetEmpty('bilancio_preventivo');
