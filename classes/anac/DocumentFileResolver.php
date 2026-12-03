@@ -86,7 +86,10 @@ class DocumentFileResolver
      * della pubblicazione: il nome file memorizzato cambia quando il file
      * viene sostituito (anche dentro lo stesso Documento, dove l'url di
      * `file` resta /content/download/<obj>/<attr>), non quando cambia solo il
-     * titolo. Per il link il fingerprint e' l'url stesso.
+     * titolo. Eccezione: l'url degli allegati contiene la versione
+     * dell'attributo, quindi per un Documento senza `file` anche un cambio
+     * del solo titolo cambia il CSV e produce una nuova versione.
+     * Per il link il fingerprint e' l'url stesso.
      *
      * @return array|null ['url' => string, 'fingerprint' => string], null se il documento non ha file, allegati ne' link
      */

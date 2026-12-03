@@ -1237,6 +1237,13 @@ sostituito nello stesso Documento: per questo `publish()` ha un terzo parametro
 opzionale `$dataHashSource` e il cron passa CSV + nome del file memorizzato —
 nuova versione se cambia il file, non se cambia solo il titolo. Omesso, l'hash
 resta sul CSV (tutti gli altri schemi invariati).
+**Eccezione nota — file negli allegati**: l'url di `attachments`
+(`/ocmultibinary/download/<obj>/<attr>/<versione>/<filename>/file/<nome>`)
+contiene il numero di versione dell'attributo, che cambia a ogni nuova
+versione del Documento. Il CSV cambia quindi anche se si modifica solo il
+titolo => nuova versione della pubblicazione art.32-cs. Comportamento accettato
+(il link pubblicato resta corretto e punta al file corrente); vale solo
+quando il Documento non ha `file` e usa il primo allegato.
 
 **Visibilità in pagina**: `HideExportIfEmpty[]` per `art.32-cc`/`qs`/`ca`
 (`content_trasparenza.php::isDatasetEmpty()`, cache per remote_id — prima era
