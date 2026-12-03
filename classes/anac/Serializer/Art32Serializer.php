@@ -250,9 +250,11 @@ class Art32Serializer
 
     /**
      * Data del dataset (campo "date") in formato ANAC gg/mm/aaaa. Ammessi:
-     * g/m/aaaa o gg/mm/aaaa, aaaa-mm-gg (anche seguita da un orario),
-     * timestamp numerico. Vuota => null; non interpretabile o impossibile
-     * (checkdate) => eccezione con il numero della sentenza.
+     * g/m/aaaa o gg/mm/aaaa, aaaa-mm-gg (anche seguita da un orario).
+     * Niente timestamp: il dataset salva la stringa inserita, e un valore
+     * di sole cifre come 20250610 diventerebbe una data del 1970.
+     * Vuota => null; non interpretabile o impossibile (checkdate) =>
+     * eccezione con il numero della sentenza.
      *
      * @return string|null
      */
@@ -261,10 +263,6 @@ class Art32Serializer
         $value = trim((string)$raw);
         if ($value === '') {
             return null;
-        }
-
-        if (ctype_digit($value)) {
-            return date('d/m/Y', (int)$value);
         }
 
         if (preg_match('#^(\d{1,2})/(\d{1,2})/(\d{4})$#', $value, $m)) {

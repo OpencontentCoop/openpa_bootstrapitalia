@@ -1220,7 +1220,10 @@ riga fuori da CSV e JSON, export riuscito, messaggio nel banner del redattore
 (`messaggioRigheEscluse()`, come art.26-27). Un anno non numerico o una data
 non interpretabile/impossibile (`checkdate`) fanno invece fallire lo schema
 (`InvalidVocabolarioException`). Date accettate: `g/m/aaaa`, `gg/mm/aaaa`,
-`aaaa-mm-gg`, timestamp; output sempre `gg/mm/aaaa`. Ordinamento CSV per anno
+`aaaa-mm-gg`; output sempre `gg/mm/aaaa`. Niente timestamp, a differenza di
+art.12/art.31: un valore di sole cifre (es. `20250610` da import CSV) verrebbe
+letto come timestamp del 1970, quindi viene rifiutato con il numero della
+sentenza. Ordinamento CSV per anno
 / data crescente con l'indice originale come tie-break (`usort` di PHP 7.4 non
 è stabile). `costi` arriva dal tipo `amount` già normalizzato: solo `trim()`
 (il pattern `Importo` accetta anche `120000,55`, il separatore delle migliaia

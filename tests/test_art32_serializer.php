@@ -175,12 +175,20 @@ $parita = s([], [], [
 check('ca parita di data: vince l\'ultima nell\'ordine del repository', 'N. 2', json_decode($parita->toJsonClassAction('01/12/2026', '01/12/2026'), true)['classAction']['numero']);
 
 $formati = s([], [], [
-    ca('T', 'N. ts', (string)mktime(0, 0, 0, 6, 10, 2025)),
     ca('I', 'N. iso', '2025-06-11'),
     ca('P', 'N. pad', '5/6/2025'),
 ]);
 $righeFormati = rileggiCsv($formati->toCsvClassAction());
-check('ca data da timestamp, ISO e senza zeri normalizzate', ['05/06/2025', '10/06/2025', '11/06/2025'], [$righeFormati[1][2], $righeFormati[2][2], $righeFormati[3][2]]);
+check('ca data ISO e senza zeri normalizzate', ['05/06/2025', '11/06/2025'], [$righeFormati[1][2], $righeFormati[2][2]]);
+
+// Solo cifre non e' un formato ammesso: ne' aaaammgg (che diventerebbe un
+// timestamp del 1970) ne' un timestamp vero, che il dataset non produce.
+throws('ca data aaaammgg (8 cifre) rifiutata con messaggio di riga', function () {
+    s([], [], [ca('X', 'N. 97', '20250610')])->toCsvClassAction();
+}, \OpenPABootstrapItalia\Anac\InvalidVocabolarioException::class, 'N. 97');
+throws('ca timestamp numerico rifiutato con messaggio di riga', function () {
+    s([], [], [ca('X', 'N. 96', (string)mktime(0, 0, 0, 6, 10, 2025))])->toCsvClassAction();
+}, \OpenPABootstrapItalia\Anac\InvalidVocabolarioException::class, 'N. 96');
 
 throws('ca data non interpretabile', function () {
     s([], [], [ca('X', 'N. 99', 'boh')])->toCsvClassAction();
