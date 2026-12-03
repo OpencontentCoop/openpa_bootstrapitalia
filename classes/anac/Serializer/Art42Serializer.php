@@ -54,17 +54,22 @@ class Art42Serializer
         'TERMINE_INIZIALE' => ['termine_iniziale', 'termineIniziale', true, 'data'],
         'TERMINE_FINALE' => ['termine_finale', 'termineFinale', true, 'data'],
         'PROROGA_TERMINE' => ['proroga_termine', 'proroga', false, 'data'],
-        'COSTI_PREVISTI' => ['costi_previsti', 'costiPrevisti', true, 'testo'],
-        'COSTI_SOSTENUTI' => ['costi_sostenuti', 'costiSostenuti', false, 'testo'],
+        'COSTI_PREVISTI' => ['costi_previsti', 'costiPrevisti', true, 'importo'],
+        'COSTI_SOSTENUTI' => ['costi_sostenuti', 'costiSostenuti', false, 'importo'],
     ];
 
-    /** Etichette dei campi data per i messaggi al redattore */
-    const ETICHETTE_DATE = [
+    /** Etichette dei campi data e importo per i messaggi al redattore */
+    const ETICHETTE = [
         'data_adozione' => 'data di adozione',
         'termine_iniziale' => 'termine iniziale',
         'termine_finale' => 'termine finale',
         'proroga_termine' => 'proroga del termine',
+        'costi_previsti' => 'costi previsti',
+        'costi_sostenuti' => 'costi sostenuti',
     ];
+
+    /** commons Importo (stesso pattern dello schema ANAC) */
+    const PATTERN_IMPORTO = '/^-?(\d{1,3}(\.\d{3})*)+(,\d{2})$/';
 
     /** @var \eZContentObjectAttribute|null */
     private $attribute;
@@ -167,6 +172,10 @@ class Art42Serializer
     }
 
     /**
+     * Due passate (D21): prima gli obbligatori vuoti su TUTTA la riga
+     * (esclusione e banner), poi i formati (eccezione). Cosi' una riga gia'
+     * incompleta non fa fallire l'export per una data illeggibile.
+     *
      * @return array|null null se la riga va esclusa (registrata in righeEscluse)
      */
     private function mapRiga(array $data)
@@ -175,24 +184,31 @@ class Art42Serializer
         $etichetta = function ($dataAdozione) use ($numero) {
             return ($numero !== '' ? $numero : 'senza numero') . ' (' . ($dataAdozione ?: 'senza data') . ')';
         };
-        $dataAdozioneGrezza = trim((string)($data['data_adozione'] ?? ''));
 
         $riga = [];
-        foreach (self::CAMPI as $colonna => list($campo, , $obbligatorio, $tipo)) {
-            $valore = trim((string)($data[$campo] ?? ''));
-            if ($valore === '') {
-                if ($obbligatorio) {
-                    $this->righeEscluse[] = $etichetta($dataAdozioneGrezza);
+        foreach (self::CAMPI as $colonna => list($campo, , $obbligatorio)) {
+            $riga[$colonna] = trim((string)($data[$campo] ?? ''));
+            if ($riga[$colonna] === '' && $obbligatorio) {
+                $this->righeEscluse[] = $etichetta(trim((string)($data['data_adozione'] ?? '')));
 
-                    return null;
-                }
-                $riga[$colonna] = '';
+                return null;
+            }
+        }
+
+        foreach (self::CAMPI as $colonna => list($campo, , , $tipo)) {
+            if ($riga[$colonna] === '') {
                 continue;
             }
             if ($tipo === 'data') {
-                $valore = self::normalizeData($valore, $numero, self::ETICHETTE_DATE[$campo]);
+                $riga[$colonna] = self::normalizeData($riga[$colonna], $numero, self::ETICHETTE[$campo]);
+            } elseif ($tipo === 'importo' && !preg_match(self::PATTERN_IMPORTO, $riga[$colonna])) {
+                // Il tipo "amount" del dataset normalizza su form, API e import:
+                // qui arriva solo un dato scritto saltando il normalizer. Errore
+                // con numero e campo, invece di quello generico del validator.
+                throw new \OpenPABootstrapItalia\Anac\InvalidVocabolarioException(
+                    "Importo '{$riga[$colonna]}' non valido nel campo " . self::ETICHETTE[$campo] . " del provvedimento '{$numero}': formato atteso 1.234,56"
+                );
             }
-            $riga[$colonna] = $valore;
         }
 
         foreach (self::CAMPI as $colonna => list(, , , $tipo)) {
@@ -204,12 +220,12 @@ class Art42Serializer
         }
 
         // Validato su ogni riga: anche il CSV deve contenere solo url conformi
-        // a commons Url (pattern ^https?:// + format uri, che
+        // a commons Url (pattern ^https?:// case-sensitive + format uri, che
         // justinrainbow/json-schema verifica con FILTER_VALIDATE_URL).
         $url = $riga['PROVVEDIMENTO'];
-        if (!preg_match('#^https?://#i', $url) || filter_var($url, FILTER_VALIDATE_URL) === false) {
+        if (!preg_match('#^https?://#', $url) || filter_var($url, FILTER_VALIDATE_URL) === false) {
             throw new \OpenPABootstrapItalia\Anac\InvalidVocabolarioException(
-                "Link '{$url}' non valido per il provvedimento '{$numero}': serve un indirizzo completo che inizi con https://, senza spazi"
+                "Link '{$url}' non valido per il provvedimento '{$numero}': serve un indirizzo completo che inizi con https:// (minuscolo), senza spazi"
             );
         }
 

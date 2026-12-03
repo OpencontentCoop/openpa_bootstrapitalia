@@ -168,15 +168,17 @@ $json = json_decode($s->toJson('01/01/2026', '01/01/2026'), true);
 check('json ordinato per data decrescente', ['B', 'A', 'C'], array_column($json['provvedimenti'], 'numero'));
 
 // --- stessa data: resta l'ordine del repository, uguale in CSV e JSON ---
+// Input NON alfabetico (C, A, B): senza l'indice come tie-break array_multisort
+// confronterebbe le righe intere e le metterebbe in ordine di NUMERO.
 $s = s([
     riga(['numero' => 'X', 'data_adozione' => '01/01/2024']),
-    riga(['numero' => 'A', 'data_adozione' => '05/05/2025']),
-    riga(['numero' => 'B', 'data_adozione' => '05/05/2025']),
-    riga(['numero' => 'C', 'data_adozione' => '05/05/2025']),
+    riga(['numero' => 'C', 'data_adozione' => '05/05/2025', 'normativa' => 'A-normativa']),
+    riga(['numero' => 'A', 'data_adozione' => '05/05/2025', 'normativa' => 'B-normativa']),
+    riga(['numero' => 'B', 'data_adozione' => '05/05/2025', 'normativa' => 'C-normativa']),
 ]);
-check('stessa data: ordine di input nel csv', ['A', 'B', 'C', 'X'], array_column(array_slice(rileggiCsv($s->toCsv()), 1), 5));
+check('stessa data: ordine di input nel csv', ['C', 'A', 'B', 'X'], array_column(array_slice(rileggiCsv($s->toCsv()), 1), 5));
 $json = json_decode($s->toJson('01/01/2026', '01/01/2026'), true);
-check('stessa data: ordine di input nel json', ['A', 'B', 'C', 'X'], array_column($json['provvedimenti'], 'numero'));
+check('stessa data: ordine di input nel json', ['C', 'A', 'B', 'X'], array_column($json['provvedimenti'], 'numero'));
 
 // --- opzionali vuoti: celle vuote nel CSV, chiavi omesse nel JSON ---
 $s = s([riga()]);
@@ -210,12 +212,17 @@ check('accenti nel json non escapati', true, strpos($raw, $accenti) !== false);
 $s = s([riga(['data_adozione' => '5/6/2025', 'termine_iniziale' => '2025-06-05', 'termine_finale' => '2026-01-31T00:00:00', 'proroga_termine' => '7/2/2026'])]);
 $r = rileggiCsv($s->toCsv())[1];
 check('date normalizzate gg/mm/aaaa', ['05/06/2025', '05/06/2025', '31/01/2026', '07/02/2026'], [$r[6], $r[10], $r[11], $r[12]]);
-throws('data di sole cifre => eccezione con numero e campo', function () {
+throws('data di sole cifre => eccezione con numero', function () {
     s([riga(['numero' => 'N.97', 'data_adozione' => '20250605'])])->toCsv();
-}, InvalidVocabolarioException::class, 'N.97');
-throws('data impossibile => eccezione con nome campo', function () {
+}, InvalidVocabolarioException::class, "campo data di adozione del provvedimento 'N.97'");
+throws('data impossibile => eccezione con numero e nome campo', function () {
     s([riga(['numero' => 'N.98', 'termine_finale' => '31/02/2025'])])->toCsv();
-}, InvalidVocabolarioException::class, 'termine finale');
+}, InvalidVocabolarioException::class, "campo termine finale del provvedimento 'N.98'");
+// D21: prima gli obbligatori vuoti (esclusione), poi le date (eccezione), su
+// tutta la riga: una data invalida su una riga gia' incompleta non blocca l'export.
+$s = s([riga(['numero' => 'INCOMPLETA', 'data_adozione' => '20250605', 'costi_previsti' => '']), riga(['numero' => 'OK2'])]);
+check('data invalida + obbligatorio vuoto: riga esclusa, nessuna eccezione', ['OK2'], array_column(array_slice(rileggiCsv($s->toCsv()), 1), 5));
+check('data invalida + obbligatorio vuoto: citata nel banner', true, strpos((string)$s->messaggioRigheEscluse(), 'INCOMPLETA') !== false);
 throws('data illeggibile in proroga => eccezione', function () {
     s([riga(['numero' => 'N.99', 'proroga_termine' => 'boh'])])->toCsv();
 }, InvalidVocabolarioException::class, 'N.99');
@@ -260,6 +267,17 @@ foreach (['www.x.it/a.pdf', 'https://h.it/a b.pdf', 'https://h.it/qualità.pdf',
         s([riga(['numero' => 'N.URL', 'provvedimento' => $url])])->toCsv();
     }, InvalidVocabolarioException::class, 'N.URL');
 }
+throws('url con schema maiuscolo (lo schema ANAC e\' case-sensitive) => eccezione con numero', function () {
+    s([riga(['numero' => 'N.MAIU', 'provvedimento' => 'HTTPS://h.it/a.pdf'])])->toCsv();
+}, InvalidVocabolarioException::class, 'N.MAIU');
+
+// --- importi non nel formato ANAC (API/import che salta il normalizer): eccezione con numero e campo ---
+foreach (['1500', '1.500', '234,5', '1500,00 €'] as $importo) {
+    throws("importo '$importo' => eccezione con numero e campo", function () use ($importo) {
+        s([riga(['numero' => 'N.IMP', 'costi_sostenuti' => $importo])])->toCsv();
+    }, InvalidVocabolarioException::class, "campo costi sostenuti del provvedimento 'N.IMP'");
+}
+
 check('url http accettato', 'http://h.it/a.pdf', rileggiCsv(s([riga(['provvedimento' => 'http://h.it/a.pdf'])])->toCsv())[1][9]);
 
 // --- importi tali e quali ---
