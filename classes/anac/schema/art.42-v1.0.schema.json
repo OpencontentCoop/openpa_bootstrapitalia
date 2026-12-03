@@ -1,0 +1,102 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$id": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/art.42-v1.0.schema.json",
+    "type": "object",
+    "title": "Obblighi di pubblicazione concernenti gli interventi straordinari e di emergenza che comportano deroghe alla legislazione vigente (art. 42 d.lgs. 33/2013)",
+    "additionalProperties": false,
+    "properties": {
+        "$schema": {
+            "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Url"
+        },
+        "intestazione": {
+            "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Intestazione"
+        },
+        "provvedimenti": {
+            "type": "array",
+            "description": "Si tratta di categoria ampia che ricomprende i provvedimenti contingibili e urgenti e in generale provvedimenti di carattere straordinario in caso di calamità naturali o di altre emergenze, ivi comprese le amministrazioni commissariali e straordinarie costituite in base alla legge 24 febbraio 1992, n. 225, o a provvedimenti legislativi di urgenza.",
+            "minItems": 1,
+            "items": {
+                "$ref": "#/definitions/Provvedimento"
+            }
+        }
+    },
+    "required": [
+        "$schema",
+        "intestazione",
+        "provvedimenti"
+    ],
+    "definitions": {
+        "Provvedimento": {
+            "type": "object",
+            "description": "Dati identificativi del provvedimento.",
+            "additionalProperties": false,
+            "properties": {
+                "normativa": {
+                    "$comment": "Normativa che ne legittima l’adozione",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Descrizione"
+                },
+                "proponente": {
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Denominazione"
+                },
+                "responsabile": {
+                    "$comment": "Soggetto che adotta il provvedimento (ove diverso dal soggetto proponente)",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Denominazione"
+                },
+                "tipologia": {
+                    "$comment": "Tipologia del provvedimento (ordinanza, decreti ecc.)",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Denominazione"
+                },
+                "oggetto": {
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Descrizione"
+                },
+                "numero": {
+                    "$comment": "Identificativo interno dell’atto",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Descrizione"
+                },
+                "dataAdozione": {
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Data"
+                },
+                "normeDerogate": {
+                    "$comment": "Indicazione delle discipline a cui si deroga",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Descrizione"
+                },
+                "motivazioniDeroga": {
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Descrizione"
+                },
+                "provvedimento": {
+                    "$comment": "Link al documento pubblicato",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Url"
+                },
+                "termineIniziale": {
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Data"
+                },
+                "termineFinale": {
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Data"
+                },
+                "proroga": {
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Data"
+                },
+                "costiPrevisti": {
+                    "$comment": "Costi previsti degli interventi (da indicare tempestivamente)",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Importo"
+                },
+                "costiSostenuti": {
+                    "$comment": "Costi effettivi sostenuti dall’amministrazione (da indicare appena disponibili)",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Importo"
+                }
+            },
+            "required": [
+                "normativa",
+                "proponente",
+                "tipologia",
+                "oggetto",
+                "numero",
+                "dataAdozione",
+                "provvedimento",
+                "termineIniziale",
+                "termineFinale",
+                "costiPrevisti"
+            ]
+        }
+    }
+}
