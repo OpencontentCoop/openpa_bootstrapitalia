@@ -167,11 +167,11 @@ abstract class BuiltinApp extends OpenPATempletizable
         }
         // testo dei metodi di accesso nel login box: segue le spunte di "Pagina di accesso all'area personale",
         // solo se l'ente le ha salvate (altrimenti vale il default del widget, SPID/CIE).
-        // Si usa OC_AUTH_LABEL (nome storico) e non OC_LOGIN_PROVIDER: il widget dà la precedenza a
-        // OC_LOGIN_PROVIDER, quindi un valore impostato a mano dal sito (es. da GTM) resta valido.
+        // La chiave è OC_LOGIN_PROVIDER; il template (page_head_script.tpl) la scrive anche come OC_AUTH_LABEL
+        // e solo se il sito non ha già impostato uno dei due nomi.
         $loginProviderLabel = PersonalAreaLogin::instance()->getLoginProviderLabel();
         if ($loginProviderLabel) {
-            $window['OC_AUTH_LABEL'] = $loginProviderLabel;
+            $window['OC_LOGIN_PROVIDER'] = $loginProviderLabel;
         }
         if (self::getCurrentOptions('EnableSeverityField')) {
             $window['OC_SHOW_SEVERITY_FIELD'] = 'true';
