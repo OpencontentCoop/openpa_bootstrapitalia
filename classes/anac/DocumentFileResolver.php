@@ -79,6 +79,55 @@ class DocumentFileResolver
     }
 
     /**
+     * URL pubblico del Documento per art.32-cs (cms#528), con precedenza
+     * file (ezbinaryfile) -> primo allegato valido (ocmultibinary, stesso
+     * ordine di resolveUrl()) -> link esterno (`link`, ezurl), e un
+     * fingerprint del file effettivamente pubblicato, usato solo per l'hash
+     * della pubblicazione: il nome file memorizzato cambia quando il file
+     * viene sostituito (anche dentro lo stesso Documento, dove l'url di
+     * `file` resta /content/download/<obj>/<attr>), non quando cambia solo il
+     * titolo. Eccezione: l'url degli allegati contiene la versione
+     * dell'attributo, quindi per un Documento senza `file` anche un cambio
+     * del solo titolo cambia il CSV e produce una nuova versione.
+     * Per il link il fingerprint e' l'url stesso.
+     *
+     * @return array|null ['url' => string, 'fingerprint' => string], null se il documento non ha file, allegati ne' link
+     */
+    public static function resolveUrlAndFingerprint(\eZContentObject $object)
+    {
+        $dataMap = $object->fetchDataMap(false, \SchemaPubblicazioneLookup::EXPORT_LANGUAGE);
+
+        if (isset($dataMap['file']) && $dataMap['file']->hasContent()) {
+            $binary = $dataMap['file']->content();
+
+            return [
+                'url' => self::buildFileDownloadUrl($object, $dataMap['file']),
+                'fingerprint' => $binary instanceof \eZBinaryFile ? (string)$binary->attribute('filename') : '',
+            ];
+        }
+
+        if (isset($dataMap['attachments']) && $dataMap['attachments']->hasContent()) {
+            $validFiles = self::fetchValidBinaryFiles($dataMap['attachments']);
+            $file = reset($validFiles);
+            if ($file instanceof \eZMultiBinaryFile) {
+                return [
+                    'url' => self::buildMultiBinaryUrl($object, $dataMap['attachments'], $file),
+                    'fingerprint' => (string)$file->attribute('filename'),
+                ];
+            }
+        }
+
+        if (isset($dataMap['link']) && $dataMap['link']->hasContent()) {
+            $link = trim((string)$dataMap['link']->content());
+            if ($link !== '') {
+                return ['url' => $link, 'fingerprint' => $link];
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Solo l'host del SiteURL: letto dal siteaccess attivo, il cron gira
      * sotto il siteaccess backend, dove SiteURL include un path aggiuntivo
      * (es. "example.it/backend") - serve solo l'host, mai il path del

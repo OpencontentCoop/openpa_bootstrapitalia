@@ -75,6 +75,10 @@ class SchemaPubblicazioneLookup
         'art.29-as' => 29,
         'art.29-PA-prev' => 30,
         'art.29-PA-cons' => 31,
+        'art.32-cs' => 32,
+        'art.32-cc' => 33,
+        'art.32-qs' => 34,
+        'art.32-ca' => 35,
     ];
 
     /**
@@ -120,6 +124,10 @@ class SchemaPubblicazioneLookup
         'art.29-as' => 'Subjective scope',
         'art.29-PA-prev' => 'Draft budget',
         'art.29-PA-cons' => 'Final budget',
+        'art.32-cs' => 'Service charter and quality standards',
+        'art.32-cc' => 'Accounted costs',
+        'art.32-qs' => 'Online services',
+        'art.32-ca' => 'Class action',
     ];
 
     /**

@@ -1185,6 +1185,81 @@ Documenti per `document_type` — meccanismo preesistente, non toccato).
 Vedi `installer/modules/trasparenza-additional-anac-schemes/CLAUDE.md` per
 il content model (dataset, `condition: content_exists()`, zone/block id).
 
+### `Art32Serializer` — Servizi erogati (cms#528), quattro file, un solo ramo per file
+
+art. 32 d.lgs. 33/2013, schema ad adesione volontaria, **profilo C1** (C2 in
+cms#570: stessi dataset, stessi identificativi, nessuna logica nuova lato
+export). Quattro export indipendenti, uno per nodo di "Servizi erogati", tutti
+CSV+JSON sotto lo stesso identificativo (`ExportPublisher::publish()`):
+
+| Identificativo | Nodo | Sorgente | CSV |
+|---|---|---|---|
+| `art.32-cs` | Carta dei servizi e standard di qualità | Documento più recente del nodo (nessun dataset) | `LINK` |
+| `art.32-cc` | Costi contabilizzati | dataset `costi_contabilizzati` | `ANNO;SERVIZIO;COSTI` |
+| `art.32-qs` | Servizi in rete | dataset `servizi_in_rete` | `ANNO;OGGETTO` |
+| `art.32-ca` | Class action | dataset `class_action` | `OGGETTO;NUMERO_SENTENZA;DATA_SENTENZA;LINK;MISURE` |
+
+Nessun file `-as`. Remote_id dei dataset **generici** (senza `_c1`): il cron li
+legge per remote_id fisso e #570 li installa uguali su un tenant C2.
+
+**Schema reale (`art.32-v1.0.schema.json`, fixture locale senza BOM — il file
+ANAC inizia con un BOM UTF-8 che rompe `json_decode`)**: `oneOf` sui quattro
+rami, quindi ogni file valorizza UN solo ramo; `$schema` obbligatorio;
+`costiContabilizzati`/`indaginiServiziInRete` con `minItems: 1` (dataset vuoto =>
+JSON omesso, CSV con sola intestazione); `classAction` è un **oggetto singolo**:
+la sentenza con data più recente, a parità l'ultima nell'ordine del repository
+(scelta fatta sulle righe NON ordinate, come art.20); il CSV le riporta tutte.
+Ogni `toJson*()` valida l'output con `JsonSchemaValidator` prima di restituirlo
+(come art.23): `Url` ha anche `format: uri`, che rifiuta spazi e lettere
+accentate non codificate — un `url_sentenza` o un link del Documento così fa
+fallire l'export invece di pubblicare un JSON che ANAC rifiuta.
+
+**Righe escluse**: anno (cc/qs) o data sentenza (ca) mancante o anteriore al
+2000 (commons `Anno` minimo 2000; il pattern `Data` accetta solo anni 2xxx+) =>
+riga fuori da CSV e JSON, export riuscito, messaggio nel banner del redattore
+(`messaggioRigheEscluse()`, come art.26-27). Un anno non numerico o una data
+non interpretabile/impossibile (`checkdate`) fanno invece fallire lo schema
+(`InvalidVocabolarioException`). Date accettate: `g/m/aaaa`, `gg/mm/aaaa`,
+`aaaa-mm-gg`; output sempre `gg/mm/aaaa`. Niente timestamp, a differenza di
+art.12/art.31: un valore di sole cifre (es. `20250610` da import CSV) verrebbe
+letto come timestamp del 1970, quindi viene rifiutato con il numero della
+sentenza. Ordinamento CSV per anno
+/ data crescente con l'indice originale come tie-break (`usort` di PHP 7.4 non
+è stabile). `costi` arriva dal tipo `amount` già normalizzato: solo `trim()`
+(il pattern `Importo` accetta anche `120000,55`, il separatore delle migliaia
+lo garantisce il dataset, non lo schema).
+
+**`art.32-cs`** (`fetchCartaServizi()`): `document` nel subtree della pagina
+che dichiara `art.32-cs` (nessun fallback a un dataset), `publication_start_time`
+più alto, a parità `published` poi id più alto. URL via
+`DocumentFileResolver::resolveUrlAndFingerprint()`: file -> primo allegato ->
+link esterno; nessuno dei tre, oppure url non http(s) valido (es. link
+`www.ente.it/carta.pdf`) => eccezione con il nome del Documento (banner). Nessun Documento nel nodo
+=> nessuna pubblicazione, nessun errore (come l'organigramma art.13-org).
+L'url di `file` (`/content/download/<obj>/<attr>`) non cambia se il file viene
+sostituito nello stesso Documento: per questo `publish()` ha un terzo parametro
+opzionale `$dataHashSource` e il cron passa CSV + nome del file memorizzato —
+nuova versione se cambia il file, non se cambia solo il titolo. Omesso, l'hash
+resta sul CSV (tutti gli altri schemi invariati).
+**Eccezione nota — file negli allegati**: l'url di `attachments`
+(`/ocmultibinary/download/<obj>/<attr>/<versione>/<filename>/file/<nome>`)
+contiene il numero di versione dell'attributo, che cambia a ogni nuova
+versione del Documento. Il CSV cambia quindi anche se si modifica solo il
+titolo => nuova versione della pubblicazione art.32-cs. Comportamento accettato
+(il link pubblicato resta corretto e punta al file corrente); vale solo
+quando il Documento non ha `file` e usa il primo allegato.
+
+**Visibilità in pagina**: `HideExportIfEmpty[]` per `art.32-cc`/`qs`/`ca`
+(`content_trasparenza.php::isDatasetEmpty()`, cache per remote_id — prima era
+`isBilancioDatasetEmpty()` con due proprietà fisse per art.29) e
+`DatasetVisibility::datasetRemoteIdsForSchema()` (dataset privato => link
+nascosto). `art.32-cs` non è in `HideExportIfEmpty`: se il Documento viene
+rimosso il link all'ultimo export pubblicato resta in pagina.
+
+Test: `tests/test_art32_serializer.php`, `tests/test_art32_json_schema.php`
+(logica pura, immagine cms per il vendor), `tests/test_art32_carta_servizi_url.php`,
+`tests/test_art32_wiring.php` (kernel).
+
 ## Gestione errori e casi limite
 
 ### Le due eccezioni di dominio, e cosa succede davvero quando scattano
@@ -1217,7 +1292,7 @@ Conseguenze concrete, non ovvie:
   l'elenco degli schemi falliti, il messaggio, la data dell'ultimo tentativo e
   quella del prossimo (01:00/15:00). Non arriva nessun alert a chi non apre la
   pagina: un export fallito resta silenzioso per chi non la guarda. Coperti
-  tutti gli schemi del cron (4-bis, 12, 13, 20, 23, 26-27, 29, 31, 36). Un
+  tutti gli schemi del cron (4-bis, 12, 13, 20, 23, 26-27, 29, 31, 32, 36). Un
   `EmptyExportException` su uno schema elencato in `[Trasparenza]
   HideExportErrors[]` ("nessun dato", non un errore di validazione - oggi
   `art.13-pa`, `art.13-se` e `art.4-bis`) viene solo loggato, mai mostrato nel banner. Un
