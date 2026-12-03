@@ -200,12 +200,27 @@ check('ca messaggio righe escluse', true, $msgCa !== null && strpos($msgCa, 'N. 
 check('ca solo righe escluse: JSON omesso', null, s([], [], [ca('V', 'N. 1', '01/01/1999')])->toJsonClassAction('01/12/2026', '01/12/2026'));
 check('ca vuoto: CSV sola intestazione', "OGGETTO;NUMERO_SENTENZA;DATA_SENTENZA;LINK;MISURE\n", s()->toCsvClassAction());
 
-throws('ca url senza schema rifiutato dal JSON', function () {
+throws('ca url senza schema rifiutato (per riga, con numero)', function () {
     s([], [], [ca('X', 'N. 1', '01/01/2024', 'www.x.it')])->toJsonClassAction('01/12/2026', '01/12/2026');
-}, \OpenPABootstrapItalia\Anac\InvalidAnacSchemaException::class);
-throws('ca url con spazio rifiutato dal JSON (format uri)', function () {
+}, \OpenPABootstrapItalia\Anac\InvalidVocabolarioException::class, 'N. 1');
+throws('ca url con spazio rifiutato (format uri, per riga)', function () {
     s([], [], [ca('X', 'N. 1', '01/01/2024', 'https://h.it/carta servizi.pdf')])->toJsonClassAction('01/12/2026', '01/12/2026');
-}, \OpenPABootstrapItalia\Anac\InvalidAnacSchemaException::class);
+}, \OpenPABootstrapItalia\Anac\InvalidVocabolarioException::class, 'N. 1');
+
+// link validato per OGNI riga (non solo per la sentenza piu' recente che va nel JSON):
+// anche il CSV deve contenere solo url conformi a Url (^https?:// + format uri)
+throws('ca link non valido su una sentenza piu vecchia: anche il CSV fallisce', function () {
+    s([], [], [
+        ca('Vecchia', 'N. 1', '01/01/2024', 'www.bad it/a b.pdf'),
+        ca('Nuova', 'N. 2', '01/01/2025', 'https://h.it/ok.pdf'),
+    ])->toCsvClassAction();
+}, \OpenPABootstrapItalia\Anac\InvalidVocabolarioException::class, 'N. 1');
+throws('ca link javascript: rifiutato nel CSV', function () {
+    s([], [], [ca('X', 'N. 3', '01/01/2024', 'javascript:alert(1)')])->toCsvClassAction();
+}, \OpenPABootstrapItalia\Anac\InvalidVocabolarioException::class, 'N. 3');
+throws('ca link con spazio sulla sentenza piu recente: messaggio con il numero', function () {
+    s([], [], [ca('X', 'N. 4', '01/01/2024', 'https://h.it/a b.pdf')])->toJsonClassAction('01/12/2026', '01/12/2026');
+}, \OpenPABootstrapItalia\Anac\InvalidVocabolarioException::class, 'N. 4');
 
 // --- carta dei servizi ---
 check('cs CSV', "LINK\nhttps://h/f.pdf\n", s()->toCsvCarta('https://h/f.pdf'));

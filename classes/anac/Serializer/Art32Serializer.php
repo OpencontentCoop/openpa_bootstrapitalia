@@ -188,11 +188,22 @@ class Art32Serializer
                 return null;
             }
 
+            // Validato su OGNI riga, non solo sulla sentenza piu' recente che
+            // finisce nel JSON: anche il CSV deve contenere solo url conformi
+            // a commons Url (pattern ^https?:// + format uri, che
+            // justinrainbow/json-schema verifica con FILTER_VALIDATE_URL).
+            $urlSentenza = trim((string)($data['url_sentenza'] ?? ''));
+            if (!preg_match('#^https?://#i', $urlSentenza) || filter_var($urlSentenza, FILTER_VALIDATE_URL) === false) {
+                throw new \OpenPABootstrapItalia\Anac\InvalidVocabolarioException(
+                    "Link '{$urlSentenza}' non valido per la class action '{$numero}': serve un indirizzo completo che inizi con https://, senza spazi"
+                );
+            }
+
             return [
                 'oggetto' => trim((string)($data['oggetto'] ?? '')),
                 'numero' => $numero,
                 'dataSentenza' => $dataSentenza,
-                'urlSentenza' => trim((string)($data['url_sentenza'] ?? '')),
+                'urlSentenza' => $urlSentenza,
                 'misure' => trim((string)($data['misure'] ?? '')),
                 'ordine' => self::chiaveData($dataSentenza),
             ];
