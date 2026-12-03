@@ -126,14 +126,13 @@
                azione e stesse etichette della toolbar (parts/websitetoolbar/
                privacy.tpl). redirect riporta il redattore alla pagina in cui
                sta lavorando invece che alla pagina tecnica del dataset. *}
-            {if $attribute.content.can_edit}
+            {* Solo dentro la pagina trasparenza: sulla pagina del dataset il
+               redattore ha gia' il pulsante nella toolbar. *}
+            {if and($attribute.content.can_edit, is_set(ezpagedata().persistent_variable.pagina_trasparenza_url))}
                 {def $privacy_states = privacy_states()
                      $privacy_object = $attribute.object
-                     $privacy_return = ''
-                     $privacy_persistent = ezpagedata().persistent_variable}
-                {if is_set($privacy_persistent.pagina_trasparenza_url)}
-                    {set $privacy_return = concat('?redirect=', $privacy_persistent.pagina_trasparenza_url|urlencode())}
-                {/if}
+                     $privacy_persistent = ezpagedata().persistent_variable
+                     $privacy_return = concat('?redirect=', $privacy_persistent.pagina_trasparenza_url|urlencode())}
                 {if and(
                     $privacy_object.allowed_assign_state_id_list|contains($privacy_states['privacy.private'].id),
                     $privacy_object.state_id_array|contains($privacy_states['privacy.public'].id)
@@ -147,7 +146,7 @@
                 {/if}
             {/if}
         </div>
-        {if $attribute.content.can_edit}
+        {if and($attribute.content.can_edit, is_set(ezpagedata().persistent_variable.pagina_trasparenza_url))}
             {def $hidden_privacy_states = privacy_states()}
             {if $attribute.object.state_id_array|contains($hidden_privacy_states['privacy.private'].id)}
                 <div class="alert alert-warning my-2">
