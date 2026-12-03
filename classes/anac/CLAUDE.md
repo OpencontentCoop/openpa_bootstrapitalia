@@ -1599,3 +1599,13 @@ silenziosamente l'url pubblico (`eZURLAliasML::fetchPathByActionList()`
 non trova più il segmento del genitore). Trovato dalla review finale
 whole-branch, verificato con un test dedicato
 (`tests/test_hide_content_with_redirect.php`).
+
+## OfficeDirectory: responsabile e recapiti di un ufficio (riusabile)
+
+`classes/anac/OfficeDirectory.php` raccoglie ciò che serve agli export per descrivere un ufficio (classe `organization`): `fetchResponsabile()` / `preloadResponsabili()` (responsabile dal ruolo valido di `office_manager`, con caricamento a blocchi), `fetchContatti()` / `parseContattiMatrix()` (telefono, posta ordinaria e certificata dal suo `online_contact_point`), `contattiCompletiPerSchema()` (telefono + almeno una posta, come vuole `Riferimenti` di commons-v1.0), `normalizeTelefono()`, `relatedObjectIds()`.
+
+Era dentro `Art13Serializer` (metodi privati): estratto per riusarlo negli altri schemi che parlano di uffici (art.35: ufficio responsabile, competente, istanze). Un'istanza per serializer, perché la cache dei responsabili vale per tutto l'export.
+
+⚠️ `parseContattiMatrix()` aggiunge ai contatti le chiavi `denominazione` e `id`, che servono solo al rendering live e alla deduplicazione e **non devono finire in un JSON pubblico**: chi lo riusa per un JSON le filtra esplicitamente (vedi `Art13Serializer::sanitizeUfficioPerJsonSchema()`).
+
+Una classe nuova in `classes/anac/` richiede di rigenerare la mappa delle classi (`php bin/php/ezpgenerateautoloads.php -e`), come tutte le classi dell'estensione.

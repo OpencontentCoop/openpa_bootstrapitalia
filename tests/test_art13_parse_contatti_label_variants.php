@@ -73,9 +73,7 @@ function createContact(string $name, string $matrix, int $ownerId, int $sectionI
     return eZContentObject::fetch((int)$object->attribute('id'));
 }
 
-$serializer = new \OpenPABootstrapItalia\Anac\Serializer\Art13Serializer();
-$method = new ReflectionMethod($serializer, 'parseContattiMatrix');
-$method->setAccessible(true);
+$directory = new \OpenPABootstrapItalia\Anac\OfficeDirectory();
 
 $suffix = uniqid();
 // La matrice ha 3 colonne (tipo/valore/contatto): ogni riga deve averne 3,
@@ -89,7 +87,7 @@ $cases = [
 ];
 foreach ($cases as $label => [$matrix, $tel, $mail, $pec]) {
     $object = createContact("Contatto test $suffix $label", $matrix, $ownerId, $sectionId, $parentNodeId, $createdObjectIds);
-    $result = $method->invoke($serializer, $object);
+    $result = $directory->parseContattiMatrix($object);
     assert_eq($result['recapitoTelefonico'] ?? null, $tel, "$label: telefono");
     assert_eq($result['postaElettronicaOrdinaria'] ?? null, $mail, "$label: email ordinaria");
     assert_eq($result['postaElettronicaCertificata'] ?? null, $pec, "$label: pec");
