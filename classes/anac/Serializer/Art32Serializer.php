@@ -434,6 +434,54 @@ class Art32Serializer
     // art.32-cs - Carta dei servizi e standard di qualita'
     // ---------------------------------------------------------------
 
+    /**
+     * Documento piu' recente sotto il nodo della carta dei servizi (stessa
+     * query di Art13Serializer::fetchOrganigramma(): classe document nel
+     * subtree, publication_start_time piu' alto). A parita' di
+     * publication_start_time (ezdate, granularita' giorno: caso normale) vince
+     * il published piu' alto, poi l'id piu' alto ("il piu' recente inserito"),
+     * cosi' la scelta non dipende dall'ordine di rilevanza di Solr.
+     *
+     * @return array|null ['url' => string, 'fingerprint' => string]; null se nessun documento
+     * @throws \OpenPABootstrapItalia\Anac\InvalidVocabolarioException se il documento scelto non ha file, allegati ne' link
+     */
+    public function fetchCartaServizi($rootNodeId)
+    {
+        if ($rootNodeId === null) {
+            return null;
+        }
+
+        $query = 'classes [document] subtree [' . (int)$rootNodeId . ']';
+
+        $latest = null;
+        $latestKey = null;
+        foreach (\OpenPABootstrapItalia\Anac\SolrQueryReader::fetchObjects($query) as $object) {
+            $dataMap = $object->fetchDataMap(false, \SchemaPubblicazioneLookup::EXPORT_LANGUAGE);
+            $key = [
+                isset($dataMap['publication_start_time']) ? (int)$dataMap['publication_start_time']->toString() : 0,
+                (int)$object->attribute('published'),
+                (int)$object->attribute('id'),
+            ];
+            if ($latest === null || $key > $latestKey) {
+                $latest = $object;
+                $latestKey = $key;
+            }
+        }
+
+        if ($latest === null) {
+            return null;
+        }
+
+        $resolved = \OpenPABootstrapItalia\Anac\DocumentFileResolver::resolveUrlAndFingerprint($latest);
+        if ($resolved === null) {
+            throw new \OpenPABootstrapItalia\Anac\InvalidVocabolarioException(
+                "Il documento '" . $latest->attribute('name') . "' (carta dei servizi) non ha file, allegati ne' link esterno"
+            );
+        }
+
+        return $resolved;
+    }
+
     public function toCsvCarta($url)
     {
         return self::csv(['LINK'], [[$url]]);
