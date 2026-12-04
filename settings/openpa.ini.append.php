@@ -251,6 +251,7 @@ HideExportIfEmpty[]=art.35-uff
 HideExportIfEmpty[]=art.35-uff-istanze
 HideExportIfEmpty[]=art.35-uff-sost
 HideExportIfEmpty[]=art.35
+HideExportIfEmpty[]=art.42
 
 # Schemi ANAC (identificativi ExportErrorTracker, es. art.13-pa) per cui un
 # EmptyExportException (nessun dato trovato, non un errore di validazione)

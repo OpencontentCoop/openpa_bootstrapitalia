@@ -1260,6 +1260,69 @@ Test: `tests/test_art32_serializer.php`, `tests/test_art32_json_schema.php`
 (logica pura, immagine cms per il vendor), `tests/test_art32_carta_servizi_url.php`,
 `tests/test_art32_wiring.php` (kernel).
 
+### `Art42Serializer` — Interventi straordinari e di emergenza (cms#530), nessun file a dataset vuoto
+
+Art. 42 d.lgs. 33/2013. Schema ad adesione volontaria, **solo profilo C1**: solo amministrazioni ex art. 2-bis co.1, "nei limiti in cui adottino tali provvedimenti".
+
+Un solo export CSV+JSON, `art.42` (`ExportPublisher::publish()`), che si ancora alla pagina "Interventi straordinari e di emergenza". La sorgente è il dataset `provvedimenti_straordinari`:
+- remote_id generico, come art.32;
+- su QA Bugliano il dataset creato a mano ha invece `art42_provvedimenti_straordinari`.
+
+Id ezselection **41**: gli id 36-40 sono di art.35.
+
+**Schema reale** (`art.42-v1.0.schema.json`, fixture senza BOM):
+- `provvedimenti` ha `minItems: 1`;
+- `additionalProperties: false` su root e provvedimento;
+- 10 campi obbligatori.
+
+Ordine e mappatura sono quelli ANAC, non quelli del dataset: nel dataset `data_adozione` è il primo campo, per la tabella. Le mappature non deducibili dal nome:
+
+| Campo dataset | CSV | JSON |
+|---|---|---|
+| `soggetto_che_adotta` | `SOGGETTO_CHE_ADOTTA` | `responsabile` |
+| `data_adozione` | `DATA` | `dataAdozione` |
+| `motivi_deroga` | `MOTIVI_DEROGA` | `motivazioniDeroga` |
+| `proroga_termine` | `PROROGA_TERMINE` | `proroga` |
+
+Due refusi dell'esempio ANAC non si replicano:
+- l'intestazione `SOGGETTO_CHE_ADOTTA ` con lo spazio finale: si usa senza spazio;
+- l'importo `234,5`: il pattern `Importo` richiede due decimali.
+
+Gli opzionali vuoti danno una cella CSV vuota e una chiave JSON **omessa**. Le righe sono ordinate per data di adozione **decrescente**, con l'indice originale come tie-break: è una scelta di prodotto, ANAC non prescrive un ordine.
+
+**Dataset senza righe pubblicabili: nessun file**, né CSV né JSON. È diverso da art.32-cc/qs/ca, che pubblicano il CSV con la sola intestazione: per art.42 lo chiede la issue, e un JSON vuoto non sarebbe valido.
+- `publishArt42()` non chiama `ExportPublisher` se `hasRighePubblicabili()` è falso.
+- Se il dataset si svuota dopo una pubblicazione, i file già pubblicati restano (storico immutabile) e il link in pagina è nascosto da `HideExportIfEmpty[]=art.42`.
+- La frase "L'obbligo di pubblicazione non è applicabile all'amministrazione" la scrive il redattore in `applicabilita`/`applicabilita_specifica`: nessun meccanismo automatico, decisione del 2026-12-03, come art.32.
+- **Righe tutte escluse dopo una pubblicazione** (dataset non vuoto, nessuna riga pubblicabile): nessuna nuova versione e il link in pagina resta sull'ultimo file pubblicato, perché `HideExportIfEmpty` guarda solo se il dataset è vuoto (`countSearchableObjects()`, economico in pagina pubblica). Il redattore vede le righe escluse nel banner. Scelta accettata: per nascondere il link si dovrebbe mappare l'intero dataset a ogni rendering della pagina.
+
+**Non adesione** (decisione del 2026-12-03, come art.32): il binding `schema_pubblicazione` non è obbligatorio. Senza binding, l'export si ancora al nodo del dataset (`anchorForSchema()`), quindi l'ente che non aderisce:
+- non installa il modulo, oppure
+- rende privato il dataset: il cron lo salta e il link in pagina viene nascosto (`DatasetVisibility`).
+
+Togliere `art.42` dalla pagina **non basta** a fermare l'export.
+
+**Righe escluse** (fuori da CSV e JSON, export riuscito, segnalate nel banner con `numero (data)`):
+- un campo obbligatorio vuoto, caso possibile solo da import o API perché il dataset li ha `required`;
+- una data presente, inclusa la proroga, anteriore al 2000.
+
+Deviazione voluta da art.32: si controllano prima gli obbligatori vuoti su tutta la riga (esclusione), poi in una seconda passata date, importi e link (eccezione). Un `provvedimento` vuoto esclude quindi la riga, mentre in art.32 un `url_sentenza` vuoto fa fallire l'export.
+
+Le righe mappate sono calcolate una sola volta per istanza: `hasRighePubblicabili()`, `toCsv()` e `toJson()` lavorano sullo stesso insieme, e la callback del cron non restituisce mai `null`. Si evita così un CSV senza JSON: `publish()` con callback `null` scrive il solo CSV.
+
+**Export fallito** (eccezione con numero del provvedimento e nome del campo):
+- una data non interpretabile o impossibile: sono ammessi `g/m/aaaa`, `gg/mm/aaaa` e `aaaa-mm-gg`, niente timestamp (vedi art.32);
+- un link `provvedimento` non `http(s)` valido, controllato su ogni riga, non solo nel JSON; lo schema è minuscolo, come il pattern `Url` che è case-sensitive (`HTTPS://` è rifiutato);
+- un importo che non rispetta il pattern `Importo`: arriva solo da dati scritti saltando il normalizer del tipo `amount`. L'errore riporta numero e campo, non l'indice generico del validator.
+
+Gli importi arrivano dal tipo `amount`, già normalizzato: non si rinormalizzano, ma si verifica il pattern riga per riga. Il JSON è comunque validato con `JsonSchemaValidator`.
+
+Il nodo di ancoraggio è dato da `anchorForSchema()` (ex `art32AnchorFor()`, condivisa con art.32): la pagina che dichiara lo schema, altrimenti il nodo del dataset.
+
+Test:
+- `tests/test_art42_serializer.php` e `tests/test_art42_json_schema.php`: logica pura, immagine cms per il vendor;
+- `tests/test_art42_wiring.php`: kernel; il cron non è includibile, quindi `publishArt42()` si verifica end-to-end.
+
 ## Gestione errori e casi limite
 
 ### Le due eccezioni di dominio, e cosa succede davvero quando scattano

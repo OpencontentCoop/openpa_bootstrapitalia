@@ -2818,6 +2818,10 @@ Sono utilizzati essenzialmente per misurare e migliorare la qualità dei siti at
       <translation>Class action</translation>
     </message>
     <message>
+      <source>Extraordinary and emergency interventions</source>
+      <translation>Interventi straordinari e di emergenza</translation>
+    </message>
+    <message>
       <source>Select</source>
       <translation>Seleziona</translation>
     </message>

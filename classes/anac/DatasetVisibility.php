@@ -64,6 +64,7 @@ class DatasetVisibility
             'art.32-cc' => ['costi_contabilizzati'],
             'art.32-qs' => ['servizi_in_rete'],
             'art.32-ca' => ['class_action'],
+            'art.42' => ['provvedimenti_straordinari'],
         ];
 
         return isset($map[$schema]) ? $map[$schema] : [];

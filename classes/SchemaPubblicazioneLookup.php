@@ -84,6 +84,7 @@ class SchemaPubblicazioneLookup
         'art.35-uff-istanze' => 38,
         'art.35-uff-sost' => 39,
         'art.35' => 40,
+        'art.42' => 41,
     ];
 
     /**
@@ -138,6 +139,7 @@ class SchemaPubblicazioneLookup
         'art.35-uff-istanze' => 'Offices for submitting applications',
         'art.35-uff-sost' => 'Holders of substitute power',
         'art.35' => 'Administrative procedures',
+        'art.42' => 'Extraordinary and emergency interventions',
     ];
 
     /**
