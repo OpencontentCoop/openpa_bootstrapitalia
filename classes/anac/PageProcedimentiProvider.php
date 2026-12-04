@@ -86,7 +86,7 @@ class PageProcedimentiProvider
             'denominazione' => $text('title'),
             'descrizione' => $text('description'),
             'riferimenti' => $text('legal_references'),
-            'unita' => $text('organizational_unit'),
+            'unita' => $name('organizational_unit'),
             'ufficio' => $name('responsible_office'),
             'ufficioCompetente' => $name('competent_office'),
             'ufficioIstanze' => $name('application_office'),

@@ -384,6 +384,7 @@ MaxRelations[public_service/image]=1
 # art.35 Tipologie di procedimento: lo schema ANAC vuole un solo oggetto per ufficio/servizio/titolare
 MaxRelations[administrative_procedure/responsible_office]=1
 MaxRelations[administrative_procedure/competent_office]=1
+MaxRelations[administrative_procedure/organizational_unit]=1
 MaxRelations[administrative_procedure/related_public_service]=1
 MaxRelations[administrative_procedure/substitute_power_holder]=1
 MaxRelations[administrative_procedure/application_office]=1

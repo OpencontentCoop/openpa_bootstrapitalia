@@ -152,6 +152,7 @@ class Art35Serializer
 
         $responsabile = $this->singleRelation($get('responsible_office'), $nome, 'Ufficio responsabile');
         $competente = $this->singleRelation($get('competent_office'), $nome, 'Ufficio competente');
+        $unita = $this->singleRelation($get('organizational_unit'), $nome, 'Unità organizzativa responsabile dell\'istruttoria');
         $istanze = $this->singleRelation($get('application_office'), $nome, 'Ufficio istanze');
         $servizio = $this->singleRelation($get('related_public_service'), $nome, 'Servizio pubblico collegato');
         $titolare = $this->singleRelation($get('substitute_power_holder'), $nome, 'Titolare del potere sostitutivo');
@@ -176,7 +177,7 @@ class Art35Serializer
             'denominazione' => self::plainText($get('title')),
             'descrizione' => self::plainText($get('description')),
             'riferimentiNormativi' => self::plainText($get('legal_references')),
-            'unitaOrganizzativa' => self::plainText($get('organizational_unit')),
+            'unitaOrganizzativa' => $unita ? trim((string)$unita->attribute('name')) : '',
             'ufficioResponsabile' => $responsabile ? $this->buildUfficio($responsabile) : null,
             'ufficioCompetente' => $competente ? $this->buildUfficio($competente) : null,
             'infoInoltroIstanze' => $istanze ? $this->buildInfoIstanze($istanze, $nome) : null,
