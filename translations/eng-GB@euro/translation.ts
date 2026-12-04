@@ -2522,6 +2522,14 @@ They are essentially used to measure and improve the quality of sites by analysi
       <translation>Download the template (CSV)</translation>
     </message>
     <message>
+      <source>Open the template and follow the instructions it contains: it already has the right headers. Then upload your file, or paste the link to your spreadsheet, in the next step.</source>
+      <translation>Open the template and follow the instructions it contains: it already has the right headers. Then upload your file, or paste the link to your spreadsheet, in the next step.</translation>
+    </message>
+    <message>
+      <source>Open the template</source>
+      <translation>Open the template</translation>
+    </message>
+    <message>
       <source>Allowed values for</source>
       <translation>Allowed values for</translation>
     </message>
@@ -2688,6 +2696,10 @@ They are essentially used to measure and improve the quality of sites by analysi
     <message>
       <source>Move the created items to the trash</source>
       <translation>Move the created items to the trash</translation>
+    </message>
+    <message>
+      <source>You can undo this upload within %hours hours.</source>
+      <translation>You can undo this upload within %hours hours.</translation>
     </message>
     <message>
       <source>The items created by this upload will be moved to the trash (those modified afterwards, or with other items added below them, are not touched). They can be restored from the trash. Continue?</source>

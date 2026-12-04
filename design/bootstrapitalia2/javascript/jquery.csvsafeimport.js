@@ -251,8 +251,11 @@
       note,
       classes.length > 1 ? field('csv-safe-type', L.type, h('div', { class: 'select-wrapper p-0 mt-1' }, [typeSelect])) : h('p', { class: 'fw-semibold', text: current.name }),
       h('h3', { class: 'h6', text: L.step1 }),
-      h('p', { class: 'mb-3', text: L.help }),
-      h('p', { class: 'mb-4' }, [h('a', { class: 'btn btn-outline-primary btn-xs', href: base + '/template?' + query({ ClassIdentifier: current.identifier }), text: L.template })]),
+      // modello a indirizzo fisso (csvimport.ini TemplateUrl, solo https: il server scarta gli altri): link in una scheda nuova al posto del download del CSV
+      h('p', { class: 'mb-3', text: current.template_url ? L.help_link : L.help }),
+      h('p', { class: 'mb-4' }, [current.template_url
+        ? h('a', { class: 'btn btn-outline-primary btn-xs', href: current.template_url, target: '_blank', rel: 'noopener noreferrer', text: L.template_link })
+        : h('a', { class: 'btn btn-outline-primary btn-xs', href: base + '/template?' + query({ ClassIdentifier: current.identifier }), text: L.template })]),
       valueLinks.length ? h('div', { class: 'mb-3', id: 'csv-safe-values', hidden: 'hidden' }, [valuesBlock]) : null,
       h('h3', { class: 'h6 mt-4', text: L.step2 }),
       field('csv-safe-file', L.file, fileControl, h('span', { class: 'form-text cmp-input__text', text: L.limits.replace('%rows', current.max_rows).replace('%mb', current.max_mb) }), 'mt-0 mb-3'),
@@ -470,13 +473,17 @@
     if (highlightId && i.import_id === highlightId) {
       row.style.boxShadow = '0 0 0 2px var(--bs-primary, #0066cc)'; // l'import appena avviato
     }
+    if (i.undo_available) {
+      info.appendChild(h('div', { class: 'small text-muted mt-2', text: L.list_link }));
+    }
     var undoBox = h('div', { class: 'mt-2' });
     if (i.state === 'undoing' && i.undo_available) {
       // annullamento iniziato e non finito: si riprende da dove era
       info.appendChild(h('button', { class: 'btn btn-outline-danger btn-xs mt-2', type: 'button', text: L.undo_resume, onclick: function () { runUndo(i, undoBox); } }));
       info.appendChild(undoBox);
     } else if (i.undo_available) {
-      var undo = h('button', { class: 'btn btn-outline-danger btn-xs', type: 'button', text: L.undo, onclick: function () {
+      info.appendChild(h('div', { class: 'small mt-2', text: L.undo_window }));
+      var undo = h('button', { class: 'btn btn-link btn-xs p-0 d-block', type: 'button', text: L.undo, onclick: function () {
         undoBox.textContent = '';
         undoBox.appendChild(h('p', { class: 'mb-1', text: L.undo_ask }));
         undoBox.appendChild(h('button', { class: 'btn btn-danger btn-xs me-2', type: 'button', text: L.yes, onclick: function () { runUndo(i, undoBox); } }));
@@ -485,10 +492,6 @@
       info.appendChild(undo);
       info.appendChild(undoBox);
     }
-    if (i.undo_available) {
-      info.appendChild(h('div', { class: 'small text-muted mt-2', text: L.list_link }));
-    }
-
     return row;
   }
 

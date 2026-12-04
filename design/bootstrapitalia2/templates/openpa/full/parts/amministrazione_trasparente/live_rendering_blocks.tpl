@@ -48,7 +48,7 @@ div[id^="live-rendering-"][id$="_wrapper"] .dataTables_paginate{margin-top:.5rem
        segnalato da Federica Taraboi su cms#525. Per gli altri schemi
        (es. art.13-op/art.13-oa) il titolo aggiunge informazione reale
        ("Uffici degli organi di...") e resta. *}
-    {if not(or($block.schema|eq('art.31-oiv'), $block.schema|eq('art.31-or')))}
+    {if not(or($block.schema|eq('art.31-oiv'), $block.schema|eq('art.31-or'), $block.schema|eq('art.35-proc')))}
     <h3 class="h4" id="live-rendering-{$block.dom_id}-title">{$block.title|wash()}</h3>
     {/if}
     <script type="application/json" id="live-rendering-{$block.dom_id}-data">{$block.rows_json}</script>
@@ -121,6 +121,26 @@ div[id^="live-rendering-"][id$="_wrapper"] .dataTables_paginate{margin-top:.5rem
                 <th>{'Email'|i18n('bootstrapitalia/anac_export')}</th>
                 <th>{'Certified email'|i18n('bootstrapitalia/anac_export')}</th>
             </tr>
+            {elseif $block.schema|eq('art.35-proc')}
+            <tr>
+                <th>{'Procedure type'|i18n('bootstrapitalia/anac_export')}</th>
+                <th>{'Procedure'|i18n('bootstrapitalia/anac_export')}</th>
+                <th>{'Description'|i18n('bootstrapitalia/anac_export')}</th>
+                <th>{'Legal references'|i18n('bootstrapitalia/anac_export')}</th>
+                <th>{'Organizational unit'|i18n('bootstrapitalia/anac_export')}</th>
+                <th>{'Responsible office'|i18n('bootstrapitalia/anac_export')}</th>
+                <th>{'Competent office'|i18n('bootstrapitalia/anac_export')}</th>
+                <th>{'Office for applications'|i18n('bootstrapitalia/anac_export')}</th>
+                <th>{'Information access'|i18n('bootstrapitalia/anac_export')}</th>
+                <th>{'Completion term'|i18n('bootstrapitalia/anac_export')}</th>
+                <th>{'Substitute declaration'|i18n('bootstrapitalia/anac_export')}</th>
+                <th>{'Tacit consent'|i18n('bootstrapitalia/anac_export')}</th>
+                <th>{'Legal remedies'|i18n('bootstrapitalia/anac_export')}</th>
+                <th>{'Online service'|i18n('bootstrapitalia/anac_export')}</th>
+                <th>{'Online payments'|i18n('bootstrapitalia/anac_export')}</th>
+                <th>{'Substitute power holder'|i18n('bootstrapitalia/anac_export')}</th>
+                <th>{'Substitute power activation'|i18n('bootstrapitalia/anac_export')}</th>
+            </tr>
             {elseif or($block.schema|eq('art.31-oiv'), $block.schema|eq('art.31-or'))}
             <tr>
                 <th>{'Document type'|i18n('bootstrapitalia/anac_export')}</th>
@@ -179,6 +199,17 @@ $(document).ready(function () {ldelim}
             '<button type="button" class="btn btn-link btn-xs p-0 text-decoration-underline live-rendering-toggle">' +
             "{'Show all'|i18n('bootstrapitalia/anac_export')|wash()}" +
             '</button>';
+    {rdelim}
+
+    // Testo, o link se c'e' un indirizzo (il testo si inserisce con textContent: mai interpretato come HTML).
+    function renderLinkOrText(data, type, url) {ldelim}
+        if (type !== 'display' || !url) {ldelim} return data; {rdelim}
+        var div = document.createElement('div');
+        div.textContent = data;
+        var a = document.createElement('a');
+        a.href = url;
+        a.innerHTML = div.innerHTML;
+        return a.outerHTML;
     {rdelim}
 
     $(document).on('click', '.live-rendering-toggle', function () {ldelim}
@@ -254,6 +285,31 @@ $(document).ready(function () {ldelim}
             {ldelim} data: 'email' {rdelim},
             {ldelim} data: 'pec' {rdelim}
         ]
+        {elseif $block.schema|eq('art.35-proc')}
+        {* render.text(): i testi li scrivono i redattori, mai interpretati come HTML. La denominazione e' un link
+           alla pagina del procedimento; il servizio e' un link solo se collegato a una scheda servizio
+           (servizioUrl), altrimenti il testo dei tempi di attivazione; i pagamenti sono un link solo se l'indirizzo
+           e' http(s) (pagamentiUrl, deciso lato server). Una colonna per ogni campo del procedimento. *}
+        columns: [
+            {ldelim} data: 'tipologia', render: $.fn.dataTable.render.text() {rdelim},
+            {ldelim} data: 'denominazione', render: function (data, type, row) {ldelim} return renderLinkOrText(data, type, row.url); {rdelim} {rdelim},
+            {ldelim} data: 'descrizione', render: renderTruncatableText {rdelim},
+            {ldelim} data: 'riferimenti', render: renderTruncatableText {rdelim},
+            {ldelim} data: 'unita', render: $.fn.dataTable.render.text() {rdelim},
+            {ldelim} data: 'ufficio', render: $.fn.dataTable.render.text() {rdelim},
+            {ldelim} data: 'ufficioCompetente', render: $.fn.dataTable.render.text() {rdelim},
+            {ldelim} data: 'ufficioIstanze', render: $.fn.dataTable.render.text() {rdelim},
+            {ldelim} data: 'accesso', render: renderTruncatableText {rdelim},
+            {ldelim} data: 'termine', render: $.fn.dataTable.render.text() {rdelim},
+            {ldelim} data: 'dichiarazione', render: $.fn.dataTable.render.text() {rdelim},
+            {ldelim} data: 'silenzio', render: $.fn.dataTable.render.text() {rdelim},
+            {ldelim} data: 'tutela', render: renderTruncatableText {rdelim},
+            {ldelim} data: 'servizio', render: function (data, type, row) {ldelim} return renderLinkOrText(data, type, row.servizioUrl); {rdelim} {rdelim},
+            {ldelim} data: 'pagamenti', render: function (data, type, row) {ldelim} return renderLinkOrText(data, type, row.pagamentiUrl); {rdelim} {rdelim},
+            {ldelim} data: 'titolare', render: $.fn.dataTable.render.text() {rdelim},
+            {ldelim} data: 'attivazione', render: renderTruncatableText {rdelim}
+        ],
+        order: [[1, 'asc']]
         {elseif or($block.schema|eq('art.31-oiv'), $block.schema|eq('art.31-or'))}
         columns: [
             {ldelim} data: 'tipo' {rdelim},

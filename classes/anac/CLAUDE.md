@@ -1268,7 +1268,7 @@ Un solo export CSV+JSON, `art.42` (`ExportPublisher::publish()`), che si ancora 
 - remote_id generico, come art.32;
 - su QA Bugliano il dataset creato a mano ha invece `art42_provvedimenti_straordinari`.
 
-Id ezselection **41**: gli id 36-40 sono riservati ad art.35.
+Id ezselection **41**: gli id 36-40 sono di art.35.
 
 **Schema reale** (`art.42-v1.0.schema.json`, fixture senza BOM):
 - `provvedimenti` ha `minItems: 1`;
@@ -1737,3 +1737,35 @@ silenziosamente l'url pubblico (`eZURLAliasML::fetchPathByActionList()`
 non trova più il segmento del genitore). Trovato dalla review finale
 whole-branch, verificato con un test dedicato
 (`tests/test_hide_content_with_redirect.php`).
+
+## OfficeDirectory: responsabile e recapiti di un ufficio (riusabile)
+
+`classes/anac/OfficeDirectory.php` raccoglie ciò che serve agli export per descrivere un ufficio (classe `organization`): `fetchResponsabile()` / `preloadResponsabili()` (responsabile dal ruolo valido di `office_manager`, con caricamento a blocchi), `fetchContatti()` / `parseContattiMatrix()` (telefono, posta ordinaria e certificata dal suo `online_contact_point`), `contattiCompletiPerSchema()` (telefono + almeno una posta, come vuole `Riferimenti` di commons-v1.0), `normalizeTelefono()`, `relatedObjectIds()`.
+
+Era dentro `Art13Serializer` (metodi privati): estratto per riusarlo negli altri schemi che parlano di uffici (art.35: ufficio responsabile, competente, istanze). Un'istanza per serializer, perché la cache dei responsabili vale per tutto l'export.
+
+⚠️ `parseContattiMatrix()` aggiunge ai contatti le chiavi `denominazione` e `id`, che servono solo al rendering live e alla deduplicazione e **non devono finire in un JSON pubblico**: chi lo riusa per un JSON le filtra esplicitamente (vedi `Art13Serializer::sanitizeUfficioPerJsonSchema()`).
+
+Una classe nuova in `classes/anac/` richiede di rigenerare la mappa delle classi (`php bin/php/ezpgenerateautoloads.php -e`), come tutte le classi dell'estensione.
+
+## art.35 - Tipologie di procedimento (cms#487, solo C1, schema opzionale)
+
+**Fonte:** i contenuti `administrative_procedure` (classe del modulo installer `trasparenza-additional-anac-schemes`) figli della pagina "Tipologie di procedimento". Uffici, persone e orari non si reimmettono: si leggono da `organization`, `online_contact_point`, `place`, `opening_hours_specification`, `public_person`/`time_indexed_role` (riuso di `OfficeDirectory`, vedi sopra).
+
+**File:** `art.35-proc`, `art.35-uff`, `art.35-uff-istanze`, `art.35-uff-sost` (CSV) e `art.35` (JSON unico, validato contro `schema/art.35-v1.0.schema.json`, copia dello schema ANAC). `Art35Serializer` è diviso in lettura dai contenuti (`fetchProcedimenti()`) e parte pura su array (CSV, JSON, orari, validazione), testabile senza database. Cron: `publishArt35()` in `cronjobs/anac_export.php`.
+
+**Regole (decise con Marco):**
+- `Dichiarazione sostitutiva` e `Silenzio assenso` sono caselle (`ezboolean`): spuntata = SI, non spuntata = NO. Un menu a tendina partiva già su "Sì" e si lasciava per distrazione.
+- Un procedimento non pubblicabile **ferma l'intero schema** con un messaggio che nomina procedimento e campo (recapiti incompleti, ufficio competente senza nominativo del responsabile, né servizio online né tempi di attivazione, ecc.). Mai file con dati incompleti.
+- Le relazioni a un solo oggetto (ufficio responsabile, competente, istanze, servizio collegato, titolare del potere sostitutivo): più di un valore è un errore dell'export, mai il primo scelto in silenzio. Il limite si impone anche nel form e nell'import con `openpa.ini [AttributeHandlers] MaxRelations`.
+- `infoInoltroIstanze` c'è solo se `application_office` è valorizzato (vuoto = avviato d'ufficio). Indirizzo dal luogo collegato all'ufficio (`has_spatial_coverage` -> `place.has_address`); orari dalla specifica valida oggi (`opening_hours_specification.opening_hours`, sette celle Lunedi..Domenica di testo libero, "9:00-12:00 / 15:00-17:00"). **Un orario non leggibile è un errore**, non uno skip silenzioso. Modulistica = pagina con remote_id `cfd0a916ca48eb7d4a78bb6beb7821f9` (se manca, errore).
+- Potere sostitutivo: titolare = persona, ufficio e qualifica dal suo ruolo attuale (`OpenPARoles` su `has_role`: `for_entity` e tag `role`); recapiti della persona (`has_contact_point`) se completi, altrimenti dell'ufficio del ruolo.
+- Procedimenti privati o scaduti (stato privacy) non si pubblicano (`DatasetVisibility::isPublic()`).
+- I link ai file senza dati si nascondono (`HideExportIfEmpty`, `Art35Serializer::describeSource()`): senza procedimenti i cinque, senza procedimenti su istanza `uff-istanze`, senza potere sostitutivo `uff-sost`.
+- Nessun procedimento = `EmptyExportException`, non segnalata nel banner (`HideExportErrors`).
+
+**Test:** `tests/test_art35_serializer.php` (parte pura, 55 verifiche, JSON contro lo schema reale e intestazioni dei CSV come negli esempi ANAC) e `tests/test_art35_fetch_procedimenti.php` (lettura da contenuti reali creati e rimossi a fine test).
+
+**Tabella pubblica:** `PageProcedimentiProvider` (registro `LiveRenderingRegistry`, schema `art.35-proc`; colonne e `render.text()` in `live_rendering_blocks.tpl`). Solo ricerca testuale di DataTables, nessun filtro (decisione di Marco). La denominazione è un link alla pagina di dettaglio del procedimento, resa dal layout della trasparenza con i campi raggruppati dal `classextra` (`attribute_group`; `table_view.show` deve elencare tutti i campi, altrimenti la pagina li esclude: vedi `GestioneAttributi/attributi_da_escludere`; `attribute_group` deve avere anche le voci `sort::<gruppo>`, altrimenti il form di modifica non raggruppa). Una colonna per ogni campo (17); legge solo quei campi, senza le validazioni dell'export; i pagamenti diventano link solo se l'indirizzo è http/https. La classe `administrative_procedure` è esclusa dall'elenco automatico "altri contenuti" in `getExcludeClassesForExtraChildren()` (con il rendering live acceso); la cache della pagina si svuota alla pubblicazione di un procedimento (`ezfIndexLiveRenderingCacheBust`). Test: `tests/test_page_procedimenti_provider.php`.
+
+**Id delle opzioni di `schema_pubblicazione`:** 36-40 (32-35 sono di art.32).

@@ -16,7 +16,7 @@
                     <div class="has-bg-grey p-3 my-3">
                   {/if}
                     {if and(count($summary.items)|gt(1), $item.label)}
-                        <h3 class="my-3 h5">{$item.label|wash()}</h3>
+                        <h3 class="my-3 {if $item.is_grouped}h4{else}h5{/if}">{$item.label|wash()}</h3>
                     {else}
                         <h3 class="visually-hidden">{$item.title|wash()}</h3>
                     {/if}
@@ -27,7 +27,7 @@
 
                         {if and($openpa_attribute.full.show_label, $item.is_grouped)}
                             {if $openpa_attribute.full.collapse_label|not()}
-                                <h3 class="h5 mt-4 font-sans-serif">{$openpa_attribute.label|wash()}</h3>
+                                <h4 class="h5 mt-4 font-sans-serif">{$openpa_attribute.label|wash()}</h4>
                             {else}
                                 <span class="text-paragraph-small font-sans-serif">{$openpa_attribute.label|wash()}:</span>
                             {/if}

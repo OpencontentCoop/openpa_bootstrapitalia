@@ -1,0 +1,283 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$id": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/art.35-v1.0.schema.json",
+    "type": "object",
+    "title": "Obblighi di pubblicazione relativi ai procedimenti amministrativi e ai controlli sulle dichiarazioni sostitutive e l'acquisizione d'ufficio dei dati (art. 35 d.lgs. 33/2013)",
+    "additionalProperties": false,
+    "properties": {
+        "$schema": {
+            "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Url"
+        },
+        "intestazione": {
+            "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Intestazione"
+        },
+        "procedimenti": {
+            "type": "array",
+            "description": "Procedimenti amministrativi",
+            "minItems": 1,
+            "items": {
+                "$ref": "#/definitions/Procedimento"
+            }
+        }
+    },
+    "required": [
+        "$schema",
+        "intestazione",
+        "procedimenti"
+    ],
+    "definitions": {
+        "Procedimento" : {
+            "type": "object",
+            "description": "Dati sul procedimento",
+            "additionalProperties": false,
+            "properties": {
+                "tipologia": {
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Denominazione"
+                },
+                "denominazione": {
+                    "$comment": "Denominazione del procedimento",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Denominazione"
+                },
+                "descrizione": {
+                    "$comment": "Breve descrizione del procedimento",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Descrizione"
+                },
+                "riferimentiNormativi": {
+                    "$comment": "Riferimenti normativi utili",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Descrizione"
+                },
+                "unitaOrganizzativa": {
+                    "$comment": "Denominazione unità organizzativa",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Denominazione"
+                },
+                "ufficioResponsabile": {
+                    "$comment": "Ufficio responsabile del procedimento",
+                    "$ref": "#/definitions/UfficioResponsabile"
+                },
+                "ufficioCompetente": {
+                    "$comment": "Ufficio competente all'adozione del provvedimento finale ove diverso dall’ufficio responsabile del procedimento",
+                    "$ref": "#/definitions/UfficioCompetente"
+                },
+                "infoInoltroIstanze": {
+                    "$comment": "Per i procedimenti ad istanza di parte, atti, modulistica necessaria e contatti istituzionali dell’ufficio cui rivolgersi per info e istanze",
+                    "$ref": "#/definitions/ModulisticaInoltroIstanze"
+                },
+                "accessoInformazioni": {
+                    "$comment": "Modalità con le quali gli interessati possono ottenere le informazioni relative ai procedimenti in corso che li riguardino",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Descrizione"
+                },
+                "conclusioneProcedimento": {
+                    "$comment": "Termine conclusione procedimento o altro termine rilevante",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Descrizione"
+                },
+                "dichiarazioneSostitutiva": {
+                    "$comment": "Procedimenti per i quali il provvedimento dell'amministrazione può essere sostituito da una dichiarazione dell'interessato",
+                    "$ref": "#/definitions/BOOL"
+                },
+                "silenzioAssenso": {
+                    "$comment": "Procedimenti per i quali il silenzio assenso vale come provvedimento favorevole dell'amministrazione",
+                    "$ref": "#/definitions/BOOL"
+                },
+                "strumentiDiTutela": {
+                    "$comment": "Strumenti di tutela a favore dell'interessato e modi per attivarli",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Descrizione"
+                },
+                "servizioOnline": {
+                    "$comment": "Link di accesso al servizio online o, in assenza, indicazione dei tempi previsti per l’attivazione del servizio online",
+                    "$ref": "#/definitions/ServizioOnline"
+                },
+                "pagamentiInformatici": {
+                    "$comment": "Link alla sezione in cui sono contenute le informazioni per l'effettuazione dei pagamenti informatici (art. 36 del d.lgs. 33/2013)",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Url"
+                },
+                "potereSostitutivo": {
+                    "$comment": "Titolare del potere sostitutivo in caso di inerzia e modalità per attivare tale potere, con indicazione dei recapiti telefonici istituzionali e delle caselle di peo e/o pec istituzionali",
+                    "$ref": "#/definitions/UfficioPotereSostitutivo"
+                }
+            },
+            "required": [
+                "tipologia",
+                "denominazione",
+                "descrizione",
+                "riferimentiNormativi",
+                "ufficioResponsabile",
+                "accessoInformazioni",
+                "conclusioneProcedimento",
+                "dichiarazioneSostitutiva",
+                "silenzioAssenso",
+                "strumentiDiTutela",
+                "servizioOnline",
+                "pagamentiInformatici"
+            ]
+        },
+        "UfficioResponsabile" : {
+            "type": "object",
+            "description": "Recapiti istituzionali ufficio responsabile del procedimento",
+            "additionalProperties": false,
+            "properties": {
+                "denominazione": {
+                    "$comment": "Denominazione dell’ufficio",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Denominazione"
+                },
+                "contatti": {
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Riferimenti"
+                }
+            },
+            "required": [
+                "denominazione",
+                "contatti"
+            ]
+        },
+        "UfficioCompetente": {
+            "type": "object",
+            "description": "Recapiti istituzionali ufficio competente all'adozione del provvedimento finale",
+            "additionalProperties": false,
+            "properties": {
+                "denominazione": {
+                    "$comment": "Denominazione dell’ufficio",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Denominazione"
+                },
+                "nominativoResponsabile": {
+                    "$comment": "Indicazione del nominativo del responsabile dell’ufficio",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Denominazione"
+                },
+                "contatti": {
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Riferimenti"
+                }
+            },
+            "required": [
+                "denominazione",
+                "nominativoResponsabile",
+                "contatti"
+            ]
+        },
+        "UfficioPotereSostitutivo": {
+            "type": "object",
+            "description": "SCHEMA TITOLARE POTERE SOSTITUTIVO",
+            "additionalProperties": false,
+            "properties": {
+                "titolare": {
+                    "$comment": "Nome e cognome",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Denominazione"
+                },
+                "ufficio": {
+                    "$comment": "Denominazione dell’ufficio di appartenenza",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Denominazione"
+                },
+                "qualifica": {
+                    "$comment": "Qualifica rivestita dal titolare del potere sostitutivo",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Denominazione"
+                },
+                "contatti": {
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Riferimenti"
+                },
+                "attivazione": {
+                    "$comment": "Descrizione modalità per attivare il potere sostitutivo",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Descrizione"
+                }
+            },
+            "required": [
+                "titolare",
+                "ufficio",
+                "qualifica",
+                "contatti",
+                "attivazione"
+            ]
+        },
+        "ModulisticaInoltroIstanze": {
+            "type": "object",
+            "description": "Schema procedimenti a istanza di parte",
+            "additionalProperties": false,
+            "properties": {
+                "denominazione": {
+                    "$comment": "Denominazione dell’ufficio",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Denominazione"
+                },
+                "indirizzo": {
+                    "$comment": "Sede istituzionale dell’ufficio",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Descrizione"
+                },
+                "modulistica": {
+                    "$comment": "Indicare gli atti, i documenti, la modulistica da allegare all’istanza, nonché fac-simile di autocertificazione fornendo il link da cui scaricare i modelli",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Url"
+                },
+                "contatti": {
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Riferimenti"
+                },
+                "orariApertura" : {
+                    "type": "array",
+                    "description": "ORARI DI APERTURA AL PUBBLICO per procedimenti a istanza di parte",
+                    "minItems": 1,
+                    "items": {
+                        "$ref": "#/definitions/FasciaOraria"
+                    }
+                }
+            },
+            "required": [
+                "denominazione",
+                "indirizzo",
+                "modulistica",
+                "contatti",
+                "orariApertura"
+            ]
+        },
+        "ServizioOnline": {
+            "type": "object",
+            "oneOf": [
+                {
+                    "type": "object",
+                    "description": "Link di accesso al servizio online",
+                    "additionalProperties": false,
+                    "properties": {
+                        "urlServizio": {
+                            "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Url"
+                        }
+                    },
+                    "required": [
+                        "urlServizio"
+                    ]
+                },
+                {
+                    "type": "object",
+                    "description": "Indicazione dei tempi previsti per l’attivazione del servizio online",
+                    "additionalProperties": false,
+                    "properties": {
+                        "tempiAttivazione": {
+                            "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Descrizione"
+                        }
+                    },
+                    "required": [
+                        "tempiAttivazione"
+                    ]
+                }
+            ]
+        },
+        "FasciaOraria" : {
+            "type": "object",
+            "description": "Orario di apertura",
+            "additionalProperties": false,
+            "properties": {
+                "giorni": {
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Descrizione"
+                },
+                "oraInizio": {
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Ora"
+                },
+                "oraFine": {
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Ora"
+                }
+            },
+            "required": [
+                "giorni",
+                "oraInizio",
+                "oraFine"
+            ]
+        },
+        "BOOL": {
+            "enum": [
+                "SI",
+                "NO"
+            ]
+        }
+    }
+}
