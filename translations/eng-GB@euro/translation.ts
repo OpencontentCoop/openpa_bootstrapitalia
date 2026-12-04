@@ -2698,6 +2698,10 @@ They are essentially used to measure and improve the quality of sites by analysi
       <translation>Move the created items to the trash</translation>
     </message>
     <message>
+      <source>You can undo this upload within %hours hours.</source>
+      <translation>You can undo this upload within %hours hours.</translation>
+    </message>
+    <message>
       <source>The items created by this upload will be moved to the trash (those modified afterwards, or with other items added below them, are not touched). They can be restored from the trash. Continue?</source>
       <translation>The items created by this upload will be moved to the trash (those modified afterwards, or with other items added below them, are not touched). They can be restored from the trash. Continue?</translation>
     </message>

@@ -62,6 +62,7 @@
     <span hidden data-l="started_title">{'Import started'|i18n( 'bootstrapitalia/csvimport' )}</span>
     <span hidden data-l="started">{'You can follow the status below: it updates by itself'|i18n( 'bootstrapitalia/csvimport' )}</span>
     <span hidden data-l="history">{'Recent uploads'|i18n( 'bootstrapitalia/csvimport' )}</span>
+    <span hidden data-l="undo_window">{'You can undo this upload within %hours hours.'|i18n( 'bootstrapitalia/csvimport', , hash( '%hours', ezini( 'SafeImport', 'UndoRetentionHours', 'csvimport.ini' ) ) )}</span>
     <span hidden data-l="undo">{'Move the created items to the trash'|i18n( 'bootstrapitalia/csvimport' )}</span>
     <span hidden data-l="undo_ask">{'The items created by this upload will be moved to the trash (those modified afterwards, or with other items added below them, are not touched). They can be restored from the trash. Continue?'|i18n( 'bootstrapitalia/csvimport' )}</span>
     <span hidden data-l="undo_resume">{'Resume'|i18n( 'bootstrapitalia/csvimport' )}</span>

@@ -2705,6 +2705,10 @@
       <translation type="unfinished"/>
     </message>
     <message>
+      <source>You can undo this upload within %hours hours.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
       <source>The items created by this upload will be moved to the trash (those modified afterwards, or with other items added below them, are not touched). They can be restored from the trash. Continue?</source>
       <translation type="unfinished"/>
     </message>
