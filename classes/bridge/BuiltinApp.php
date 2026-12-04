@@ -165,6 +165,14 @@ abstract class BuiltinApp extends OpenPATempletizable
         if (OpenPAINI::variable('StanzaDelCittadinoBridge', 'UseLoginBox', 'disabled') !== 'modal') {
             $window['OC_SPID_BUTTON'] = 'true';
         }
+        // testo dei metodi di accesso nel login box: segue le spunte di "Pagina di accesso all'area personale",
+        // solo se l'ente le ha salvate (altrimenti vale il default del widget, SPID/CIE).
+        // La chiave è OC_LOGIN_PROVIDER; il template (page_head_script.tpl) la scrive anche come OC_AUTH_LABEL
+        // e solo se il sito non ha già impostato uno dei due nomi.
+        $loginProviderLabel = PersonalAreaLogin::instance()->getLoginProviderLabel();
+        if ($loginProviderLabel) {
+            $window['OC_LOGIN_PROVIDER'] = $loginProviderLabel;
+        }
         if (self::getCurrentOptions('EnableSeverityField')) {
             $window['OC_SHOW_SEVERITY_FIELD'] = 'true';
         }

@@ -72,7 +72,14 @@
   if ('serviceWorker' in navigator) {if (!navigator.serviceWorker.controller) {navigator.serviceWorker.register('/service-worker.js', {scope: '/'}).then(function (registration) {}, function (err) {console.warn('Failed to register Service Worker:\n', err);});}}
   {/literal}
   {/if}
-  {foreach built_in_app_variables() as $key => $value}window.{$key} = {if $value|eq('true')}true{else}'{$value}'{/if};{debug-log var=$value msg=$key}{/foreach}
+  {foreach built_in_app_variables() as $key => $value}
+  {if $key|eq('OC_LOGIN_PROVIDER')}
+  {* testo dei metodi di accesso del login box: non sovrascrive un valore già impostato dal sito (OC_AUTH_LABEL o OC_LOGIN_PROVIDER); OC_AUTH_LABEL è il nome letto dai widget precedenti alla 1.9.0 *}
+  if (typeof window.OC_AUTH_LABEL === 'undefined' && typeof window.OC_LOGIN_PROVIDER === 'undefined') {ldelim}window.OC_AUTH_LABEL = '{$value}'; window.OC_LOGIN_PROVIDER = '{$value}';{rdelim}
+  {else}
+  window.{$key} = {if $value|eq('true')}true{else}'{$value}'{/if};{debug-log var=$value msg=$key}
+  {/if}
+  {/foreach}
   //]]>
 </script>
 {undef $scripts $current_locale $moment_language}
