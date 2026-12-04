@@ -65,11 +65,12 @@ $xml = function ($text) {
     return '<?xml version="1.0" encoding="utf-8"?><section xmlns:image="http://ez.no/namespaces/ezpublish3/image/" xmlns:xhtml="http://ez.no/namespaces/ezpublish3/xhtml/" xmlns:custom="http://ez.no/namespaces/ezpublish3/custom/"><paragraph>' . $text . '</paragraph></section>';
 };
 $office = make('organization', ['legal_name' => "Ufficio tabella $suffix"], $orgParent);
+$unit = make('organization', ['legal_name' => "Unita prova $suffix"], $orgParent);
 $title = "ZZ <b>\"procedimento\"</b> d'ufficio & co $suffix";
 make('administrative_procedure', [
     'title' => $title, 'procedure_type' => 'Tipologia <script>x</script>', 'description' => $xml('Descrizione con <emphasize>enfasi</emphasize>'),
     'responsible_office' => $office->attribute('id'), 'completion_term' => '45 giorni', 'service_activation_time' => 'Dal 2028',
-    'legal_references' => 'Art. 5 <b>legge</b>', 'organizational_unit' => 'Unita prova', 'information_access' => 'Sportello', 'legal_remedies' => 'TAR',
+    'legal_references' => 'Art. 5 <b>legge</b>', 'organizational_unit' => $unit->attribute('id'), 'information_access' => 'Sportello', 'legal_remedies' => 'TAR',
     'substitute_declaration' => '1', 'tacit_consent' => '0', 'online_payments' => 'javascript:alert(1)',
 ], $pageNodeId);
 
@@ -85,7 +86,7 @@ check('descrizione: testo semplice da ezxmltext', 'Descrizione con enfasi', $r['
 check('ufficio e termine', ["Ufficio tabella $suffix", '45 giorni'], [$r['ufficio'], $r['termine']]);
 check('servizio: solo tempi di attivazione, nessun link', ['Dal 2028', ''], [$r['servizio'], $r['servizioUrl']]);
 check('url: pagina di dettaglio del procedimento (percorso relativo)', true, strpos($r['url'], '/') === 0 && strpos($r['url'], 'Tipologie-di-procedimento') !== false);
-check('riferimenti e unita: testo', ['Art. 5 <b>legge</b>', 'Unita prova'], [$r['riferimenti'], $r['unita']]);
+check('riferimenti e unita: testo', ['Art. 5 <b>legge</b>', "Unita prova $suffix"], [$r['riferimenti'], $r['unita']]);
 check('accesso e tutela', ['Sportello', 'TAR'], [$r['accesso'], $r['tutela']]);
 check('caselle: Si/No (spuntata, non spuntata)', [true, true], [in_array($r['dichiarazione'], ['Sì', 'Yes'], true), in_array($r['silenzio'], ['No'], true)]);
 check('pagamenti: javascript: resta testo, mai link', ['javascript:alert(1)', ''], [$r['pagamenti'], $r['pagamentiUrl']]);
