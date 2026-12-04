@@ -97,7 +97,7 @@ $xml = function ($text) {
     return '<?xml version="1.0" encoding="utf-8"?><section xmlns:image="http://ez.no/namespaces/ezpublish3/image/" xmlns:xhtml="http://ez.no/namespaces/ezpublish3/xhtml/" xmlns:custom="http://ez.no/namespaces/ezpublish3/custom/"><paragraph>' . $text . '</paragraph></section>';
 };
 $procBase = ['procedure_type' => 'Tipologia prova', 'description' => $xml('Descrizione prova'), 'legal_references' => 'Art. 1 legge prova', 'information_access' => 'PEC',
-    'completion_term' => '30 giorni', 'substitute_declaration' => 'Sì', 'tacit_consent' => 'No', 'legal_remedies' => 'Ricorso al TAR',
+    'completion_term' => '30 giorni', 'substitute_declaration' => '1', 'tacit_consent' => '0', 'legal_remedies' => 'Ricorso al TAR',
     'service_activation_time' => 'Entro il 2027', 'online_payments' => 'https://www.example.test/pagamenti'];
 $procD = make('administrative_procedure', ['title' => "AA procedimento d'ufficio $suffix", 'responsible_office' => $officeResp->attribute('id')] + $procBase, $pageNodeId);
 $procI = make('administrative_procedure', ['title' => "BB procedimento su istanza $suffix", 'responsible_office' => $officeResp->attribute('id'), 'application_office' => $officeIstanze->attribute('id')] + $procBase, $pageNodeId);
@@ -118,7 +118,7 @@ $d = $procs[0]; $i = $procs[1];
 check('ufficio responsabile: denominazione e recapiti dal punto di contatto', ["Ufficio responsabile prova $suffix", '0612341234', 'ufficio@example.test', 'ufficio@pec.example.test'],
     [$d['ufficioResponsabile']['denominazione'], $d['ufficioResponsabile']['contatti']['recapitoTelefonico'], $d['ufficioResponsabile']['contatti']['postaElettronicaOrdinaria'], $d['ufficioResponsabile']['contatti']['postaElettronicaCertificata']]);
 check('contatti senza chiavi interne (id, denominazione)', ['recapitoTelefonico', 'postaElettronicaOrdinaria', 'postaElettronicaCertificata'], array_keys($d['ufficioResponsabile']['contatti']));
-check('si/no: dal nome dell\'opzione scelta (Sì, No)', ['SI', 'NO'], [$d['dichiarazioneSostitutiva'], $d['silenzioAssenso']]);
+check('si/no: casella spuntata = SI, non spuntata = NO', ['SI', 'NO'], [$d['dichiarazioneSostitutiva'], $d['silenzioAssenso']]);
 check('servizio online: solo tempi di attivazione', ['tempiAttivazione' => 'Entro il 2027'], $d['servizioOnline']);
 check('procedimento d\'ufficio: senza istanze, competente, sostitutivo', [null, null, null], [$d['infoInoltroIstanze'], $d['ufficioCompetente'], $d['potereSostitutivo']]);
 check('procedimento su istanza: ufficio, indirizzo, modulistica assoluta', ["Ufficio istanze prova $suffix", 'Via Roma 1, Trento', true],

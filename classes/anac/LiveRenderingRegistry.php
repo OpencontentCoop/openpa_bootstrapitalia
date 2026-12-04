@@ -49,6 +49,7 @@ class LiveRenderingRegistry
         'art.31-or' => [PageArt31DocumentiProvider::class, 'getOrganiDiRevisioneRowsJson'],
         'art.23-org' => [PageProvvedimentiProvider::class, 'getOrganiRowsJson'],
         'art.23-altra-tipologia' => [PageProvvedimentiProvider::class, 'getDirigentiRowsJson'],
+        'art.35-proc' => [PageProcedimentiProvider::class, 'getProcedimentiRowsJson'],
     ];
 
     /**
@@ -68,6 +69,7 @@ class LiveRenderingRegistry
         'art.31-or' => 'document',
         'art.23-org' => 'document',
         'art.23-altra-tipologia' => 'document',
+        'art.35-proc' => 'administrative_procedure',
     ];
 
     /**

@@ -397,45 +397,19 @@ class Art35Serializer
     }
 
     /**
-     * @return string 'SI' o 'NO' (primo valore selezionato: "Si'" -> SI, altro -> NO), '' se non scelto
+     * Casella (ezboolean): spuntata = 'SI', non spuntata = 'NO'. Un booleano ha sempre un valore, quindi non
+     * esiste il caso "non scelto": per questo i due campi sono caselle e non menu a tendina (che partono
+     * da un'opzione gia' scelta e lasciano passare un "Si'" per distrazione).
+     *
+     * @return string 'SI' o 'NO'; '' solo se il campo manca sull'oggetto
      */
     private static function siNo($attribute)
     {
         if (!$attribute instanceof \eZContentObjectAttribute) {
             return '';
         }
-        $selected = $attribute->content();
-        if (!is_array($selected) || empty($selected)) {
-            return '';
-        }
-        $classContent = $attribute->contentClassAttribute()->content();
-        $name = '';
-        foreach ((array)$classContent['options'] as $option) {
-            if ((string)$option['id'] === (string)$selected[0]) {
-                $name = (string)$option['name'];
-            }
-        }
 
-        return self::normalizzaSiNo($name);
-    }
-
-    /** @return string 'SI', 'NO' o '' */
-    public static function normalizzaSiNo($valore)
-    {
-        $chiave = preg_replace('/[^a-z]/', '', strtolower(self::stripAccents(trim((string)$valore))));
-        if ($chiave === 'si') {
-            return 'SI';
-        }
-        if ($chiave === 'no') {
-            return 'NO';
-        }
-
-        return '';
-    }
-
-    private static function stripAccents($value)
-    {
-        return strtr($value, ['à' => 'a', 'è' => 'e', 'é' => 'e', 'ì' => 'i', 'ò' => 'o', 'ù' => 'u', 'À' => 'A', 'È' => 'E', 'É' => 'E', 'Ì' => 'I', 'Ò' => 'O', 'Ù' => 'U']);
+        return (int)$attribute->attribute('data_int') === 1 ? 'SI' : 'NO';
     }
 
     /**

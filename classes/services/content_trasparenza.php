@@ -906,6 +906,14 @@ class ObjectHandlerServiceContentTrasparenza extends ObjectHandlerServiceBase
                 }
             }
 
+            // I procedimenti (art.35) si elencano nella tabella live (con il link alla loro pagina): senza questa
+            // esclusione compaiono due volte, anche nell'elenco automatico "altri contenuti". Solo questa classe (non tutte quelle sostituite da un blocco live: per le
+            // altre l'elenco continua a funzionare come prima). Con il rendering live spento l'elenco
+            // resta l'unico modo di vederli.
+            if (in_array('administrative_procedure', $this->getLiveRenderingReplacedClasses(), true)) {
+                $excludeClasses[] = 'administrative_procedure';
+            }
+
             $excludeClasses = array_merge($baseClasses, $excludeClasses, $this->getSuggestedClasses());
 
             return array_unique($excludeClasses);

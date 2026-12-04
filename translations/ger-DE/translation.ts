@@ -2749,6 +2749,82 @@ Sie werden vor allem dazu verwendet, die Qualität von Websites zu messen und zu
       <source>Holders of substitute power</source>
       <translation type="unfinished"/>
     </message>
+    <message>
+      <source>Procedure type</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Procedure</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Description</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Responsible office</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Completion term</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Online service</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Legal references</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Organizational unit</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Competent office</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Office for applications</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Information access</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Substitute declaration</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Tacit consent</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Legal remedies</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Online payments</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Substitute power holder</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Substitute power activation</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Yes</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>No</source>
+      <translation type="unfinished"/>
+    </message>
   </context>
   <context>
     <name>bootstrapitalia/csvimport</name>
@@ -2951,6 +3027,10 @@ Sie werden vor allem dazu verwendet, die Qualität von Websites zu messen und zu
     <message>
       <source>Move the created items to the trash</source>
       <translation>Erstellte Inhalte in den Papierkorb verschieben</translation>
+    </message>
+    <message>
+      <source>You can undo this upload within %hours hours.</source>
+      <translation>Sie können diesen Upload innerhalb von %hours Stunden rückgängig machen.</translation>
     </message>
     <message>
       <source>The items created by this upload will be moved to the trash (those modified afterwards, or with other items added below them, are not touched). They can be restored from the trash. Continue?</source>

@@ -52,8 +52,8 @@ Identificatori in inglese, etichette e descrizioni in italiano:
 | `competent_office` | Ufficio competente | ezobjectrelationlist → `organization` | no | Ufficio che adotta il provvedimento finale, solo se diverso dal responsabile (il nominativo si deriva da `organization.office_manager`) |
 | `information_access` | Accesso alle informazioni | ezstring | sì | Come avere informazioni sullo stato del proprio procedimento (telefono, PEC, sportello) |
 | `completion_term` | Conclusione del procedimento | ezstring | sì | Termine di conclusione (es. "90 giorni dalla presentazione dell'istanza") |
-| `substitute_declaration` | Dichiarazione sostitutiva | ezselection SI/NO | sì | Se il provvedimento finale può essere sostituito da un'autocertificazione |
-| `tacit_consent` | Silenzio assenso | ezselection SI/NO | sì | Se il silenzio, decorso il termine, equivale ad accoglimento |
+| `substitute_declaration` | Dichiarazione sostitutiva | ezboolean (casella) | — | Spuntare se il provvedimento finale può essere sostituito da un'autocertificazione dell'interessato; non spuntato vale No |
+| `tacit_consent` | Silenzio assenso | ezboolean (casella) | — | Spuntare se il silenzio dell'amministrazione, decorso il termine, equivale ad accoglimento della richiesta; non spuntato vale No |
 | `legal_remedies` | Strumenti di tutela | ezstring | sì | Come opporsi all'esito (ricorso al TAR, ricorso gerarchico) |
 | `related_public_service` | Servizio pubblico collegato | ezobjectrelationlist → `public_service` | no | Scheda del servizio da cui si accede online, se esiste |
 | `service_activation_time` | Tempi di attivazione servizio | ezstring | no | Solo se non c'è un servizio online collegato (vincolo "almeno uno dei due" solo in guida, non bloccante) |
@@ -61,6 +61,10 @@ Identificatori in inglese, etichette e descrizioni in italiano:
 | `substitute_power_holder` | Titolare potere sostitutivo | ezobjectrelationlist → `public_person` | no | Persona a cui rivolgersi in caso di inerzia; la qualifica si deriva dal ruolo |
 | `substitute_power_activation` | Attivazione potere sostitutivo | ezstring | no | Come attivare il potere sostitutivo |
 | `application_office` | Ufficio istanze | ezobjectrelationlist → `organization` | no | Solo per procedimenti su istanza di parte; **se vuoto il procedimento è considerato avviato d'ufficio** e questa parte non viene pubblicata |
+
+**Booleani come caselle, non menu a tendina.** `ezboolean`: spuntata = SI, non spuntata = NO nell'export. Un menu a tendina parte da un'opzione già scelta ("Sì") e un redattore distratto la lascia; una casella vuota vale No, che è il default prudente. Nell'import accetta sì/no/vero/falso/1/0.
+
+**Collocazione predefinita dei campi relazione** (da dove parte la scelta nel form), come negli altri contenuti: `responsible_office`, `competent_office`, `application_office` → "Uffici" (`public_service.holds_role_in_time`, `place.has_office`); `related_public_service` → "Servizi" (`public_service.relation_service`); `substitute_power_holder` → "Personale amministrativo" (`bando.procedure_managers`). Variabili `procedimenti_uffici_node`, `procedimenti_servizi_node`, `procedimenti_personale_node` in `installer.yml` (`node_id_from_remote_id` delle cartelle di base). Lo step della classe ha `force: true`, come `document` nel modulo `trasparenza`: la classe è definita dal file e un attributo che cambia si aggiorna.
 
 **Relazioni a un solo valore.** Lo schema ANAC vuole oggetti singoli (`ufficioResponsabile`, `ufficioCompetente`, `servizioOnline`, `potereSostitutivo`, `infoInoltroIstanze`), ma `ezobjectrelationlist` non ha un limite massimo nella definizione della classe. Si usa la validazione che il prodotto ha già (come per l'immagine di `document` e `public_service`): `openpa.ini`, blocco `[AttributeHandlers]`, `MaxRelations[classe/attributo]=N`, applicata dal `MaxRelationsValidator` nel form di modifica ("è possibile inserire al massimo 1 elemento"). Si aggiungono in `openpa_bootstrapitalia/settings/openpa.ini.append.php`:
 
@@ -145,7 +149,14 @@ Le cinque opzioni (`art.35-proc`, `art.35-uff`, `art.35-uff-istanze`, `art.35-uf
 
 ### 2.1 Cosa si vede in pagina
 
-Una tabella live-render "Tipologie di procedimento" (DataTables, stesso stile di Provvedimenti/art.23), con filtri Tipologia / Ufficio responsabile e ricerca testuale. Nessun link di dettaglio per riga. Il blocco "altri contenuti" va escluso per questa classe: aggiungerla a `getExcludeClassesForExtraChildren()` (`classes/services/content_trasparenza.php`), altrimenti i procedimenti compaiono due volte (elenco automatico + tabella).
+Una tabella live-render (DataTables, client-side) sotto la pagina "Tipologie di procedimento", con **tutte le colonne**, una per ogni campo (17, scorre in orizzontale): Tipologia, Procedimento (link), Descrizione, Riferimenti normativi, Unità organizzativa, Ufficio responsabile, Ufficio competente, Ufficio istanze, Accesso alle informazioni, Termine di conclusione, Dichiarazione sostitutiva e Silenzio assenso (Sì/No), Strumenti di tutela, Servizio online (link alla scheda se collegata, altrimenti il testo dei tempi di attivazione), Pagamenti informatici (link solo se http/https), Titolare del potere sostitutivo, Attivazione del potere sostitutivo. Ordinata per denominazione e con la ricerca testuale di DataTables. **Nessun filtro** (decisione di Marco: non richiesti). La denominazione è un link alla **pagina di dettaglio** del procedimento (decisione di Marco, 2026-12-03: come le partecipazioni societarie). Il titolo della tabella non si ripete (è l'unica della pagina).
+
+**Pagina di dettaglio:** layout della trasparenza (`_custom_trasparenza.tpl` + `attributes_flat.tpl`), con i campi raggruppati dal `classextra` della classe (`attribute_group`): Descrizione del procedimento, Uffici responsabili, Tempi e informazioni, Presentazione dell'istanza, Dichiarazioni e strumenti di tutela, Servizio online e pagamenti, Potere sostitutivo. ⚠️ In questo sistema un attributo non elencato in `table_view.show` risulta escluso dalla pagina completa (`GestioneAttributi/attributi_da_escludere` è derivato da lì), anche se appartiene a un gruppo: `show` li elenca tutti. `sort::<gruppo>` (ordine dei gruppi: **serve anche per il form di modifica**, che senza mostra un solo gruppo "Ulteriori dettagli"), `show_label` (etichetta di ogni campo, anche Descrizione; niente `collapse_label`), `show_empty` per le due caselle (si vede anche "No") e `show_link` per le relazioni (uffici, servizio, titolare cliccabili).
+
+- Fornitore: `PageProcedimentiProvider` (registrato in `LiveRenderingRegistry` sotto `art.35-proc`). Legge solo i campi che si vedono: un dato incompleto che blocca l'export non rende rotta la pagina pubblica.
+- I testi li scrivono i redattori: le colonne usano `render.text()` di DataTables (mai interpretati come HTML) e il JSON incorporato è escapato (`JSON_HEX_*`).
+- La classe è esclusa dall'elenco automatico "altri contenuti" (`getExcludeClassesForExtraChildren()`), altrimenti i procedimenti comparirebbero due volte (la tabella li elenca già, con il link alla loro pagina). Con il rendering live spento resta l'elenco automatico.
+- La tabella si nasconde se non ci sono procedimenti (`HideLiveRenderingBlockIfEmpty`) e la cache della pagina si svuota alla pubblicazione di un procedimento (`ezfIndexLiveRenderingCacheBust`).
 
 ### 2.2 Cosa viene esportato
 
@@ -196,7 +207,7 @@ Automatici (logica pura, PHP 7.4): `SafeImportConfig` con `TemplateUrl`; seriali
 
 Manuali in locale:
 1. Applicare `trasparenza-additional-anac-schemes` con `ocinstall -r` (in locale servono `--ignore-requires`/`--ignore-conflicts`, vedi la prova del 2026-12-02) e verificare: classe presente, ruolo "Editor Procedimenti Amministrativi" con le policy `content` e `csvimport/safe_import`, assegnato al gruppo `editors_trasparenza` (SELECT sulle tabelle ruoli); verificare anche che il ruolo `Editor Trasparenza` di C1 non sia cambiato.
-2. Con un utente redattore (non admin): crea un procedimento a mano; compare nella tabella pubblica e non nell'elenco "altri contenuti".
+2. Con un utente redattore (non admin): crea un procedimento a mano; compare nella tabella pubblica (con ricerca testuale, senza filtri) e non nell'elenco "altri contenuti".
 3. Caricamento massivo: modello (link o download), file con righe valide, con errori (nome ufficio non trovato, cella con due uffici), file già caricato (righe "già presenti").
 4. Export: i 4 CSV + JSON, validazione contro lo schema ANAC, errore visibile nel banner se un orario non è leggibile.
 
@@ -212,5 +223,4 @@ Test snelli per i redattori (da copiare nella issue #487 a piano validato):
 ## Scope comune (deciso con Marco)
 
 - `tipologia`, `accessoInformazioni` e `potereSostitutivo.attivazione`: testo libero, nessun vocabolario.
-- Nessuna pagina di dettaglio per procedimento, salvo necessità.
 - Binding `schema_pubblicazione`: stesso meccanismo di art.13/23/26-27.

@@ -69,12 +69,6 @@ foreach (['su appuntamento' => 'su appuntamento', 'orario senza fine' => '9:00',
 }
 check('orari: il messaggio dice giorno e valore', true, strpos((string)throwsMessage(function () { Art35Serializer::parseOrari([['', '', 'boh', '', '', '', '']]); }), "Mercoledi: 'boh'") !== false);
 
-// --- SI/NO
-check('si/no: Sì', 'SI', Art35Serializer::normalizzaSiNo('Sì'));
-check('si/no: si', 'SI', Art35Serializer::normalizzaSiNo(' si '));
-check('si/no: No', 'NO', Art35Serializer::normalizzaSiNo('No'));
-check('si/no: altro', '', Art35Serializer::normalizzaSiNo('forse'));
-
 // --- validazione
 check('validazione: procedimento completo ok', null, throwsMessage(function () use ($full) { Art35Serializer::validateProcedimento($full()); }));
 check('validazione: procedimento minimo ok', null, throwsMessage(function () use ($base) { Art35Serializer::validateProcedimento($base()); }));

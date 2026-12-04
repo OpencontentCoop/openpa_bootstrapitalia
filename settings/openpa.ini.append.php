@@ -223,6 +223,7 @@ EnableAnacLiveRendering=disabled
 # significato diverso da quello della tabella - vedi CLAUDE.md).
 HideLiveRenderingBlockIfEmpty[]
 HideLiveRenderingBlockIfEmpty[]=art.13-op
+HideLiveRenderingBlockIfEmpty[]=art.35-proc
 
 # Schemi ANAC per cui il blocco "Schemi pubblicazione ANAC" va nascosto in
 # pagina quando il dato sorgente e' vuoto ADESSO (cms#527) - indipendente da

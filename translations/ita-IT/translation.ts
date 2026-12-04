@@ -2821,6 +2821,82 @@ Sono utilizzati essenzialmente per misurare e migliorare la qualità dei siti at
       <source>Holders of substitute power</source>
       <translation>Titolari del potere sostitutivo</translation>
     </message>
+    <message>
+      <source>Procedure type</source>
+      <translation>Tipologia</translation>
+    </message>
+    <message>
+      <source>Procedure</source>
+      <translation>Procedimento</translation>
+    </message>
+    <message>
+      <source>Description</source>
+      <translation>Descrizione</translation>
+    </message>
+    <message>
+      <source>Responsible office</source>
+      <translation>Ufficio responsabile</translation>
+    </message>
+    <message>
+      <source>Completion term</source>
+      <translation>Termine di conclusione</translation>
+    </message>
+    <message>
+      <source>Online service</source>
+      <translation>Servizio online</translation>
+    </message>
+    <message>
+      <source>Legal references</source>
+      <translation>Riferimenti normativi</translation>
+    </message>
+    <message>
+      <source>Organizational unit</source>
+      <translation>Unità organizzativa</translation>
+    </message>
+    <message>
+      <source>Competent office</source>
+      <translation>Ufficio competente</translation>
+    </message>
+    <message>
+      <source>Office for applications</source>
+      <translation>Ufficio istanze</translation>
+    </message>
+    <message>
+      <source>Information access</source>
+      <translation>Accesso alle informazioni</translation>
+    </message>
+    <message>
+      <source>Substitute declaration</source>
+      <translation>Dichiarazione sostitutiva</translation>
+    </message>
+    <message>
+      <source>Tacit consent</source>
+      <translation>Silenzio assenso</translation>
+    </message>
+    <message>
+      <source>Legal remedies</source>
+      <translation>Strumenti di tutela</translation>
+    </message>
+    <message>
+      <source>Online payments</source>
+      <translation>Pagamenti informatici</translation>
+    </message>
+    <message>
+      <source>Substitute power holder</source>
+      <translation>Titolare del potere sostitutivo</translation>
+    </message>
+    <message>
+      <source>Substitute power activation</source>
+      <translation>Attivazione del potere sostitutivo</translation>
+    </message>
+    <message>
+      <source>Yes</source>
+      <translation>Sì</translation>
+    </message>
+    <message>
+      <source>No</source>
+      <translation>No</translation>
+    </message>
   </context>
   <context>
     <name>bootstrapitalia/csvimport</name>
@@ -3025,6 +3101,10 @@ Sono utilizzati essenzialmente per misurare e migliorare la qualità dei siti at
       <translation>Sposta nel cestino i contenuti creati</translation>
     </message>
     <message>
+      <source>You can undo this upload within %hours hours.</source>
+      <translation>Puoi annullare questo caricamento entro %hours ore.</translation>
+    </message>
+    <message>
       <source>The items created by this upload will be moved to the trash (those modified afterwards, or with other items added below them, are not touched). They can be restored from the trash. Continue?</source>
       <translation>Verranno spostati nel cestino i contenuti creati da questo caricamento (quelli modificati dopo, o con altri contenuti aggiunti sotto, non vengono toccati). Si possono recuperare dal cestino. Continuare?</translation>
     </message>
@@ -3046,7 +3126,7 @@ Sono utilizzati essenzialmente per misurare e migliorare la qualità dei siti at
     </message>
     <message>
       <source>No</source>
-      <translation>No</translation>
+      <translation>Annulla</translation>
     </message>
     <message>
       <source>I cannot reach the site or the session has expired. Reload the page and try again.</source>
