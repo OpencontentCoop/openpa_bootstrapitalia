@@ -79,6 +79,11 @@ class SchemaPubblicazioneLookup
         'art.32-cc' => 33,
         'art.32-qs' => 34,
         'art.32-ca' => 35,
+        'art.35-proc' => 36,
+        'art.35-uff' => 37,
+        'art.35-uff-istanze' => 38,
+        'art.35-uff-sost' => 39,
+        'art.35' => 40,
     ];
 
     /**
@@ -128,6 +133,11 @@ class SchemaPubblicazioneLookup
         'art.32-cc' => 'Accounted costs',
         'art.32-qs' => 'Online services',
         'art.32-ca' => 'Class action',
+        'art.35-proc' => 'Administrative procedures',
+        'art.35-uff' => 'Offices responsible for procedures',
+        'art.35-uff-istanze' => 'Offices for submitting applications',
+        'art.35-uff-sost' => 'Holders of substitute power',
+        'art.35' => 'Administrative procedures',
     ];
 
     /**
