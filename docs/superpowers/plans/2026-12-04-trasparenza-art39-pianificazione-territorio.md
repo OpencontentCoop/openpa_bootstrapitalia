@@ -13,10 +13,12 @@ Lo schema ANAC ha **due blocchi indipendenti** nello stesso file `art.39-YYYYMMD
 | `attiDiGoverno[]` | piani, strumenti urbanistici e varianti: `tipoAtto`, `oggetto`, `dataApprovazione`, `urlDocumento` | no (minItems 1 se presente) |
 | `variantiUrbanistiche[]` | procedimento di variante: `tipoAtto`, `oggetto`, `deliberaAdozione`, `avviso`, `proposte[]`, `deliberaApprovazione`, `attiIstruttori[]` | no (minItems 1 se presente) |
 
+**Ambito: solo C1 e solo lingua italiana** (decisione Marco, 2026-12-04): niente C2, niente DE/EN, niente traduzioni.
+
 Decisioni prese con Marco (2026-12-04):
 
 1. **Modello ibrido per le varianti**: un CT `urban_variant` con campi propri per i dati scalari e relazioni ai `document` esistenti per i file; **un solo** CT figlio `urban_proposal` (le proposte hanno dati strutturati propri). Niente classi figlie per adozione/avviso/approvazione/atto istruttorio (scartata l'ipotesi "un CT per blocco": 6 classi, più clic, più manutenzione sui ~600 enti).
-2. **`attiDiGoverno`: niente nuovo `document_type`** (sono delibere, e `document_type` ammette un solo valore) e niente tag sull'argomento "Pianificazione del territorio" (tema, non tipo). **Punto aperto**, vedi §4.
+2. **`attiDiGoverno` = dataset** "Atti di governo del territorio" (**proposta preferita da Marco, non ancora approvata**) (colonne `tipo_atto`, `oggetto`, `data_approvazione`, `documento`), sul modello Corte dei conti / art.4-bis. Niente nuovo `document_type` (sono delibere e `document_type` ammette un solo valore), niente tag sull'argomento, niente CT dedicato, niente attributo sul `document`. Dettaglio in §4.1.
 
 ## 1. Cosa dice lo schema (verificato sul JSON reale)
 
@@ -42,35 +44,81 @@ CSV (due file, non uno): `art.39-piani-…csv` (`TIPO_ATTO;OGGETTO;DATA_APPROVAZ
 
 ### 2.1 Classi (nel modulo `trasparenza-additional-anac-schemes`, stesso modulo di art.35)
 
+Identificatori in inglese, etichette e descrizioni in italiano. La colonna "Descrizione per il redattore" è il testo da usare come `serialized_description_list` della classe (mostrato sotto il campo nel form di creazione) e come guida nel template di dettaglio.
+
 **`urban_variant` — Variante urbanistica**
 
-| Identificatore | Tipo | Note |
-|---|---|---|
-| `title` | ezstring | nome interno/titolo (anche `contentobject_name`) |
-| `act_type` | ezstring | `tipoAtto` (es. "Delibera") |
-| `subject` | eztext | `oggetto` |
-| `adoption_number` | ezstring | `deliberaAdozione.numero` |
-| `adoption_date` | ezdate | `deliberaAdozione.dataApprovazione` |
-| `adoption_document` | ezobjectrelationlist → `document` (max 1) | url da `DocumentFileResolver` |
-| `notice_document` | ezobjectrelationlist → `document` (max 1) | `avviso.urlDocumento` |
-| `submission_mode` | ezselection (3 opzioni, id 0-2) | `avviso.modalita` |
-| `submission_deadline` | ezdate | `avviso.termine` |
-| `proposals` | ezobjectrelationlist → `urban_proposal` (N) | default placement: cartella "Proposte di trasformazione urbanistica" |
-| `approval_reason` | eztext | `deliberaApprovazione.motivazione` |
-| `approval_document` | ezobjectrelationlist → `document` (max 1) | |
-| `preparatory_acts` | ezobjectrelationlist → `document` (N) | `tipoAtto` = nome del `document_type`, `oggetto` = nome del documento |
+*Descrizione della classe:* "Procedimento di variante allo strumento urbanistico generale, o di proposta di trasformazione urbanistica, concluso con la delibera di approvazione definitiva. Si crea a procedimento concluso, con tutti i documenti già pubblicati sul sito."
 
-Modellato sul pattern già in uso: `itinerary` → `itinerary_stage` (`ezobjectrelationlist` con `default_placement` su cartella dedicata + `class_constraint_list`). `MaxRelations[...]` in `openpa.ini` come per art.35.
+| Identificatore | Etichetta italiana | Tipo | Obbl. | Descrizione per il redattore | Effetto sull'export |
+|---|---|---|---|---|---|
+| `title` | Titolo | ezstring | sì | Nome con cui la variante è riconoscibile dal cittadino (es. "Variante al PGT per l'ambito stazione"). | solo titolo in pagina |
+| `act_type` | Tipologia di atto | ezstring | sì | Tipo di atto con cui si approva la variante: di solito "Delibera". | `tipoAtto` |
+| `subject` | Oggetto | eztext | sì | Descrizione sintetica della variante: cosa modifica e di quale strumento urbanistico vigente. | `oggetto` |
+| `adoption_number` | Numero della delibera di adozione | ezstring | sì | Numero identificativo interno della delibera con cui la variante è stata adottata (es. "Delibera n. 12/2025"). | `deliberaAdozione.numero` |
+| `adoption_date` | Data di adozione | ezdate | sì | Data in cui la delibera di adozione è stata approvata in via definitiva. | `deliberaAdozione.dataApprovazione` (gg/mm/aaaa) |
+| `adoption_document` | Delibera di adozione | relazione → `document` (1) | sì | Il documento già pubblicato sul sito con il testo della delibera di adozione. Se non c'è ancora, crearlo prima con "Crea…". | `deliberaAdozione.urlDocumento` (link al file) |
+| `notice_document` | Avviso di invito a presentare proposte | relazione → `document` (1) | sì | Il documento dell'avviso pubblico con cui si invitano i soggetti interessati a presentare proposte. | `avviso.urlDocumento` |
+| `submission_mode` | Modalità di presentazione | selezione (3) | sì | Come potevano essere presentate le proposte: trasmissione online (PEC), a mano con protocollo, altro. | `avviso.modalita` |
+| `submission_deadline` | Termine ultimo per le proposte | ezdate | sì | Ultimo giorno utile indicato nell'avviso per trasmettere le proposte. | `avviso.termine` |
+| `proposals` | Proposte ricevute | relazione → `urban_proposal` (almeno 1) | sì | Le proposte di trasformazione urbanistica ricevute a seguito dell'avviso: una scheda per ogni proposta, anche se è una sola (anche quella poi scelta). Si crea con "Crea…". | `proposte[]` |
+| `approval_reason` | Motivazione della scelta | eztext | sì | Perché è stata approvata la variante o la proposta prescelta (sintesi di quanto scritto nella delibera). | `deliberaApprovazione.motivazione` |
+| `approval_document` | Delibera di approvazione definitiva | relazione → `document` (1) | sì | Il documento già pubblicato con la delibera di approvazione definitiva della variante o della proposta prescelta. | `deliberaApprovazione.urlDocumento` |
+| `preparatory_acts` | Altri atti istruttori | relazione → `document` (N) | no | Altri documenti ritenuti utili per capire il procedimento (approfondimenti progettuali, pareri, integrazioni). Il tipo di atto è il tipo del documento, l'oggetto è il suo titolo. | `attiIstruttori[]` |
 
-**Campi `is_required` nel form**, in linea con lo schema: `act_type`, `subject`, `adoption_number`, `adoption_date`, `adoption_document`, `notice_document`, `submission_mode`, `submission_deadline`, `proposals` (almeno 1), `approval_reason`, `approval_document`. `preparatory_acts` facoltativo. La variante si crea solo a procedimento concluso, con tutti i documenti già sul sito: così non esistono varianti che l'export scarterebbe. All'export resta solo il controllo sugli errori veri (documento collegato senza file), come `validateProcedimento()` di art.35. I procedimenti ancora in corso si pubblicano come normali `document`: da scrivere nella guida alla compilazione della pagina.
+**`urban_proposal` — Proposta di trasformazione urbanistica**
 
-**`urban_proposal` — Proposta di trasformazione urbanistica**: `title`, `proponent` (ezselection: Privato cittadino/Società/Impresa — etichetta con accento, il serializer mappa su `Societa`), `subject` (eztext), `document` (relazione a `document`, max 1).
+*Descrizione della classe:* "Proposta ricevuta da un soggetto privato o pubblico a seguito dell'avviso di una variante urbanistica. Si collega alla variante dal campo "Proposte ricevute"."
 
-Per ogni classe: `classextra` (`attribute_group`, `sort::<gruppo>`, `table_view.show`, `show_link`, `show_label`) con gruppi tipo "Dati generali", "Adozione", "Avviso e proposte", "Approvazione", "Atti istruttori"; nomi IT/DE/EN.
+| Identificatore | Etichetta italiana | Tipo | Obbl. | Descrizione per il redattore | Effetto sull'export |
+|---|---|---|---|---|---|
+| `title` | Titolo | ezstring | sì | Nome breve della proposta (es. "Proposta area ex magazzini"). | solo titolo in pagina |
+| `proponent` | Soggetto proponente | selezione (3) | sì | Chi ha presentato la proposta: privato cittadino, società, impresa. | `proponente` (la voce "Società" esce come "Societa", come da schema) |
+| `subject` | Oggetto della proposta | eztext | sì | Area di riferimento, tipo di intervento proposto e di quale strumento urbanistico vigente è variante. | `oggetto` |
+| `document` | Documento della proposta | relazione → `document` (1) | sì | Il documento già pubblicato con la proposta presentata. | `urlDocumento` |
+
+Pattern: come `itinerary` → `itinerary_stage` (`ezobjectrelationlist` con `default_placement` su cartella dedicata e `class_constraint_list`), tranne che la proposta ha dati strutturati propri. `MaxRelations[...]` in `openpa.ini` come per art.35.
+
+**Campi `is_required` nel form**, in linea con lo schema (tutti quelli marcati "sì" sopra, `proposals` con almeno 1). `preparatory_acts` è facoltativo. La variante si crea solo a procedimento concluso, con tutti i documenti già sul sito: così non esistono varianti che l'export scarterebbe. All'export resta solo il controllo sugli errori veri (documento collegato senza file), come `validateProcedimento()` di art.35. I procedimenti ancora in corso si pubblicano come normali `document`: da scrivere nella guida alla compilazione della pagina.
+
+#### Collocazioni predefinite (`default_placement`)
+
+| Campo | Collocazione predefinita |
+|---|---|
+| `urban_variant.proposals` | cartella `urban_proposals` (Media) |
+| `urban_variant.adoption_document`, `notice_document`, `approval_document`, `preparatory_acts` | `$documents_node` (`node_id_from_remote_id(cb945b1cdaad4412faaa3a64f7cdd065)`, lo stesso già usato dalle classi del modulo `trasparenza`; variabile da dichiarare in `installer.yml`) |
+| `urban_proposal.document` | `$documents_node` |
+
+Tutte con `selection_type: '0'` (browse), `type: '2'`, `class_constraint_list` sulla classe di destinazione, come le altre relazioni.
+
+#### Raggruppamenti nella vista del singolo (`classextra`)
+
+`attribute_group` (anche per `urban_proposal`, con un solo gruppo):
+
+| Gruppo | Campi |
+|---|---|
+| Panoramica | `subject`, `act_type` |
+| Adozione | `adoption_number`, `adoption_date`, `adoption_document` |
+| Avviso e proposte | `notice_document`, `submission_mode`, `submission_deadline`, `proposals` |
+| Approvazione | `approval_reason`, `approval_document` |
+| Atti istruttori | `preparatory_acts` |
+
+`sort::<gruppo>` nell'ordine sopra; `table_view.show` su tutti i campi; `show_link` sulle relazioni (`adoption_document`, `notice_document`, `proposals`, `approval_document`, `preparatory_acts`, `urban_proposal.document`) così nella vista del singolo si naviga ai documenti e alle proposte; `show_label` su date, modalità, motivazione. Da verificare sul template di dettaglio della trasparenza (`attributes_flat.tpl`) come per art.35.
+
+#### Permessi e stato (nascondere una variante)
+
+Ruolo `Editor-Urbanistica` sul modello di `Editor-Itinerari`, per entrambe le classi: `content/create` (con `Subtree`: pagina C1 per `urban_variant`, cartella `urban_proposals` per `urban_proposal`), `content/edit`, `content/remove`, `section/assign` e **`state/assign`**. Con `state/assign` il redattore può portare la variante nello stato privacy "privato" (stato 11) per **nasconderla**: una variante nascosta non compare né in pagina né nell'export (verificare nel serializer che esegua il filtro sullo stato pubblico, come gli altri export).
+
 
 ### 2.2 Contenuti, permessi, binding
 
-- Cartelle di appoggio (`contents/`): "Varianti urbanistiche" e "Proposte di trasformazione urbanistica", `lock: true`.
+- Cartella delle proposte (come `Itinerary-Stages`): `folder`, sezione `media`, sotto il nodo 43 (Media), remoteId `urban_proposals`, nome "Proposte di trasformazione urbanistica". Non è un contenuto pubblico: serve solo da `default_placement` di `proposals`. Nessuna cartella per le varianti (si creano sotto la pagina C1 "Pianificazione e governo del territorio"). Niente `lock: true`.
+- Dataset `atti_governo_territorio` (`opendatadataset`) nella pagina "Pianificazione e governo del territorio", sul modello di `Corte-dei-conti-Dataset.yml`: colonne `tipo_atto`, `oggetto`, `data_approvazione`, `documento` (link). Abilitato all'import sicuro CSV (`EnabledClasses`/`ImportKey`/`TemplateUrl`) con foglio modello.
+  Descrizione delle colonne (testo per l'intestazione del dataset e per il foglio modello):
+  - `tipo_atto` — *Tipo di atto*: che atto è (es. "Delibera", "Piano territoriale", "Piano regolatore"). Testo libero. → `tipoAtto`
+  - `oggetto` — *Oggetto*: cosa approva o disciplina l'atto, in una frase chiara. → `oggetto`
+  - `data_approvazione` — *Data di approvazione*: data di approvazione definitiva dello strumento urbanistico o della variante, formato gg/mm/aaaa. → `dataApprovazione`
+  - `documento` — *Link al documento*: indirizzo completo (https) del documento pubblicato sul sito. → `urlDocumento`
 - Ruolo editor dedicato `Editor-Urbanistica` (stesso schema di `Editor-Itinerari`: permessi create/edit/remove sulle due classi; **attenzione**: i ruoli installer riscrivono le policy, verificare di non azzerare quelle esistenti).
 - `pagina_trasparenza.schema_pubblicazione`: nuove opzioni **42 `art.39-piani`**, **43 `art.39-varianti`**, **44 `art.39`** (JSON unico, come `art.35` = 40). 36-41 sono occupati da art.35/art.42.
 - Pagina "Pianificazione e governo del territorio": **non** modificare `remoteId 47b6cf9a…` (contenuto già pubblicato negli enti); aggiungere il binding via `--update` di un'estensione del contenuto, solo ai tenant che aderiscono (**non adesione**: binding facoltativo, come art.32, l'export si ancora al nodo del dataset).
@@ -81,7 +129,7 @@ Per ogni classe: `classextra` (`attribute_group`, `sort::<gruppo>`, `table_view.
 ### 3.1 Export (`classes/anac/`)
 
 - `Serializer/Art39Serializer.php` con `publishArt39()`:
-  - `attiDiGoverno`: sorgente da decidere (§4.1).
+  - `attiDiGoverno`: righe del dataset `atti_governo_territorio` (pattern `Art4BisSerializer`); `data_approvazione` → `gg/mm/aaaa`, `documento` → `urlDocumento` (https assoluto, validato).
   - `variantiUrbanistiche`: lettura via Solr per classe `urban_variant` (stesso approccio di `Art31Serializer::fetchDocumentsByKeys()`: query mirata, non scan PHP; `dataMap` solo sugli oggetti trovati). Mappatura enum: `submission_mode` e `proponent` → valori schema.
   - `urlDocumento`: `DocumentFileResolver::resolveUrl()` (file o `attachments`); documento senza file ⇒ errore bloccante esplicito (messaggio con link all'oggetto), niente URL inventati.
   - Date: `gg/mm/aaaa`.
@@ -92,39 +140,37 @@ Per ogni classe: `classextra` (`attribute_group`, `sort::<gruppo>`, `table_view.
 
 ### 3.2 Tabella live in pagina
 
-`PagePianificazioneProvider` registrato in `LiveRenderingRegistry`, due tabelle (atti di governo, varianti) con le stesse colonne dell'export; la tabella dichiarativa resta come fallback.
+`PagePianificazioneProvider` registrato in `LiveRenderingRegistry`, due tabelle (atti di governo, varianti) con le stesse colonne dell'export; **nessun filtro sulla tabella live-render** (Marco, 2026-12-04); la tabella dichiarativa resta come fallback.
 
 ### 3.3 Import
 
-**Fuori scopo v1.** Le varianti sono contenuti relazionali (documenti, proposte): l'import sicuro CSV (`occsvimport`, `[SafeImport]`) non copre le relazioni a oggetti. Da rivalutare solo per `attiDiGoverno` se si sceglie un'opzione tabellare.
+**Dataset `attiDiGoverno` (se confermato): in scope**, con l'import sicuro CSV già esistente (caricamento massivo dei piani storici da foglio Google, tutto-o-niente). **Varianti: fuori scopo v1**, sono contenuti relazionali (documenti, proposte) e l'import non copre le relazioni a oggetti.
 
 ### 3.4 Traduzioni
 
-Nuove stringhe con IT+DE (e EN dove già presente); file `.ts` + push/pull POEditor.
+**Solo italiano** (Marco, 2026-12-04): nessuna traduzione DE/EN, niente `.ts` né POEditor per questo schema.
 
 ## 4. Decisioni aperte
 
-1. **Sorgente di `attiDiGoverno` (punto aperto, Marco: "tienilo come punto aperto")**. Vincoli: sono delibere già esistenti come `document`; `document_type` è uno solo; né un tag di tipo né l'argomento sono accettati. Opzioni rimaste:
-   - **A. CT "Atto di governo del territorio"** (proposta): piccolo CT con relazione a un `document` (max 1) + tipo atto (selezione: piano territoriale, piano di coordinamento, piano paesistico, strumento urbanistico generale, strumento attuativo, variante, altro) + oggetto + data approvazione definitiva. Non tocca `document`, riusa le delibere già caricate, coerente con le varianti. Costo: una classe in più e un gesto in più per il redattore.
-   - **B. Attributo sul `document`** (flag + tipo): zero oggetti nuovi ma cambia il form di tutti i documenti di ~600 enti (UX, manuali, formazione): sconsigliata dal vincolo di continuità.
-   - **C. Dataset tabellare con link** (proposta di Marco, stile art.4-bis / Corte dei conti): dataset reale (`opendatadataset`, remote_id dedicato, es. `atti_governo_territorio`) nella pagina "Pianificazione e governo del territorio", con colonne `tipo_atto`, `oggetto`, `data_approvazione`, `documento` (link). Nessuna nuova classe e nessun CT: si riusa il meccanismo dataset già in produzione (serializer sul modello di `Art4BisSerializer`, contenuto dataset nel modulo installer come `Corte-dei-conti-Dataset.yml`, `HideExportIfEmpty` se vuoto).
-     - Pro: zero classi nuove, nessun impatto su `document`, import massivo da Google Sheet già disponibile (import sicuro CSV, `[SafeImport]`, `EnabledClasses`) per caricare in blocco i piani storici; coerente con il CSV `art.39-piani` ANAC, che è già una tabella a 4 colonne.
-     - Contro: il documento è solo linkato (URL), non una relazione a `document`: se la delibera esiste già sul sito il redattore ne incolla l'indirizzo a mano e, se il documento cambia posizione, il link non si aggiorna. `tipo_atto` è testo libero (o vocabolario controllato da definire).
-     - Da definire se si sceglie questa strada: vocabolario di `tipo_atto`, formato data (`gg/mm/aaaa`), validazione URL assoluto https, id binding 42 `art.39-piani`.
+1. **Sorgente di `attiDiGoverno`: proposta preferita da Marco (2026-12-04) = opzione C, dataset tabellare con link.** Non è una decisione approvata: resta da confermare.
+   - **Proposta**: dataset reale (`opendatadataset`, remote_id `atti_governo_territorio`) nella pagina "Pianificazione e governo del territorio", colonne `tipo_atto`, `oggetto`, `data_approvazione`, `documento` (link). Nessuna nuova classe, nessun impatto su `document`; si riusa il meccanismo dataset in produzione (`HideExportIfEmpty` se vuoto) e l'import massivo da foglio Google.
+   - **Compromesso**: il documento è solo linkato (URL), non una relazione a `document`: se cambia posizione il link non si aggiorna. `tipo_atto` testo libero, salvo un vocabolario da definire.
+   - **Da definire in implementazione**: vocabolario di `tipo_atto`, formato data `gg/mm/aaaa`, validazione URL assoluto https, binding 42 `art.39-piani`.
+   - **Scartate**: (A) CT "Atto di governo del territorio" con relazione a `document` — una classe in più per un dato tabellare; (B) attributo/flag sul `document` — cambia il form dei documenti di ~600 enti (UX, manuali, formazione), contro il vincolo di continuità; tassonomia `document_type`/argomento — `document_type` è unico e le delibere ne hanno già uno.
 2. ~~Varianti non ancora approvate~~ **Deciso (Marco)**: non si inseriscono. Campi obbligatori nel form (§2.1), nessuno stato "in corso", nessuna logica di esclusione nel banner errori.
 3. **Forma righe del CSV varianti**: proposta, una riga per proposta con i dati della variante ripetuti; l'`atto ulteriore` i-esimo sulla riga i-esima, righe aggiuntive se gli atti superano le proposte. Da confrontare con la specifica CSV ufficiale prima di implementare; codifica (UTF-8 vs Windows-1252) da verificare.
-4. **Ambito C1/C2**: proposta come art.35, nessun gate sul tipo di pagina, decide il binding reale su `schema_pubblicazione`.
+4. ~~Ambito C1/C2~~ **Deciso (Marco): solo C1**, nessun lavoro su C2. Il binding `schema_pubblicazione` va dichiarato sulla pagina C1 "Pianificazione e governo del territorio".
 
 ## 5. Test
 
 - Unit: `tests/test_art39_serializer.php` (variante completa, senza file, enum non valido, date, un solo/più proposte, atti istruttori assenti), validazione contro lo schema reale con l'esempio ANAC.
 - Locale: installare le classi con `ocinstall`, creare 2 varianti complete con documenti reali (verificare anche che il form impedisca di salvarne una incompleta), lanciare `anac_export.php`, validare il JSON su https://www.jsonschemavalidator.net/ (lo usano i colleghi non tecnici) e controllare i CSV.
 - QA (`buglianoqa`): ripercorrere punto per punto la checklist della issue riscritta, locale e QA prima di consegnare; installer lanciato col siteaccess corretto, non backend.
-- Checklist nuovo schema: IT+DE, traduzioni `.ts` + POEditor, export testato in locale.
+- Checklist nuovo schema: solo italiano (niente DE, niente `.ts`/POEditor), solo C1, export testato in locale.
 
 ## 6. Ordine di lavoro
 
-1. Chiudere §4 (almeno 2 e 3; 1 anche dopo, v1 può partire dalle sole varianti).
+1. Chiudere §4: restano 1 (conferma del dataset) e 3 (CSV varianti). La 2 e la 4 (solo C1) sono decise.
 2. Installer: classi `urban_variant`/`urban_proposal` + classextra + cartelle + ruolo + opzioni binding.
 3. `openpa_bootstrapitalia`: serializer, fixture schema, registrazione, banner errori, tabella live, traduzioni.
 4. Test locali, poi QA.
