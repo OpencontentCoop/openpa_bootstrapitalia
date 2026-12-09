@@ -205,6 +205,9 @@ try {
     throws('link senza https:// => eccezione con il nome del Documento', function () use ($serializer, $f3) {
         $serializer->fetchCartaServizi($f3);
     }, \OpenPABootstrapItalia\Anac\InvalidVocabolarioException::class, 'Carta G');
+    throws('link non valido: il messaggio ammette http:// e https://', function () use ($serializer, $f3) {
+        $serializer->fetchCartaServizi($f3);
+    }, \OpenPABootstrapItalia\Anac\InvalidVocabolarioException::class, 'inizi con http:// o https://');
 
     // --- documento senza file, allegati ne' link ---
     $f4 = folder('art32 documento vuoto');

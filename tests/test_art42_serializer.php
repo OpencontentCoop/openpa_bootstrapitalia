@@ -279,6 +279,11 @@ foreach (['1500', '1.500', '234,5', '1500,00 €'] as $importo) {
 }
 
 check('url http accettato', 'http://h.it/a.pdf', rileggiCsv(s([riga(['provvedimento' => 'http://h.it/a.pdf'])])->toCsv())[1][9]);
+// Lo schema ANAC (commons Url, ^https?://) accetta anche http://: il
+// messaggio al redattore non deve chiedere solo https:// (cms#530).
+throws('url non valido: il messaggio ammette http:// e https://', function () {
+    s([riga(['numero' => 'N.MSG', 'provvedimento' => 'www.x.it/a.pdf'])])->toCsv();
+}, InvalidVocabolarioException::class, 'inizi con http:// o https://');
 
 // --- importi tali e quali ---
 $r = rileggiCsv(s([riga(['costi_previsti' => '1.500,00', 'costi_sostenuti' => '-9.999,99'])])->toCsv())[1];
