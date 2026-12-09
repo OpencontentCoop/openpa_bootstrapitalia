@@ -2733,6 +2733,42 @@ Sie werden vor allem dazu verwendet, die Qualität von Websites zu messen und zu
       <source>Select</source>
       <translation>Auswählen</translation>
     </message>
+    <message>
+      <source>Government of the territory acts</source>
+      <translation>Raumordnungs- und Territorialakte</translation>
+    </message>
+    <message>
+      <source>Urban planning variants</source>
+      <translation>Städtebauliche Varianten</translation>
+    </message>
+    <message>
+      <source>Planning and government of the territory</source>
+      <translation>Raumplanung und Raumordnung</translation>
+    </message>
+    <message>
+      <source>Urban planning variant</source>
+      <translation>Städtebauliche Variante</translation>
+    </message>
+    <message>
+      <source>Adoption</source>
+      <translation>Annahme</translation>
+    </message>
+    <message>
+      <source>Notice</source>
+      <translation>Bekanntmachung</translation>
+    </message>
+    <message>
+      <source>Proposals</source>
+      <translation>Vorschläge</translation>
+    </message>
+    <message>
+      <source>Approval</source>
+      <translation>Genehmigung</translation>
+    </message>
+    <message>
+      <source>Preparatory acts</source>
+      <translation>Vorbereitende Akten</translation>
+    </message>
   </context>
   <context>
     <name>bootstrapitalia/csvimport</name>

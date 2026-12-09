@@ -1185,6 +1185,51 @@ Documenti per `document_type` — meccanismo preesistente, non toccato).
 Vedi `installer/modules/trasparenza-additional-anac-schemes/CLAUDE.md` per
 il content model (dataset, `condition: content_exists()`, zone/block id).
 
+### `Art39Serializer` e `PageVariantiProvider` — Pianificazione e governo del territorio (cms#531)
+
+art. 39 d.lgs. 33/2013, schema ad adesione volontaria, **solo profilo C1, solo italiano**. Tre uscite:
+CSV `art.39-piani` (atti di governo del territorio), CSV `art.39-varianti` (una riga per proposta
+ricevuta, o una riga con i campi proposta vuoti se la variante non ne ha) e JSON `art.39`
+(`attiDiGoverno[]` + `variantiUrbanistiche[]`, schema `schema/art.39-v1.0.schema.json`, validato da
+`JsonSchemaValidator`). Id `schema_pubblicazione`: 42/43/44 (`SchemaPubblicazioneLookup`).
+
+**Due sorgenti diverse**:
+- `art.39-piani`: dataset "Atti di governo del territorio" (remote_id del dataset `atti_governo_territorio`, righe
+  `csv_resource`), come gli altri dataset trasparenza.
+- `art.39-varianti`: contenuti veri, classi `urban_variant` (in Trasparenza, sotto la pagina "Pianificazione e governo
+  del territorio") e `urban_proposal` (in Media, come le tappe di un itinerario: un contenuto di servizio, mai
+  mostrato come pagina autonoma). Documenti riusati dalla classe `document` esistente, relazioni con
+  `MaxRelations` = 1 dove lo schema vuole un solo documento (`openpa.ini`).
+
+**Enum con etichette diverse tra pagina ed export**: `Trasmissione online (pec)` nello schema ANAC, "Trasmissione
+online (PEC)" nella pagina; `Societa` (senza accento) nello schema, "Società" nella pagina. Le mappe sono in
+`Art39Serializer` (export) e `PageVariantiProvider` (pagina): non unificarle.
+
+**Nascondere una variante = stato privacy `private`** (state assign, come per i procedimenti). Una variante privata
+sparisce da tabella ed export (`DatasetVisibility::isPublic`). Un documento collegato **non pubblico** non si vede in
+tabella, e la variante **esce dall'export con errore esplicito** (`ExportErrorTracker`); stesso esito per un
+documento senza file. Mai esportare un URL che il cittadino non puo' aprire.
+
+**Pagina**: tabella live `art.39-varianti` (`PageVariantiProvider::getRowsJson()`, registrato in
+`LiveRenderingRegistry` sia in `PROVIDERS` sia in `REPLACES_CLASS_IDENTIFIER`). Niente filtri, ordine per data di
+adozione decrescente (timestamp in `dataAdozioneTs`), colonne: Variante, Adozione (tipo atto, numero, data, oggetto,
+documento), Avviso, Proposte, Approvazione, Atti istruttori. I testi passano da `textContent`/`toSafeJson()`, mai HTML.
+`REPLACES_CLASS_IDENTIFIER` fa escludere `urban_variant` anche dall'elenco figli
+(`content_trasparenza.php`, `getChildrenFetchParameters()` e `getExcludeClassesForExtraChildren()`): senza, ogni
+variante compare due volte. L'indice Solr invalida la cache della tabella per `urban_variant`/`urban_proposal`
+(`index_live_rendering_cache_bust.php`).
+
+**Scheda della variante**: le proposte si vedono come card, non come link, con un override del datatype
+(`override/templates/datatype/view/relations_urban_variant_proposals.tpl`, regola
+`datatype_view_urban_variant_proposals` in `override.ini`, match su classe+attributo).
+
+**`HideExportIfEmpty`**: `art.39-piani`, `art.39-varianti` e `art.39` nascosti se la relativa sorgente e' vuota
+(`isAnacSchemaSourceEmpty()`, con `isArt39AttiEmpty()` per il dataset). `HideLiveRenderingBlockIfEmpty` per
+`art.39-varianti`.
+
+Test: `tests/test_art39_serializer.php`. Content model, ruoli e dataset: vedi
+`installer/modules/trasparenza-additional-anac-schemes/CLAUDE.md`.
+
 ## Gestione errori e casi limite
 
 ### Le due eccezioni di dominio, e cosa succede davvero quando scattano

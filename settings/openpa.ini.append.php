@@ -223,6 +223,7 @@ EnableAnacLiveRendering=disabled
 # significato diverso da quello della tabella - vedi CLAUDE.md).
 HideLiveRenderingBlockIfEmpty[]
 HideLiveRenderingBlockIfEmpty[]=art.13-op
+HideLiveRenderingBlockIfEmpty[]=art.39-varianti
 
 # Schemi ANAC per cui il blocco "Schemi pubblicazione ANAC" va nascosto in
 # pagina quando il dato sorgente e' vuoto ADESSO (cms#527) - indipendente da
@@ -241,6 +242,9 @@ HideExportIfEmpty[]=art.26-27-atti
 HideExportIfEmpty[]=art.29-as
 HideExportIfEmpty[]=art.29-PA-prev
 HideExportIfEmpty[]=art.29-PA-cons
+HideExportIfEmpty[]=art.39-piani
+HideExportIfEmpty[]=art.39-varianti
+HideExportIfEmpty[]=art.39
 
 # Schemi ANAC (identificativi ExportErrorTracker, es. art.13-pa) per cui un
 # EmptyExportException (nessun dato trovato, non un errore di validazione)
@@ -363,6 +367,10 @@ StrictUrlSkip[]
 #StrictUrlSkip[]=classe/attributo
 #MaxRelations[class_identifier/attribute_identifier]=max_count
 MaxRelations[document/image]=1
+MaxRelations[urban_variant/adoption_document]=1
+MaxRelations[urban_variant/notice_document]=1
+MaxRelations[urban_variant/approval_document]=1
+MaxRelations[urban_proposal/document]=1
 MaxRelations[public_service/image]=1
 # Regola "almeno un contenuto per fase" del bando di gara (file, documenti correlati, note, link esterno).
 # Se disabled la regola non viene applicata (es. enti che pubblicano con il solo link alla BDNCP).
