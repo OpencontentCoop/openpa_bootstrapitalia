@@ -17,7 +17,7 @@
                         </pre>
                     {elseif is_set($built_in_app_api_base_url)}
                         <pre style="white-space: break-spaces;">{*
-                            *}{concat('<widget-formio service-id="', $service_id, '" base-url="', $built_in_app_api_base_url, '" formserver-url="', $formserver_url, '" pdnd-url="', $pdnd_url, '"></widget-formio>')|wash()}<br /><br />{*
+                            *}{concat('<widget-formio service-id="', $service_id, '" base-url="', $built_in_app_api_base_url, '" pdnd-url="', $pdnd_url, '"', cond($checkout_url|ne(''), concat(' payment-checkout-api-url="', $checkout_url, '"'), ''), '></widget-formio>')|wash()}<br /><br />{*
                             *}{'<script defer src="'|wash()}{if is_set($built_in_app_src)}{$built_in_app_src}{else}{openpaini('StanzaDelCittadinoBridge', concat('BuiltInWidgetSource_', $built_in_app))}{/if}{'"></script>'|wash()}{*
                             *}{if $built_in_app_style|ne('')}<br /><br />{'<link rel="stylesheet" type="text/css" href="'|wash()}{$built_in_app_style}{'" />'|wash()}{/if}
                         </pre>
@@ -86,12 +86,15 @@
                 {if $built_in_app_style|ne('')}<link rel="stylesheet" type="text/css" href="{$built_in_app_style}" />{/if}
             </div>
         {elseif and($built_in_app_is_enabled, is_set($built_in_app_api_base_url))}
+            {* widget-formio è inline di default: block + spazio riservato evitano il salto di layout al caricamento (come nell'area personale) *}
+            <style>widget-formio{ldelim}display:block;min-height:70vh{rdelim}</style>
             <div class="buitinapp mb-5">
+                {* formserver-url non è un attributo del widget: il form arriva dai dati del servizio *}
                 <widget-formio
-                        service-id="{$service_id}"
-                        base-url="{$built_in_app_api_base_url}"
-                        formserver-url="{$formserver_url}"
-                        pdnd-url="{$pdnd_url}">
+                        service-id="{$service_id|wash()}"
+                        base-url="{$built_in_app_api_base_url|wash()}"
+                        pdnd-url="{$pdnd_url|wash()}"
+                        {if $checkout_url|ne('')}payment-checkout-api-url="{$checkout_url|wash()}"{/if}>
                 </widget-formio>
                 <script defer src="{$built_in_app_src}"></script>
                 {if $built_in_app_style|ne('')}<link rel="stylesheet" type="text/css" href="{$built_in_app_style}" />{/if}

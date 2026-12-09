@@ -16,6 +16,7 @@ ModuleList[]=manifest.json
 ModuleList[]=service-worker.js
 ModuleList[]=favicon
 ModuleList[]=pagamento
+ModuleList[]=compila
 ModuleList[]=login-oauth
 ModuleList[]=relata
 ModuleList[]=statistiche
