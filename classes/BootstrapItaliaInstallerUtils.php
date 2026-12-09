@@ -1273,6 +1273,164 @@ class BootstrapItaliaInstallerUtils
     }
 
     /**
+     * Vero se inizio e fine del periodo di riferimento sono valorizzati e cadono nello stesso giorno: e' il
+     * segno del vecchio default della classe `dataset` (data di distribuzione), non un periodo scelto da un
+     * redattore. Un periodo vero (giorni diversi) o un campo vuoto non vanno toccati.
+     */
+    public static function shouldClearDefaultPeriod(?int $start, ?int $end): bool
+    {
+        if (empty($start) || empty($end)) {
+            return false;
+        }
+
+        return date('Y-m-d', $start) === date('Y-m-d', $end);
+    }
+
+    /**
+     * Vero se una data salvata vale 0 (01/01/1970): non e' mai una data valida, un campo data vuoto e' NULL.
+     *
+     * @param int|string|null $raw
+     */
+    public static function isZeroDate($raw): bool
+    {
+        return $raw !== null && $raw !== '' && (int)$raw === 0;
+    }
+
+    /**
+     * Restituisce la definizione del dataset con apiEnabled a true (booleano); il resto resta identico.
+     */
+    public static function enableDatasetApi(array $definition): array
+    {
+        $definition['apiEnabled'] = true;
+
+        return $definition;
+    }
+
+    /**
+     * Sostituisce il nome generico "item" con quello indicato (etichetta del pulsante "Aggiungi ..."); un nome
+     * gia' diverso da "item" e' una scelta dell'ente e non si tocca.
+     */
+    public static function setDatasetItemName(array $definition, string $itemName): array
+    {
+        if (($definition['itemName'] ?? 'item') === 'item' && $itemName !== '') {
+            $definition['itemName'] = $itemName;
+        }
+
+        return $definition;
+    }
+
+    /**
+     * Patch mirata dei dataset ANAC distribuiti con valori di default errati (nessun reset, nessun
+     * `update: true`: i contenuti sono stati popolati dai redattori):
+     * - svuota "Inizio/Fine del periodo di riferimento" se coincidono nello stesso giorno (default della
+     *   classe, poi corretto); `issued` e il resto non cambiano;
+     * - abilita apiEnabled (inserimento righe dal sito) nella definizione csv_resource.
+     * Ripubblica solo se c'e' qualcosa da cambiare. La copertura geografica la sistema
+     * fixAnacDatasetSpatialDefault.
+     *
+     * steps:
+     *     -   type: php_callable
+     *         identifier: 'BootstrapItaliaInstallerUtils::fixAnacDatasetLegacyDefaults'
+     *         remote_ids:
+     *             - dati_sui_pagamenti
+     *             - corte_dei_conti
+     *         item_names:   # opzionale: nome dell'elemento per lingua, solo dove vale ancora "item"
+     *             dati_sui_pagamenti: {ita-IT: Pagamento, ger-DE: Zahlung}
+     */
+    public static function fixAnacDatasetLegacyDefaults(AbstractStepInstaller $step)
+    {
+        $remoteIds = $step->getStep()['remote_ids'] ?? [];
+        $itemNames = $step->getStep()['item_names'] ?? [];
+
+        foreach ($remoteIds as $remoteId) {
+            $object = eZContentObject::fetchByRemoteID($remoteId);
+            if (!$object instanceof eZContentObject) {
+                continue;
+            }
+
+            // attributi da cambiare: [identifier, language] => ...
+            $clearLanguages = [];
+            $apiAttributes = [];
+            $periods = [];
+            $allAttributes = [];
+            foreach ($object->availableLanguages() as $languageCode) {
+                $allAttributes = array_merge(
+                    $allAttributes,
+                    $object->contentObjectAttributes(true, $object->attribute('current_version'), $languageCode, false)
+                );
+            }
+            foreach ($allAttributes as $attribute) {
+                $identifier = $attribute->attribute('contentclass_attribute_identifier');
+                $language = $attribute->attribute('language_code');
+                if ($identifier === 'start_date' || $identifier === 'end_date') {
+                    $raw = $attribute->attribute('data_int');
+                    $periods[$language][$identifier] = $raw === null ? null : (int)$raw;
+                    if (self::isZeroDate($raw)) {
+                        // 0 = 01/01/1970, mai una data valida: un campo vuoto e' NULL
+                        $clearLanguages[$language] = true;
+                    }
+                } elseif ($identifier === 'csv_resource') {
+                    $definition = json_decode((string)$attribute->attribute('data_text'), true);
+                    $newName = $itemNames[$remoteId][$language] ?? '';
+                    if (is_array($definition)
+                        && (($definition['apiEnabled'] ?? false) !== true
+                            || self::setDatasetItemName($definition, $newName) !== $definition)) {
+                        $apiAttributes[$language] = true;
+                    }
+                }
+            }
+            foreach ($periods as $language => $period) {
+                if (self::shouldClearDefaultPeriod($period['start_date'] ?? null, $period['end_date'] ?? null)) {
+                    $clearLanguages[$language] = true;
+                }
+            }
+
+            $languagesToPatch = array_keys($clearLanguages + $apiAttributes);
+            if (empty($languagesToPatch)) {
+                continue;
+            }
+
+            // una nuova versione per lingua: createNewVersion senza lingua tocca solo quella iniziale
+            foreach ($languagesToPatch as $languageCode) {
+                $step->getLogger()->info(" - Patch periodo/apiEnabled su $remoteId ($languageCode)");
+
+                $object = eZContentObject::fetchByRemoteID($remoteId);
+                $newVersion = $object->createNewVersionIn($languageCode, $languageCode, false, true);
+                if (!$newVersion instanceof eZContentObjectVersion) {
+                    throw new Exception("Unable to create a new version for object {$object->attribute('id')}");
+                }
+                $newVersion->setAttribute('modified', time());
+                $newVersion->store();
+
+                foreach ($newVersion->contentObjectAttributes($languageCode) as $newAttribute) {
+                    $identifier = $newAttribute->attribute('contentclass_attribute_identifier');
+                    if (($identifier === 'start_date' || $identifier === 'end_date') && isset($clearLanguages[$languageCode])) {
+                        $newAttribute->setAttribute('data_int', null);
+                        $newAttribute->store();
+                    } elseif ($identifier === 'csv_resource' && isset($apiAttributes[$languageCode])) {
+                        $definition = json_decode((string)$newAttribute->attribute('data_text'), true);
+                        if (is_array($definition)) {
+                            $definition = self::enableDatasetApi($definition);
+                            $definition = self::setDatasetItemName($definition, $itemNames[$remoteId][$languageCode] ?? '');
+                            $newAttribute->setAttribute('data_text', json_encode($definition));
+                            $newAttribute->store();
+                        }
+                    }
+                }
+
+                $result = eZOperationHandler::execute('content', 'publish', [
+                    'object_id' => $newVersion->attribute('contentobject_id'),
+                    'version' => $newVersion->attribute('version'),
+                ]);
+
+                if ($result['status'] != eZModuleOperationInfo::STATUS_CONTINUE) {
+                    throw new Exception('Publish failed with status ' . var_export($result['status'], true));
+                }
+            }
+        }
+    }
+
+    /**
      * Nasconde un contenuto esistente (stato privacy.private) e redirige il
      * suo path pubblico naturale verso un altro nodo, con un redirect 301
      * nativo eZ (eZURLAliasML::storePath(), action 'eznode:', $aliasRedirects

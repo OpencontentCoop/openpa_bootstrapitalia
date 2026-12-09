@@ -1368,6 +1368,35 @@ variante compare due volte. L'indice Solr invalida la cache della tabella per `u
 Test: `tests/test_art39_serializer.php`. Content model, ruoli e dataset: vedi
 `installer/modules/trasparenza-additional-anac-schemes/CLAUDE.md`.
 
+### Patch dei dataset ANAC già distribuiti (`fixAnacDatasetLegacyDefaults`, cms#558)
+
+`BootstrapItaliaInstallerUtils::fixAnacDatasetLegacyDefaults` è uno step
+`php_callable` di `trasparenza-c1`/`-c2` per `dati_sui_pagamenti` e
+`corte_dei_conti`. Nessun reset né `update: true` (i contenuti sono popolati dai
+redattori): corregge solo i difetti noti e ripubblica solo se serve.
+
+- **Periodo di riferimento**: la classe `dataset` aveva come default, a campo
+  vuoto, la data odierna per `start_date`/`end_date`. Se inizio e fine cadono
+  nello stesso giorno (`shouldClearDefaultPeriod()`) vengono svuotati; un
+  periodo vero non si tocca. `issued` non cambia.
+- **`apiEnabled`** nella definizione `csv_resource` forzato a `true`
+  (`enableDatasetApi()`), il resto della definizione resta identico.
+- **`itemName`**: `item` diventa il nome indicato nel parametro `item_names`
+  (per lingua), solo se vale ancora `item` (`setDatasetItemName()`).
+- La copertura geografica la corregge `fixAnacDatasetSpatialDefault`.
+
+Due trappole trovate provandola in locale:
+
+1. **Un campo `ezdate` vuoto è `NULL`, non `0`.** `0` è il 01/01/1970 e la
+   pagina lo mostra. Uno `0` già scritto (`isZeroDate()`) viene riportato a
+   `NULL`.
+2. **Una nuova versione per lingua.** `createNewVersion()` senza lingua tocca
+   solo la lingua iniziale: la patch usa `createNewVersionIn($lingua, $lingua)`
+   per ogni lingua da correggere. È idempotente: alla seconda applicazione non fa
+   nulla.
+
+Test (logica pura): `php tests/test_anac_dataset_legacy_defaults.php`.
+
 ## Gestione errori e casi limite
 
 ### Le due eccezioni di dominio, e cosa succede davvero quando scattano
