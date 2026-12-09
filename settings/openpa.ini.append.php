@@ -224,6 +224,7 @@ EnableAnacLiveRendering=disabled
 HideLiveRenderingBlockIfEmpty[]
 HideLiveRenderingBlockIfEmpty[]=art.13-op
 HideLiveRenderingBlockIfEmpty[]=art.35-proc
+HideLiveRenderingBlockIfEmpty[]=art.39-varianti
 
 # Schemi ANAC per cui il blocco "Schemi pubblicazione ANAC" va nascosto in
 # pagina quando il dato sorgente e' vuoto ADESSO (cms#527) - indipendente da
@@ -252,6 +253,9 @@ HideExportIfEmpty[]=art.35-uff-istanze
 HideExportIfEmpty[]=art.35-uff-sost
 HideExportIfEmpty[]=art.35
 HideExportIfEmpty[]=art.42
+HideExportIfEmpty[]=art.39-piani
+HideExportIfEmpty[]=art.39-varianti
+HideExportIfEmpty[]=art.39
 
 # Schemi ANAC (identificativi ExportErrorTracker, es. art.13-pa) per cui un
 # EmptyExportException (nessun dato trovato, non un errore di validazione)
@@ -380,6 +384,10 @@ StrictUrlSkip[]
 #StrictUrlSkip[]=classe/attributo
 #MaxRelations[class_identifier/attribute_identifier]=max_count
 MaxRelations[document/image]=1
+MaxRelations[urban_variant/adoption_document]=1
+MaxRelations[urban_variant/notice_document]=1
+MaxRelations[urban_variant/approval_document]=1
+MaxRelations[urban_proposal/document]=1
 MaxRelations[public_service/image]=1
 # art.35 Tipologie di procedimento: lo schema ANAC vuole un solo oggetto per ufficio/servizio/titolare
 MaxRelations[administrative_procedure/responsible_office]=1

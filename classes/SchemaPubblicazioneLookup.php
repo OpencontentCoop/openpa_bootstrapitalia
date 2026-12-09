@@ -85,6 +85,9 @@ class SchemaPubblicazioneLookup
         'art.35-uff-sost' => 39,
         'art.35' => 40,
         'art.42' => 41,
+        'art.39-piani' => 42,
+        'art.39-varianti' => 43,
+        'art.39' => 44,
     ];
 
     /**
@@ -140,6 +143,9 @@ class SchemaPubblicazioneLookup
         'art.35-uff-sost' => 'Holders of substitute power',
         'art.35' => 'Administrative procedures',
         'art.42' => 'Extraordinary and emergency interventions',
+        'art.39-piani' => 'Government of the territory acts',
+        'art.39-varianti' => 'Urban planning variants',
+        'art.39' => 'Planning and government of the territory',
     ];
 
     /**

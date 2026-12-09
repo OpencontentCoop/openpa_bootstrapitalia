@@ -1,0 +1,239 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$id": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/art.39-v1.0.schema.json",
+    "type": "object",
+    "title": "Trasparenza dell'attività di pianificazione e governo del territorio (art. 39 d.lgs. 33/2013)",
+    "additionalProperties": false,
+    "properties": {
+        "$schema": {
+            "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Url"
+        },
+        "intestazione": {
+            "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Intestazione"
+        },
+        "attiDiGoverno": {
+            "type": "array",
+            "description": "Piani di governo del territorio, generali o attuativi, e eventuali varianti",
+            "minItems": 1,
+            "items": {
+                "$ref": "#/definitions/AttoDiGovernoDelTerritorio"
+            }
+        },
+        "variantiUrbanistiche": {
+            "type": "array",
+            "description": "Varianti/Trasformazioni urbanistiche che assegnano diritti edificatori",
+            "minItems": 1,
+            "items": {
+                "$ref": "#/definitions/VarianteUrbanistica"
+            }
+        }
+    },
+    "required": [
+        "$schema",
+        "intestazione"
+    ],
+    "definitions": {
+        "AttoDiGovernoDelTerritorio": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "tipoAtto": {
+                    "$comment": "Tipologia di atto",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Denominazione"
+                },
+                "oggetto": {
+                    "$comment": "Descrizione dell’oggetto",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Descrizione"
+                },
+                "dataApprovazione": {
+                    "$comment": "Data di approvazione definitiva dello strumento urbanistico o della variante",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Data"
+                },
+                "urlDocumento": {
+                    "$comment": "Link al documento pubblicato",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Url"
+                }
+            },
+            "required": [
+                "tipoAtto",
+                "oggetto",
+                "dataApprovazione",
+                "urlDocumento"
+            ]
+        },
+        "VarianteUrbanistica": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "tipoAtto": {
+                    "$comment": "Tipologia di atto",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Denominazione"
+                },
+                "oggetto": {
+                    "$comment": "Descrizione della variante",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Descrizione"
+                },
+                "deliberaAdozione": {
+                    "$comment": "Delibera di adozione definitiva",
+                    "$ref": "#/definitions/DeliberaAdozione"
+                },
+                "avviso": {
+                    "$comment": "Avviso/invito a presentare proposte",
+                    "$ref": "#/definitions/InfoPresentazioneProposte"
+                },
+                "proposte": {
+                    "type": "array",
+                    "description": "Proposta/e ricevuta",
+                    "minItems": 1,
+                    "items": {
+                        "$ref": "#/definitions/PropostaRicevuta"
+                    }
+                },
+                "deliberaApprovazione": {
+                    "$comment": "Delibera di approvazione DEFINITIVA della variante/proposta di trasformazione urbanistica prescelta",
+                    "$ref": "#/definitions/DeliberaApprovazione"
+                },
+                "attiIstruttori": {
+                    "type": "array",
+                    "description": "Altri eventuali atti istruttori e documentazione ritenuta utile",
+                    "minItems": 1,
+                    "items": {
+                        "$ref": "#/definitions/AttoIstruttorio"
+                    }
+                }
+            },
+            "required": [
+                "tipoAtto",
+                "oggetto",
+                "deliberaAdozione",
+                "avviso",
+                "deliberaApprovazione"
+            ]
+        },
+        "DeliberaAdozione": {
+            "type": "object",
+            "description": "Delibera di adozione definitiva",
+            "additionalProperties": false,
+            "properties": {
+                "numero": {
+                    "$comment": "Identificativo interno dell’atto",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Denominazione"
+                },
+                "dataApprovazione": {
+                    "$comment": "Data di approvazione definitiva e data di pubblicazione",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Data"
+                },
+                "urlDocumento": {
+                    "$comment": "Link al documento pubblicato",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Url"
+                }
+            },
+            "required": [
+                "numero",
+                "dataApprovazione",
+                "urlDocumento"
+            ]
+        },
+        "DeliberaApprovazione": {
+            "type": "object",
+            "description": "Delibera di approvazione DEFINITIVA della variante/proposta di trasformazione urbanistica prescelta",
+            "additionalProperties": false,
+            "properties": {
+                "motivazione": {
+                    "$comment": "Motivazione della scelta effettuata",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Descrizione"
+                },
+                "urlDocumento": {
+                    "$comment": "Link al documento pubblicato",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Url"
+                }
+            },
+            "required": [
+                "motivazione",
+                "urlDocumento"
+            ]
+        },
+        "InfoPresentazioneProposte": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "urlDocumento": {
+                    "$comment": "Link al documento pubblicato",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Url"
+                },
+                "modalita": {
+                    "$ref": "#/definitions/ModalitaPresentazioneEnum"
+                },
+                "termine": {
+                    "$comment": "Termine ultimo per la trasmissione delle proposte",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Data"
+                }
+            },
+            "required": [
+                "urlDocumento",
+                "modalita",
+                "termine"
+            ]
+        },
+        "PropostaRicevuta": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "proponente": {
+                    "$comment": "Soggetto che ha formulato la proposta",
+                    "$ref": "#/definitions/SoggettoProponenteEnum"
+                },
+                "oggetto": {
+                    "$comment": "Area di riferimento, tipo di intervento proposto e in variante a quale strumento urbanistico vigente",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Descrizione"
+                },
+                "urlDocumento": {
+                    "$comment": "Link al documento della proposta pubblicato",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Url"
+                }
+            },
+            "required": [
+                "proponente",
+                "oggetto",
+                "urlDocumento"
+            ]
+        },
+        "AttoIstruttorio": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "tipoAtto": {
+                    "$comment": "Descrizione dell’atto e del relativo oggetto",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Denominazione"
+                },
+                "oggetto": {
+                    "$comment": "Descrizione della variante",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Descrizione"
+                },
+                "urlDocumento": {
+                    "$comment": "Link al documento della proposta pubblicato",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Url"
+                }
+            },
+            "required": [
+                "tipoAtto",
+                "oggetto",
+                "urlDocumento"
+            ]
+        },
+        "SoggettoProponenteEnum": {
+            "enum": [
+                "Privato cittadino",
+                "Societa",
+                "Impresa"
+            ]
+        },
+        "ModalitaPresentazioneEnum": {
+            "enum": [
+                "Trasmissione online (pec)",
+                "A mano e protocollata",
+                "Altro"
+            ]
+        }
+    }
+}

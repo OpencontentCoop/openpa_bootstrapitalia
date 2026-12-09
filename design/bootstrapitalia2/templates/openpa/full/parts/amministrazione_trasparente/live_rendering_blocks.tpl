@@ -147,6 +147,15 @@ div[id^="live-rendering-"][id$="_wrapper"] .dataTables_paginate{margin-top:.5rem
                 <th>{'Publication date'|i18n('bootstrapitalia/anac_export')}</th>
                 <th>{'Document'|i18n('bootstrapitalia/anac_export')}</th>
             </tr>
+            {elseif $block.schema|eq('art.39-varianti')}
+            <tr>
+                <th>{'Urban planning variant'|i18n('bootstrapitalia/anac_export')}</th>
+                <th>{'Adoption'|i18n('bootstrapitalia/anac_export')}</th>
+                <th>{'Notice'|i18n('bootstrapitalia/anac_export')}</th>
+                <th>{'Proposals'|i18n('bootstrapitalia/anac_export')}</th>
+                <th>{'Approval'|i18n('bootstrapitalia/anac_export')}</th>
+                <th>{'Preparatory acts'|i18n('bootstrapitalia/anac_export')}</th>
+            </tr>
             {elseif or($block.schema|eq('art.23-org'), $block.schema|eq('art.23-altra-tipologia'))}
             <tr>
                 <th>{'Date'|i18n('bootstrapitalia/anac_export')}</th>
@@ -187,6 +196,33 @@ $(document).ready(function () {ldelim}
     var datatableLanguageUrl = "{concat('javascript/datatable/',$current_language,'.json')|ezdesign(no)}";
 
     var TRUNCATABLE_TEXT_THRESHOLD = 200;
+
+    // art.39-varianti: cella con righe di testo (escape via textContent) e link ai documenti pubblici.
+    function renderArt39Cell(lines, docs) {ldelim}
+        var wrap = document.createElement('div');
+        (lines || []).forEach(function (text) {ldelim}
+            if (!text) {ldelim} return; {rdelim}
+            var p = document.createElement('p');
+            p.className = 'small mb-0';
+            p.textContent = text;
+            wrap.appendChild(p);
+        {rdelim});
+        (docs || []).forEach(function (d) {ldelim}
+            if (!d) {ldelim} return; {rdelim}
+            var p = document.createElement('p');
+            p.className = 'small mb-0';
+            if (d.url) {ldelim}
+                var a = document.createElement('a');
+                a.href = d.url;
+                a.textContent = d.nome;
+                p.appendChild(a);
+            {rdelim} else {ldelim}
+                p.textContent = d.nome;
+            {rdelim}
+            wrap.appendChild(p);
+        {rdelim});
+        return wrap.innerHTML;
+    {rdelim}
 
     function renderTruncatableText(data, type) {ldelim}
         if (type !== 'display') {ldelim} return data; {rdelim}
@@ -324,6 +360,46 @@ $(document).ready(function () {ldelim}
                 return a.outerHTML;
             {rdelim} {rdelim}
         ]
+        {elseif $block.schema|eq('art.39-varianti')}
+        columns: [
+            {ldelim} data: 'titolo', render: function (data, type, row) {ldelim}
+                if (type !== 'display') {ldelim} return data; {rdelim}
+                var a = document.createElement('a');
+                a.href = row.url;
+                a.textContent = data;
+                return a.outerHTML;
+            {rdelim} {rdelim},
+            {ldelim} data: 'dataAdozione', render: function (data, type, row) {ldelim}
+                if (type === 'sort' || type === 'type') {ldelim} return row.dataAdozioneTs || 0; {rdelim}
+                var act = (row.tipoAtto || '') + (row.numero ? ' n. ' + row.numero : '') + (data ? ' del ' + data : '');
+                if (type !== 'display') {ldelim} return act + ' ' + (row.oggetto || ''); {rdelim}
+                return renderArt39Cell([act.trim(), row.oggetto], [row.adozione]);
+            {rdelim} {rdelim},
+            {ldelim} data: 'modalita', orderable: false, render: function (data, type, row) {ldelim}
+                if (type !== 'display') {ldelim} return data; {rdelim}
+                return renderArt39Cell([data, row.termine], [row.avviso]);
+            {rdelim} {rdelim},
+            {ldelim} data: 'proposte', orderable: false, render: function (data, type, row) {ldelim}
+                if (type !== 'display') {ldelim} return (data || []).map(function (p) {ldelim} return p.nome + ' ' + p.oggetto; {rdelim}).join(' '); {rdelim}
+                var wrap = document.createElement('div');
+                (data || []).forEach(function (p) {ldelim}
+                    var item = document.createElement('div');
+                    item.className = 'mb-2';
+                    item.innerHTML = renderArt39Cell([[p.proponente, p.oggetto].filter(Boolean).join(' - ')], [p.documento]);
+                    wrap.appendChild(item);
+                {rdelim});
+                return wrap.innerHTML;
+            {rdelim} {rdelim},
+            {ldelim} data: 'motivazione', orderable: false, render: function (data, type, row) {ldelim}
+                if (type !== 'display') {ldelim} return data; {rdelim}
+                return renderArt39Cell([data], [row.approvazione]);
+            {rdelim} {rdelim},
+            {ldelim} data: 'atti', orderable: false, render: function (data, type, row) {ldelim}
+                if (type !== 'display') {ldelim} return (data || []).map(function (d) {ldelim} return d.nome; {rdelim}).join(' '); {rdelim}
+                return renderArt39Cell([], data || []);
+            {rdelim} {rdelim}
+        ],
+        order: [[1, 'desc']]
         {elseif or($block.schema|eq('art.23-org'), $block.schema|eq('art.23-altra-tipologia'))}
         columns: [
             {ldelim} data: 'data', render: function (data, type, row) {ldelim}

@@ -44,7 +44,7 @@
  */
 class ezfIndexLiveRenderingCacheBust implements ezfIndexPlugin
 {
-    const RELEVANT_CLASSES = ['organization', 'time_indexed_role', 'online_contact_point', 'administrative_procedure'];
+    const RELEVANT_CLASSES = ['organization', 'time_indexed_role', 'online_contact_point', 'administrative_procedure', 'urban_variant', 'urban_proposal'];
 
     public function modify(eZContentObject $contentObject, &$docList)
     {

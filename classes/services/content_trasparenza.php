@@ -309,6 +309,24 @@ class ObjectHandlerServiceContentTrasparenza extends ObjectHandlerServiceBase
     }
 
     /**
+     * @return bool true se il dataset "Atti di governo del territorio" (art.39) non esiste o non ha righe
+     */
+    private function isArt39AttiEmpty()
+    {
+        $object = \eZContentObject::fetchByRemoteID(\OpenPABootstrapItalia\Anac\Serializer\Art39Serializer::DATASET_REMOTE_ID);
+        if (!$object instanceof \eZContentObject) {
+            return true;
+        }
+        $dataMap = $object->fetchDataMap(false, \SchemaPubblicazioneLookup::EXPORT_LANGUAGE);
+        if (!isset($dataMap['csv_resource'])) {
+            return true;
+        }
+        $repository = new \OpendataDatasetSearchableRepository($dataMap['csv_resource']);
+
+        return $repository->countSearchableObjects() === 0;
+    }
+
+    /**
      * @return bool true se il dato sorgente di $schema e' vuoto ADESSO -
      *         usato solo da getAnacExports() quando lo schema e' elencato in
      *         [Trasparenza] HideExportIfEmpty[]. Schema sconosciuto a questo
@@ -378,6 +396,16 @@ class ObjectHandlerServiceContentTrasparenza extends ObjectHandlerServiceBase
 
             case \OpenPABootstrapItalia\Anac\Serializer\Art32Serializer::SCHEMA_IDENTIFIER_CA:
                 return $this->isDatasetEmpty('class_action');
+
+            case \OpenPABootstrapItalia\Anac\Serializer\Art39Serializer::SCHEMA_IDENTIFIER_PIANI:
+                return $this->isArt39AttiEmpty();
+
+            case \OpenPABootstrapItalia\Anac\Serializer\Art39Serializer::SCHEMA_IDENTIFIER_VARIANTI:
+                return \OpenPABootstrapItalia\Anac\Serializer\Art39Serializer::countVariantiPubbliche() === 0;
+
+            case \OpenPABootstrapItalia\Anac\Serializer\Art39Serializer::SCHEMA_IDENTIFIER_JSON:
+                return $this->isArt39AttiEmpty()
+                    && \OpenPABootstrapItalia\Anac\Serializer\Art39Serializer::countVariantiPubbliche() === 0;
 
             default:
                 return false;
@@ -563,6 +591,18 @@ class ObjectHandlerServiceContentTrasparenza extends ObjectHandlerServiceBase
      *         getTableFieldsParameters() per non mostrare la stessa classe
      *         due volte (tabella dichiarativa E blocco live).
      */
+    /**
+     * Classi sostituite da una tabella live che vanno tolte anche dagli elenchi automatici dei figli (altrimenti
+     * ogni contenuto compare due volte): solo i procedimenti (art.35) e le varianti urbanistiche (art.39). Per
+     * le altre classi sostituite l'elenco continua a funzionare come prima.
+     *
+     * @return string[]
+     */
+    protected function getLiveRenderingListedClasses()
+    {
+        return array_values(array_intersect(['administrative_procedure', 'urban_variant'], $this->getLiveRenderingReplacedClasses()));
+    }
+
     protected function getLiveRenderingReplacedClasses()
     {
         if (!$this->container->hasContentObject()) {
@@ -853,7 +893,10 @@ class ObjectHandlerServiceContentTrasparenza extends ObjectHandlerServiceBase
                 $parameters = array(
                     'parent_node_id' => $this->getNode()->attribute('node_id'),
                     'class_filter_type' => 'exclude',
-                    'class_filter_array' => array(self::PAGINA_TRASPARENZA_CLASS, self::NOTA_TRASPARENZA_CLASS),
+                    'class_filter_array' => array_merge(
+                        array(self::PAGINA_TRASPARENZA_CLASS, self::NOTA_TRASPARENZA_CLASS),
+                        $this->getLiveRenderingListedClasses() // gia' mostrate dalla tabella live
+                    ),
                     'limit' => OpenPAINI::variable('GestioneFigli', 'limite_paginazione', '25'),
                     'offset' => $this->getOffset(),
                     'sort_by' => $this->getNode()->attribute('sort_array'),
@@ -922,9 +965,8 @@ class ObjectHandlerServiceContentTrasparenza extends ObjectHandlerServiceBase
             // esclusione compaiono due volte, anche nell'elenco automatico "altri contenuti". Solo questa classe (non tutte quelle sostituite da un blocco live: per le
             // altre l'elenco continua a funzionare come prima). Con il rendering live spento l'elenco
             // resta l'unico modo di vederli.
-            if (in_array('administrative_procedure', $this->getLiveRenderingReplacedClasses(), true)) {
-                $excludeClasses[] = 'administrative_procedure';
-            }
+            // Stesso per le varianti urbanistiche (art.39).
+            $excludeClasses = array_merge($excludeClasses, $this->getLiveRenderingListedClasses());
 
             $excludeClasses = array_merge($baseClasses, $excludeClasses, $this->getSuggestedClasses());
 

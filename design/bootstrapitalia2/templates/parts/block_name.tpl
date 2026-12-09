@@ -5,7 +5,7 @@
         <div class="col-12">
             {if $block.name|ne('')}
                 {if is_set($title_class)}
-                    <h2 class="{$title_class}"{if $block.view|contains('accordion')} style="border:none !important;margin-bottom: 0;padding-bottom: 0 !important;"{/if}>{$block.name|wash()}</h2>
+                    {def $heading_tag = cond(is_set($title_tag), $title_tag, 'h2')}<{$heading_tag} class="{$title_class}"{if $block.view|contains('accordion')} style="border:none !important;margin-bottom: 0;padding-bottom: 0 !important;"{/if}>{$block.name|wash()}</{$heading_tag}>{undef $heading_tag}
                 {elseif $block_index|gt(3)}
                     <h2 class="block-title{if is_set($css_class)} {$css_class}{/if}"{if $block.view|contains('accordion')} style="border:none !important;margin-bottom: 0;padding-bottom: 0 !important;"{/if}>{$block.name|wash()}</h2>
                 {else}
