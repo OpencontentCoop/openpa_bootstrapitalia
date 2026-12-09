@@ -195,7 +195,7 @@ class Art32Serializer
             $urlSentenza = trim((string)($data['url_sentenza'] ?? ''));
             if (!preg_match('#^https?://#i', $urlSentenza) || filter_var($urlSentenza, FILTER_VALIDATE_URL) === false) {
                 throw new \OpenPABootstrapItalia\Anac\InvalidVocabolarioException(
-                    "Link '{$urlSentenza}' non valido per la class action '{$numero}': serve un indirizzo completo che inizi con https://, senza spazi"
+                    "Link '{$urlSentenza}' non valido per la class action '{$numero}': serve un indirizzo completo che inizi con http:// o https://, senza spazi"
                 );
             }
 
@@ -495,7 +495,7 @@ class Art32Serializer
         $url = trim((string)$resolved['url']);
         if (!preg_match('#^https?://#i', $url) || filter_var($url, FILTER_VALIDATE_URL) === false) {
             throw new \OpenPABootstrapItalia\Anac\InvalidVocabolarioException(
-                "Link '{$url}' non valido nel documento '" . $latest->attribute('name') . "' (carta dei servizi): serve un indirizzo completo che inizi con https://, senza spazi"
+                "Link '{$url}' non valido nel documento '" . $latest->attribute('name') . "' (carta dei servizi): serve un indirizzo completo che inizi con http:// o https://, senza spazi"
             );
         }
 

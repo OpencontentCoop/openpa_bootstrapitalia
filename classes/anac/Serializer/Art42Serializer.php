@@ -225,7 +225,7 @@ class Art42Serializer
         $url = $riga['PROVVEDIMENTO'];
         if (!preg_match('#^https?://#', $url) || filter_var($url, FILTER_VALIDATE_URL) === false) {
             throw new \OpenPABootstrapItalia\Anac\InvalidVocabolarioException(
-                "Link '{$url}' non valido per il provvedimento '{$numero}': serve un indirizzo completo che inizi con https:// (minuscolo), senza spazi"
+                "Link '{$url}' non valido per il provvedimento '{$numero}': serve un indirizzo completo che inizi con http:// o https:// (minuscolo), senza spazi"
             );
         }
 

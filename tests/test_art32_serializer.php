@@ -229,6 +229,9 @@ throws('ca link javascript: rifiutato nel CSV', function () {
 throws('ca link con spazio sulla sentenza piu recente: messaggio con il numero', function () {
     s([], [], [ca('X', 'N. 4', '01/01/2024', 'https://h.it/a b.pdf')])->toJsonClassAction('01/12/2026', '01/12/2026');
 }, \OpenPABootstrapItalia\Anac\InvalidVocabolarioException::class, 'N. 4');
+throws('ca url non valido: il messaggio ammette http:// e https://', function () {
+    s([], [], [ca('X', 'N. 5', '01/01/2024', 'www.x.it')])->toCsvClassAction();
+}, \OpenPABootstrapItalia\Anac\InvalidVocabolarioException::class, 'inizi con http:// o https://');
 
 // --- carta dei servizi ---
 check('cs CSV', "LINK\nhttps://h/f.pdf\n", s()->toCsvCarta('https://h/f.pdf'));
