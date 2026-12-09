@@ -19,6 +19,9 @@ class StanzaDelCittadinoBooking
 
     const SHOW_HOW_TO = 'sdc_booking_show_how_to';
 
+    /** Tag Varnish (X-Cache-Tags) delle risposte di /api/openapi/booking-config */
+    const HTTP_CACHE_TAG = 'booking-config';
+
     private static $instance;
 
     private $calendars = [];
@@ -50,6 +53,7 @@ class StanzaDelCittadinoBooking
         if ($schemaBuilder instanceof CachedSchemaBuilder) {
             $schemaBuilder->clearCache();
         }
+        self::invalidateHttpCache(); // l'endpoint appare o sparisce
     }
 
     public function isServiceDiscoverEnabled(): bool
@@ -74,6 +78,7 @@ class StanzaDelCittadinoBooking
         if ($schemaBuilder instanceof CachedSchemaBuilder) {
             $schemaBuilder->clearCache();
         }
+        self::invalidateHttpCache(); // cambia view_type nella risposta
     }
 
     public function isShowHowToEnabled(): bool
@@ -88,6 +93,7 @@ class StanzaDelCittadinoBooking
         if ($schemaBuilder instanceof CachedSchemaBuilder) {
             $schemaBuilder->clearCache();
         }
+        self::invalidateHttpCache(); // cambia show_howto_in_motivation nella risposta
     }
 
     private static function initDb()
@@ -139,12 +145,18 @@ EOT;
                 if ($service > 0) {
                     eZContentCacheManager::clearContentCache($service);
                 }
-//                self::refreshView();
-                return true;
             } catch (Throwable $e) {
                 eZDebug::writeError($e->getMessage(), __METHOD__);
                 return false;
             }
+            // La configurazione è salvata: un errore nel refresh non deve farla
+            // risultare fallita (resta il pulsante refresh nel pannello).
+            try {
+                self::refreshView();
+            } catch (Throwable $e) {
+                eZDebug::writeError($e->getMessage(), __METHOD__);
+            }
+            return true;
         }
         eZDebug::writeError('Current user can not store booking config', __METHOD__);
         return false;
@@ -884,6 +896,28 @@ EOT;
         self::createViewIfNeeded();
         eZDB::instance()->query('REFRESH MATERIALIZED VIEW ocbooking');
         eZDebug::writeDebug('REFRESH MATERIALIZED VIEW ocbooking', __METHOD__);
+        self::invalidateHttpCache();
+    }
+
+    /**
+     * Invalida in Varnish tutte le risposte di /api/openapi/booking-config
+     * (ogni combinazione di query string), tramite il tag HTTP_CACHE_TAG.
+     * Il BAN viene inviato subito: index_rest.php e gli script CLI non
+     * garantiscono l'esecuzione dei cleanup handler di eZExecution.
+     * Non fa nulla se ocfoshttpcache non è attiva; non solleva mai eccezioni.
+     */
+    public static function invalidateHttpCache(): void
+    {
+        if (!class_exists('\Opencontent\FosHttpCache\CacheInvalidator')) {
+            return;
+        }
+        try {
+            \Opencontent\FosHttpCache\CacheInvalidator::instance()->invalidateTags([self::HTTP_CACHE_TAG]);
+            \Opencontent\FosHttpCache\CacheInvalidator::flush();
+            eZDebug::writeDebug('Invalidate http cache tag ' . self::HTTP_CACHE_TAG, __METHOD__);
+        } catch (Throwable $e) {
+            eZDebug::writeError($e->getMessage(), __METHOD__);
+        }
     }
 
     private static function dropView()

@@ -78,7 +78,13 @@ EndpointFactoryProvider
 | `show_howto_in_motivation` | bool | PHP: `isShowHowToEnabled()` |
 | `view_type` | string | PHP: `isSchedulerEnabled()` → `calendar`\|`select` |
 
-**Refresh cache:** `GET /api/openapi/booking-config?refresh=true` — ricrea la materialized view. Disponibile solo per utenti loggati.
+**Cache — due livelli da tenere allineati:**
+1. Materialized view `ocbooking` (Postgres): l'endpoint legge solo da qui, mai da `ocbookingconfig`.
+2. Varnish: `Cache-Control: public, max-age=10, s-maxage=600` + `X-Cache-Tags: booking-config` (`BookingOperationFactory::buildCacheHeaders()`).
+
+`StanzaDelCittadinoBooking::refreshView()` aggiorna la view **e** manda il BAN a tag (`invalidateHttpCache()`), quindi ogni punto che aggiorna la view svuota anche Varnish: `storeConfig()` (salvataggio dal pannello), index plugin `CheckBookingConsistency`, `?refresh=true`. Anche `setEnabled`/`setScheduler`/`setShowHowTo` invalidano Varnish perché cambiano la risposta.
+
+`GET /api/openapi/booking-config?refresh=true` (o `?drop=true`) ricrea la view; ha effetto solo per utenti loggati e risponde sempre `no-store`, così non finisce in Varnish. Non mettere logica che modifica dati in una risposta cacheabile.
 
 **Aggiungere un campo alla response:**
 1. Aggiungere il valore in `findBookingService()` nel loop `foreach ($data as $i => $service)`
