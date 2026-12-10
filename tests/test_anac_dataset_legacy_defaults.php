@@ -71,5 +71,20 @@ check('NULL: campo vuoto corretto', false, BootstrapItaliaInstallerUtils::isZero
 check('stringa vuota', false, BootstrapItaliaInstallerUtils::isZeroDate(''));
 check('data valida', false, BootstrapItaliaInstallerUtils::isZeroDate($t('2026-09-28 10:00:00')));
 
+// setDatasetFieldDescriptions: la descrizione indicata sostituisce sempre quella presente
+$def = ['fields' => [
+    ['identifier' => 'anno', 'label' => 'Anno'],
+    ['identifier' => 'oggetto', 'label' => 'Oggetto', 'description' => 'Testo scritto dall\'ente'],
+    ['identifier' => 'documento', 'label' => 'Documento', 'description' => '  '],
+]];
+$res = BootstrapItaliaInstallerUtils::setDatasetFieldDescriptions($def, ['anno' => 'Inserisci l\'anno', 'oggetto' => 'Nuovo testo', 'documento' => 'Inserisci il link']);
+check('campo senza descrizione: aggiunta', 'Inserisci l\'anno', $res['fields'][0]['description']);
+check('descrizione esistente: sostituita', 'Nuovo testo', $res['fields'][1]['description']);
+check('descrizione di soli spazi: sostituita', 'Inserisci il link', $res['fields'][2]['description']);
+check('nessuna descrizione indicata: definizione invariata', $def, BootstrapItaliaInstallerUtils::setDatasetFieldDescriptions($def, []));
+check('campo non nella definizione: ignorato', $def, BootstrapItaliaInstallerUtils::setDatasetFieldDescriptions($def, ['altro' => 'x']));
+check('seconda applicazione: invariata (idempotente)', $res, BootstrapItaliaInstallerUtils::setDatasetFieldDescriptions($res, ['anno' => 'Inserisci l\'anno', 'oggetto' => 'Nuovo testo', 'documento' => 'Inserisci il link']));
+check('definizione senza campi: invariata', ['apiEnabled' => true], BootstrapItaliaInstallerUtils::setDatasetFieldDescriptions(['apiEnabled' => true], ['anno' => 'x']));
+
 echo "\n$passed passed, $failed failed\n";
 exit($failed > 0 ? 1 : 0);
