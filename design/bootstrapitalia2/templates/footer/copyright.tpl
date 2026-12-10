@@ -42,7 +42,10 @@
             {literal}
                 <script>
                     $(document).ready(function(){
-                      new bootstrap.Tooltip(document.getElementById('product-version'));
+                      var productVersion = document.getElementById('product-version');
+                      if (productVersion) {
+                        new bootstrap.Tooltip(productVersion);
+                      }
 
                       var trimmedPrefix = UriPrefix.replace(/~+$/g,"");
                         if(trimmedPrefix === '/') trimmedPrefix = '';
