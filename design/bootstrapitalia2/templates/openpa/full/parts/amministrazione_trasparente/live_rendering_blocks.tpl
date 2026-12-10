@@ -121,7 +121,7 @@ div[id^="live-rendering-"][id$="_wrapper"] .dataTables_paginate{margin-top:.5rem
                 <th>{'Email'|i18n('bootstrapitalia/anac_export')}</th>
                 <th>{'Certified email'|i18n('bootstrapitalia/anac_export')}</th>
             </tr>
-            {elseif or($block.schema|eq('art.31-oiv'), $block.schema|eq('art.31-or'))}
+            {elseif or($block.schema|eq('art.31-oiv'), $block.schema|eq('art.31-or'), $block.schema|eq('art.12-cod'), $block.schema|eq('art.12-prog'))}
             <tr>
                 <th>{'Document type'|i18n('bootstrapitalia/anac_export')}</th>
                 <th>{'Publication date'|i18n('bootstrapitalia/anac_export')}</th>
@@ -254,7 +254,7 @@ $(document).ready(function () {ldelim}
             {ldelim} data: 'email' {rdelim},
             {ldelim} data: 'pec' {rdelim}
         ]
-        {elseif or($block.schema|eq('art.31-oiv'), $block.schema|eq('art.31-or'))}
+        {elseif or($block.schema|eq('art.31-oiv'), $block.schema|eq('art.31-or'), $block.schema|eq('art.12-cod'), $block.schema|eq('art.12-prog'))}
         columns: [
             {ldelim} data: 'tipo' {rdelim},
             {ldelim} data: 'data' {rdelim},

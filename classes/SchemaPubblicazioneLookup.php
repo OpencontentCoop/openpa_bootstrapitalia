@@ -75,6 +75,15 @@ class SchemaPubblicazioneLookup
         'art.29-as' => 29,
         'art.29-PA-prev' => 30,
         'art.29-PA-cons' => 31,
+        // art.12 co.1-2, atti generali (cms#484). 32-44 sono gia' presi da dev (art.32, 35, 42, 39).
+        'art.12-rif' => 45,
+        'art.12-atti-gen' => 46,
+        'art.12-cod' => 47,
+        'art.12-prog' => 48,
+        'art.12-atti-val' => 49,
+        'art.12-statuti' => 50,
+        'art.12-pa' => 51,
+        'art.12-as' => 52,
     ];
 
     /**
@@ -120,6 +129,14 @@ class SchemaPubblicazioneLookup
         'art.29-as' => 'Subjective scope',
         'art.29-PA-prev' => 'Draft budget',
         'art.29-PA-cons' => 'Final budget',
+        'art.12-rif' => 'Regulatory references',
+        'art.12-atti-gen' => 'General administrative acts',
+        'art.12-cod' => 'Code of conduct',
+        'art.12-prog' => 'Planning documents',
+        'art.12-atti-val' => 'Independent evaluation bodies',
+        'art.12-statuti' => 'Statutes and regional laws',
+        'art.12-pa' => 'General acts',
+        'art.12-as' => 'Subjective scope',
     ];
 
     /**
