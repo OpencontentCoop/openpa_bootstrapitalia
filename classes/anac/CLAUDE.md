@@ -1383,6 +1383,12 @@ redattori): corregge solo i difetti noti e ripubblica solo se serve.
   (`enableDatasetApi()`), il resto della definizione resta identico.
 - **`itemName`**: `item` diventa il nome indicato nel parametro `item_names`
   (per lingua), solo se vale ancora `item` (`setDatasetItemName()`).
+- **Descrizione dei campi**: il parametro `field_descriptions` (per dataset,
+  lingua e identificatore del campo) imposta il testo di aiuto al redattore sui
+  campi della definizione `csv_resource`, **sostituendo** quello presente
+  (`setDatasetFieldDescriptions()`): i testi sono della piattaforma. I testi
+  stanno nei file dei contenuti dell'installer (tenant nuovi) e nel parametro
+  dello step (tenant già installati): vanno tenuti uguali.
 - La copertura geografica la corregge `fixAnacDatasetSpatialDefault`.
 
 Due trappole trovate provandola in locale:
