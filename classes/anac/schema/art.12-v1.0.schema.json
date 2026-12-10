@@ -1,0 +1,404 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/art.12-v1.0.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "title": "Obblighi di pubblicazione concernenti gli atti di carattere normativo e amministrativo generale (art. 12 d.lgs. 33/2013)",
+  "properties": {
+    "$schema": {
+      "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Url"
+    },
+    "intestazione": {
+      "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Intestazione"
+    },
+    "attiPubblicheAmministrazioni": {
+      "$comment": "Schema per le Pubbliche amministrazioni di cui all’art 1, c. 2, d.lgs. 165/2001 e Autorità amministrative indipendenti",
+      "$ref": "#/definitions/SchemaPubblicheAmministrazioni"
+    },
+    "attiOrdiniCollegiNazionali": {
+      "$comment": "Schema per gli Ordini e collegi professionali nazionali (Cfr. delibera ANAC n. 777 del 24 novembre 2021 e relativi allegati)",
+      "$ref": "#/definitions/SchemaOrdiniCollegiNazionali"
+    },
+    "attiOrdiniCollegiTerritoriali": {
+      "$comment": "Schema per gli Ordini e collegi professionali territoriali (Cfr. delibera ANAC n. 777 del 24 novembre 2021 e relativi allegati)",
+      "$ref": "#/definitions/SchemaOrdiniCollegiTerritoriali"
+    },
+    "attiSocietaEdEnti": {
+      "$comment": "Schema per Società in controllo pubblico, Enti di diritto privato in controllo pubblico, Enti pubblici economici ex art. 2-bis, c. 2 (Cfr. Allegato 1 delibera ANAC n. 1134/2017)",
+      "$ref": "#/definitions/SchemaSocietaEnti"
+    }
+  },
+  "oneOf": [
+    {
+      "required": [
+        "$schema",
+        "intestazione",
+        "attiPubblicheAmministrazioni"
+      ]
+    },
+    {
+      "required": [
+        "$schema",
+        "intestazione",
+        "attiOrdiniCollegiNazionali"
+      ]
+    },
+    {
+      "required": [
+        "$schema",
+        "intestazione",
+        "attiOrdiniCollegiTerritoriali"
+      ]
+    },
+    {
+      "required": [
+        "$schema",
+        "intestazione",
+        "attiSocietaEdEnti"
+      ]
+    }
+  ],
+  "definitions": {
+    "SchemaPubblicheAmministrazioni": {
+      "type": "object",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "riferimentiNormativi": {
+              "type": "array",
+              "description": "Riferimenti normativi su organizzazione e attività",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/definitions/RiferimentoNormativo"
+              }
+            },
+            "attiGenerali": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/definitions/AttoGenerale"
+              }
+            },
+            "codiceDisciplinare": {
+              "$comment": "Codice disciplinare e codice di condotta",
+              "$ref": "#/definitions/CodiceComportamento"
+            },
+            "documentiProgrammazione": {
+              "type": "array",
+              "description": "Documenti di programmazione strategico-gestionale",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/definitions/DocumentoProgrammazione"
+              }
+            },
+            "attiOrganismiIndipendentiDiValutazione": {
+              "$comment": "Link al documento o alla sotto-sezione di secondo livello di AT “Organismi indipendenti di valutazione, nuclei di valutazione o altri organismi con funzioni analoghe” ex art. 31 ove i dati sono altresì pubblicati.",
+              "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Url"
+            },
+            "statuti": {
+              "type": "array",
+              "description": "Statuti e leggi regionali e regolamenti",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/definitions/Statuto"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scadenzario": {
+              "type": "array",
+              "description": "Scadenzario dei nuovi obblighi amministrativi",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/definitions/ObbligoAmministrativo"
+              }
+            }
+          },
+          "required": [
+            "scadenzario"
+          ]
+        }
+      ]
+    },
+    "SchemaOrdiniCollegiNazionali": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "riferimentiNormativi": {
+          "type": "array",
+          "description": "Riferimenti normativi su organizzazione e attività",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/RiferimentoNormativo"
+          }
+        },
+        "attiGenerali": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/AttoGenerale"
+          }
+        },
+        "codiceDisciplinare": {
+          "$comment": "Codice disciplinare e codice di condotta",
+          "$ref": "#/definitions/CodiceComportamento"
+        },
+        "statuti": {
+          "type": "array",
+          "description": "Statuti e leggi regionali e regolamenti",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/Statuto"
+          }
+        }
+      }
+    },
+    "SchemaOrdiniCollegiTerritoriali": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "codiceDisciplinare": {
+          "$comment": "Codice disciplinare e codice di condotta",
+          "$ref": "#/definitions/CodiceComportamento"
+        },
+        "statuti": {
+          "type": "array",
+          "description": "Statuti e leggi regionali e regolamenti",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/Statuto"
+          }
+        }
+      }
+    },
+    "SchemaSocietaEnti": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "riferimentiNormativi": {
+          "type": "array",
+          "description": "Riferimenti normativi su organizzazione e attività",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/RiferimentoNormativo"
+          }
+        },
+        "attiGenerali": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/AttoGenerale"
+          }
+        },
+        "codiceDisciplinare": {
+          "$comment": "Codice disciplinare e codice di condotta",
+          "$ref": "#/definitions/CodiceComportamento"
+        },
+        "documentiProgrammazione": {
+          "type": "array",
+          "description": "Documenti di programmazione strategico-gestionale",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/DocumentoProgrammazione"
+          }
+        }
+      }
+    },
+    "RiferimentoNormativo": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "riferimento": {
+          "$comment": "Indicazione del riferimento normativo",
+          "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Descrizione"
+        },
+        "link": {
+          "$comment": "Link alla norma pubblicata nella banca dati “Normattiva”",
+          "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Url"
+        }
+      },
+      "required": [
+        "riferimento",
+        "link"
+      ]
+    },
+    "AttoGenerale": {
+      "type": "object",
+      "description": "Atti che dispongono in generale sull'organizzazione, sulle funzioni, sugli obiettivi, sui procedimenti, ovvero nei quali si determina l'interpretazione di norme giuridiche che riguardano o dettano disposizioni per l'applicazione di esse",
+      "additionalProperties": false,
+      "properties": {
+        "tipoAtto": {
+          "$ref": "#/definitions/TipoAttoGeneraleEnum"
+        },
+        "denominazione": {
+          "$comment": "Denominazione dell’atto",
+          "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Denominazione"
+        },
+        "data": {
+          "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Data"
+        },
+        "link": {
+          "$comment": "LINK agli atti su organizzazione, funzioni, obiettivi e procedimenti nonché atti di natura interpretativa di norme giuridiche",
+          "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Url"
+        }
+      },
+      "required": [
+        "tipoAtto",
+        "denominazione",
+        "data",
+        "link"
+      ]
+    },
+    "CodiceComportamento": {
+      "type": "object",
+      "description": "Atti che dispongono in generale sull'organizzazione, sulle funzioni, sugli obiettivi, sui procedimenti, ovvero nei quali si determina l'interpretazione di norme giuridiche che riguardano o dettano disposizioni per l'applicazione di esse",
+      "additionalProperties": false,
+      "properties": {
+        "dataAdozione": {
+          "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Data"
+        },
+        "link": {
+          "$comment": "Link al documento",
+          "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Url"
+        }
+      },
+      "required": [
+        "dataAdozione",
+        "link"
+      ]
+    },
+    "DocumentoProgrammazione": {
+      "type": "object",
+      "description": "Documenti di programmazione strategico-gestionale",
+      "additionalProperties": false,
+      "properties": {
+        "tipoAtto": {
+          "$ref": "#/definitions/TipoAttoProgrammazioneEnum"
+        },
+        "denominazione": {
+          "$comment": "Denominazione dell’atto",
+          "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Denominazione"
+        },
+        "data": {
+          "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Data"
+        },
+        "link": {
+          "$comment": "Link al documento",
+          "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Url"
+        }
+      },
+      "required": [
+        "tipoAtto",
+        "denominazione",
+        "data",
+        "link"
+      ]
+    },
+    "Statuto": {
+      "type": "object",
+      "description": "Statuti, leggi regionali, regolamenti",
+      "additionalProperties": false,
+      "properties": {
+        "tipoAtto": {
+          "$ref": "#/definitions/TipoAttoStatutiEnum"
+        },
+        "numero": {
+          "$comment": "Identificativo interno dell’atto",
+          "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Denominazione"
+        },
+        "data": {
+          "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Data"
+        },
+        "link": {
+          "$comment": "Link al documento",
+          "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Url"
+        }
+      },
+      "required": [
+        "tipoAtto",
+        "numero",
+        "data",
+        "link"
+      ]
+    },
+    "ObbligoAmministrativo": {
+      "type": "object",
+      "description": "Scadenzario dei nuovi obblighi amministrativi",
+      "additionalProperties": false,
+      "properties": {
+        "destinatario": {
+          "$ref": "#/definitions/DestinatarioObbligoEnum"
+        },
+        "dataEfficacia": {
+          "$comment": "Data di efficacia dell'obbligo",
+          "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Data"
+        },
+        "denominazione": {
+          "$comment": "Denominazione dell'obbligo amministrativo",
+          "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Denominazione"
+        },
+        "descrizione": {
+          "$comment": "Descrizione sintetica dell'obbligo amministrativo",
+          "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Descrizione"
+        },
+        "riferimento": {
+          "$comment": "Indicazione del riferimento normativo",
+          "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Descrizione"
+        },
+        "link": {
+          "$comment": "Link alla sezione del sito dedicato al servizio al quale l'obbligo si riferisce",
+          "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Url"
+        }
+      },
+      "required": [
+        "destinatario",
+        "dataEfficacia",
+        "denominazione",
+        "descrizione",
+        "riferimento",
+        "link"
+      ]
+    },
+    "TipoAttoGeneraleEnum": {
+      "enum": [
+        "Direttiva",
+        "Atto di indirizzo",
+        "Circolare",
+        "Programma",
+        "Istruzione",
+        "Decreto",
+        "Determinazione",
+        "Nota",
+        "Provvedimento",
+        "Altro"
+      ]
+    },
+    "TipoAttoProgrammazioneEnum": {
+      "enum": [
+        "Direttiva",
+        "Documento di programmazione",
+        "Obiettivo strategico"
+      ]
+    },
+    "TipoAttoStatutiEnum": {
+      "enum": [
+        "Statuto",
+        "Legge regionale",
+        "Atto organizzativo"
+      ]
+    },
+    "DestinatarioObbligoEnum": {
+      "enum": [
+        "Cittadino",
+        "Impresa",
+        "Entrambi"
+      ]
+    }
+  }
+}

@@ -51,6 +51,8 @@ class LiveRenderingRegistry
         'art.23-altra-tipologia' => [PageProvvedimentiProvider::class, 'getDirigentiRowsJson'],
         'art.35-proc' => [PageProcedimentiProvider::class, 'getProcedimentiRowsJson'],
         'art.39-varianti' => [PageVariantiProvider::class, 'getRowsJson'],
+        'art.12-cod' => [PageArt12DocumentiProvider::class, 'getCodiceRowsJson'],
+        'art.12-prog' => [PageArt12DocumentiProvider::class, 'getProgrammazioneRowsJson'],
     ];
 
     /**
@@ -72,6 +74,8 @@ class LiveRenderingRegistry
         'art.23-altra-tipologia' => 'document',
         'art.35-proc' => 'administrative_procedure',
         'art.39-varianti' => 'urban_variant',
+        'art.12-cod' => 'document',
+        'art.12-prog' => 'document',
     ];
 
     /**

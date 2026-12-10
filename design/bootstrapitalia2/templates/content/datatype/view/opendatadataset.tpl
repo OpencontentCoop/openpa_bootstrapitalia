@@ -197,6 +197,9 @@
           {/foreach}
           {undef $index $icons}
         {/if}
+        {* Dentro una pagina di trasparenza (hide_download, vedi sopra) la
+           visualizzazione a schermo intero non si offre. *}
+        {if or(is_set($hide_download)|not(), $hide_download|not())}
         <li role="presentation" class="nav-item ms-auto ml-auto">
             <a role="button" href="#" class="text-decoration-none nav-link dataset-fullscreen">
               <i class="fa fa-expand me-2" data-reverse="fa fa-compress me-2" aria-hidden="true"></i>
@@ -205,6 +208,7 @@
               </span>
             </a>
         </li>
+        {/if}
       </ul>
 
         <div class="tab-content mt-3">
@@ -286,6 +290,9 @@
 <script>
     moment.locale('{$moment_language}');
     $(document).ready(function () {ldelim}
+        if (window.Alpaca) {ldelim}
+            Alpaca.registerMessages({ldelim}invalidURLFormat: "{'The URL provided is not a valid web address.'|i18n('bootstrapitalia')|wash('javascript')}"{rdelim});
+        {rdelim}
         if ($.isFunction($.fn['datasetView'])){ldelim}
             $("#dataset-{$attribute.id}").datasetView({ldelim}
             id: {$attribute.id},

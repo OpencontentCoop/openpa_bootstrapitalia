@@ -141,7 +141,7 @@ div[id^="live-rendering-"][id$="_wrapper"] .dataTables_paginate{margin-top:.5rem
                 <th>{'Substitute power holder'|i18n('bootstrapitalia/anac_export')}</th>
                 <th>{'Substitute power activation'|i18n('bootstrapitalia/anac_export')}</th>
             </tr>
-            {elseif or($block.schema|eq('art.31-oiv'), $block.schema|eq('art.31-or'))}
+            {elseif or($block.schema|eq('art.31-oiv'), $block.schema|eq('art.31-or'), $block.schema|eq('art.12-cod'), $block.schema|eq('art.12-prog'))}
             <tr>
                 <th>{'Document type'|i18n('bootstrapitalia/anac_export')}</th>
                 <th>{'Publication date'|i18n('bootstrapitalia/anac_export')}</th>
@@ -346,7 +346,7 @@ $(document).ready(function () {ldelim}
             {ldelim} data: 'attivazione', render: renderTruncatableText {rdelim}
         ],
         order: [[1, 'asc']]
-        {elseif or($block.schema|eq('art.31-oiv'), $block.schema|eq('art.31-or'))}
+        {elseif or($block.schema|eq('art.31-oiv'), $block.schema|eq('art.31-or'), $block.schema|eq('art.12-cod'), $block.schema|eq('art.12-prog'))}
         columns: [
             {ldelim} data: 'tipo' {rdelim},
             {ldelim} data: 'data' {rdelim},

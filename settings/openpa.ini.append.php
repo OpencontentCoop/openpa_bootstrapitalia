@@ -214,6 +214,14 @@ ShowBandoFaseSelect=enabled
 EnableAnacExport=disabled
 EnableAnacLiveRendering=disabled
 
+# art.12 co.1-2 (cms#484): remote_id del tag document_type che identifica il
+# codice di comportamento. Default: il tag "Codice di comportamento"; chi ha
+# gia' documenti col vecchio tag "Disciplinare" puo' usare
+# f42fbbdc5916c4d7c3e58979e524bf77. Vuoto = il blocco codiceDisciplinare non
+# si pubblica. Dall'export si prende il documento con la data di inizio
+# validita' piu' recente.
+Art12CodiceDisciplinareTagRemoteId=2c19db3c687c55e7a5b08ae9499279d9
+
 # Schemi ANAC (identificativi LiveRenderingRegistry, es. art.13-op) per cui
 # il blocco di rendering live va omesso quando non ha righe - vedi
 # classes/services/content_trasparenza.php, getLiveRenderingBlocks(). Non
@@ -225,6 +233,8 @@ HideLiveRenderingBlockIfEmpty[]
 HideLiveRenderingBlockIfEmpty[]=art.13-op
 HideLiveRenderingBlockIfEmpty[]=art.35-proc
 HideLiveRenderingBlockIfEmpty[]=art.39-varianti
+HideLiveRenderingBlockIfEmpty[]=art.12-cod
+HideLiveRenderingBlockIfEmpty[]=art.12-prog
 
 # Schemi ANAC per cui il blocco "Schemi pubblicazione ANAC" va nascosto in
 # pagina quando il dato sorgente e' vuoto ADESSO (cms#527) - indipendente da

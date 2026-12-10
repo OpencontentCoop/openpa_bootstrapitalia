@@ -1856,4 +1856,110 @@ class BootstrapItaliaInstallerUtils
         return $node instanceof eZContentObjectTreeNode ? (string)$node->attribute('path_string') : '';
     }
 
+    /**
+     * Righe di `$seed` non ancora presenti in `$existing`, confrontate per `link` (senza spazi e senza distinguere
+     * maiuscole): rilanciare il modulo non crea duplicati e una riga cambiata dal redattore (stesso link) non viene
+     * riscritta. Una riga senza link non e' mai considerata presente. Righe uguali nel seed contano una volta.
+     *
+     * @param array[] $existing righe gia' nel dataset
+     * @param array[] $seed righe da garantire
+     * @return array[] righe del seed da inserire, nell'ordine del seed
+     */
+    public static function missingRows(array $existing, array $seed): array
+    {
+        $normalize = function ($row) {
+            return mb_strtolower(trim((string)($row['link'] ?? '')), 'UTF-8');
+        };
+
+        $known = [];
+        foreach ($existing as $row) {
+            $link = $normalize($row);
+            if ($link !== '') {
+                $known[$link] = true;
+            }
+        }
+
+        $missing = [];
+        foreach ($seed as $row) {
+            $link = $normalize($row);
+            if ($link === '' || !isset($known[$link])) {
+                $missing[] = $row;
+            }
+            if ($link !== '') {
+                $known[$link] = true;
+            }
+        }
+
+        return $missing;
+    }
+
+    /**
+     * Inserisce nel dataset (attributo `csv_resource`) le righe iniziali che mancano, per esempio i due riferimenti
+     * normativi validi per tutti i Comuni (cms#484). Le righe si inseriscono con lo stesso storage dei pulsanti
+     * "Aggiungi ..." (database e indice Solr). Idempotente: vedi missingRows(). Dataset assente: avviso e si prosegue.
+     * Non rilegge e non riscrive le righe gia' presenti.
+     *
+     * steps:
+     *     -   type: php_callable
+     *         identifier: 'BootstrapItaliaInstallerUtils::seedDatasetRows'
+     *         remote_id: riferimenti_normativi
+     *         rows:
+     *             -   {riferimento: '...', link: 'https://...'}
+     */
+    public static function seedDatasetRows(AbstractStepInstaller $step)
+    {
+        $stepData = $step->getStep();
+        $remoteId = $stepData['remote_id'] ?? '';
+        $seed = $stepData['rows'] ?? [];
+        $logger = $step->getLogger();
+
+        $object = eZContentObject::fetchByRemoteID($remoteId);
+        if (!$object instanceof eZContentObject) {
+            $logger->warning(" - seedDatasetRows: dataset $remoteId non trovato, nessuna riga inserita");
+
+            return;
+        }
+        $dataMap = $object->dataMap();
+        if (!isset($dataMap['csv_resource'])) {
+            $logger->warning(" - seedDatasetRows: il contenuto $remoteId non ha l'attributo csv_resource, nessuna riga inserita");
+
+            return;
+        }
+        $attribute = $dataMap['csv_resource'];
+
+        $existing = [];
+        $repository = 'dataset-csv_resource-' . (int)$object->attribute('id');
+        $offset = 0;
+        $limit = 500;
+        do {
+            $list = OcOpendataDataset::fetchObjectList(
+                OcOpendataDataset::definition(),
+                null,
+                ['repository' => $repository],
+                ['created_at' => 'asc', 'guid' => 'asc'],
+                ['offset' => $offset, 'length' => $limit]
+            );
+            foreach ($list as $row) {
+                $existing[] = (array)json_decode($row->attribute('data'), true);
+            }
+            $offset += $limit;
+        } while (count($list) == $limit);
+
+        $missing = self::missingRows($existing, $seed);
+        if (empty($missing)) {
+            $logger->info(" - seedDatasetRows: $remoteId ha gia' tutte le righe iniziali");
+
+            return;
+        }
+
+        /** @var OpendataDatasetDefinition $definition */
+        $definition = $attribute->content();
+        // L'installer e' un'operazione di sistema: non dipende dai permessi dell'utente che lo lancia.
+        $definition->setCanEdit(true);
+        foreach ($missing as $row) {
+            $definition->createDataset(new OpendataDataset($row, $attribute, $definition));
+            $logger->info(" - seedDatasetRows: $remoteId, aggiunta la riga '" . ($row['riferimento'] ?? $row['link'] ?? '') . "'");
+        }
+        eZContentCacheManager::clearContentCacheIfNeeded($object->attribute('id'));
+    }
 }

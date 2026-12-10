@@ -182,6 +182,7 @@ publishArt4Bis($cli, $schemaBindings);
 publishArt13($cli, $schemaBindings);
 publishArt31($cli, $schemaBindings);
 publishArt12($cli, $schemaBindings);
+publishArt12AttiGenerali($cli, $schemaBindings);
 publishArt36($cli, $schemaBindings);
 publishArt20($cli, $schemaBindings);
 publishArt2627($cli, $schemaBindings);
@@ -699,6 +700,174 @@ function publishArt12(eZCLI $cli, array $schemaBindings)
         ], $succeeded) as $failedIdentifier) {
             recordAnacExportError($cli, $e, $failedIdentifier, $relatedObject);
         }
+    }
+}
+
+/**
+ * art.12 co.1 e 2 - Atti generali (cms#484), schemi `art.12-rif|atti-gen|cod|prog|atti-val|statuti|as|pa`.
+ *
+ * Tre blocchi nascono da dataset (riferimenti normativi, atti amministrativi generali, statuti), due da documenti
+ * con tag (codice di comportamento, documenti di programmazione), uno e' l'URL della pagina OIV: vedi
+ * Art12AttiGeneraliSerializer e Art12DocumentiSerializer. Uscita immediata se nessuna pagina ha uno schema art.12-*
+ * tra quelli di questo gruppo (modulo additional non attivo): i tenant senza il modulo non cambiano.
+ *
+ * Un CSV si pubblica solo se ha righe (resta l'ultimo file pubblicato). Il JSON `art.12-pa` si pubblica sempre,
+ * con i soli blocchi pieni, ma solo se TUTTI i blocchi sono leggibili: se una riga e' non valida il JSON verrebbe
+ * incompleto, quindi si ferma e l'errore va sul blocco e su `art.12-pa`. Lo scadenzario (art.12-pa-1bis) e' un
+ * file a parte, gestito da publishArt12().
+ */
+function publishArt12AttiGenerali(eZCLI $cli, array $schemaBindings)
+{
+    $S = '\OpenPABootstrapItalia\Anac\Serializer\Art12AttiGeneraliSerializer';
+    $D = '\OpenPABootstrapItalia\Anac\Serializer\Art12DocumentiSerializer';
+
+    $identifiers = [
+        $S::SCHEMA_IDENTIFIER_CSV_RIF, $S::SCHEMA_IDENTIFIER_CSV_ATTI_GEN, $S::SCHEMA_IDENTIFIER_CSV_STATUTI,
+        $D::SCHEMA_IDENTIFIER_CSV_COD, $D::SCHEMA_IDENTIFIER_CSV_PROG, $D::SCHEMA_IDENTIFIER_CSV_ATTI_VAL,
+        $S::SCHEMA_IDENTIFIER_CSV_AS, $S::SCHEMA_IDENTIFIER_JSON,
+    ];
+
+    $anchorObject = null;
+    foreach ($identifiers as $identifier) {
+        if (isset($schemaBindings[$identifier])) {
+            $anchorObject = isset($schemaBindings[$S::SCHEMA_IDENTIFIER_JSON]) ? $schemaBindings[$S::SCHEMA_IDENTIFIER_JSON] : $schemaBindings[$identifier];
+            break;
+        }
+    }
+    if (!$anchorObject instanceof eZContentObject) {
+        return;
+    }
+    $anchorNode = $anchorObject->attribute('main_node');
+    if (!$anchorNode instanceof eZContentObjectTreeNode) {
+        $cli->error('anac_export: nessun main_node valido per ancorare gli export art.12 atti generali (oggetto nel cestino?), schema saltato');
+
+        return;
+    }
+    $rootNodeId = $anchorNode->attribute('node_id');
+
+    $failed = [];
+    $fail = function ($identifier, \Exception $e) use ($cli, $anchorObject, &$failed) {
+        eZDebug::writeError($e->getMessage(), 'anac_export.php: ' . $identifier);
+        $cli->error("anac_export: schema {$identifier} fallito: " . $e->getMessage());
+        recordAnacExportError($cli, $e, $identifier, $anchorObject);
+        $failed[$identifier] = $e->getMessage();
+    };
+    $publishCsv = function ($identifier, $csv, $hasRows) use ($cli, $rootNodeId, $anchorObject, $fail) {
+        try {
+            if (!$hasRows) {
+                $cli->notice("anac_export: schema {$identifier} senza righe, file non pubblicato");
+
+                return;
+            }
+            $tracking = (new \OpenPABootstrapItalia\Anac\ExportPublisher($identifier, $rootNodeId))->publishSingle($csv, 'csv');
+            $cli->notice("anac_export: schema {$identifier} ok, ultima modifica {$tracking['dataUltimaModifica']}");
+            (new \OpenPABootstrapItalia\Anac\ExportErrorTracker($identifier))->clear($anchorObject);
+        } catch (\Exception $e) {
+            $fail($identifier, $e);
+        }
+    };
+
+    // ---- blocchi da dataset: righe, tipo, mapping. Un dataset assente o nascosto e' un blocco vuoto.
+    $datasetBlocks = [
+        'riferimentiNormativi' => [$S::DATASET_RIFERIMENTI, $S::SCHEMA_IDENTIFIER_CSV_RIF, 'mapRiferimento', 'toCsvRif'],
+        'attiGenerali' => [$S::DATASET_ATTI_GENERALI, $S::SCHEMA_IDENTIFIER_CSV_ATTI_GEN, 'mapAttoGenerale', 'toCsvAttiGen'],
+        'statuti' => [$S::DATASET_STATUTI, $S::SCHEMA_IDENTIFIER_CSV_STATUTI, 'mapStatuto', 'toCsvStatuti'],
+    ];
+    $blocchi = [];
+    foreach ($datasetBlocks as $key => list($remoteId, $identifier, $mapMethod, $csvMethod)) {
+        try {
+            $rows = [];
+            $object = eZContentObject::fetchByRemoteID($remoteId);
+            if ($object instanceof eZContentObject && !isDatasetHiddenSoSkip($cli, $object, $identifier)) {
+                $dataMap = $object->fetchDataMap(false, SchemaPubblicazioneLookup::EXPORT_LANGUAGE);
+                if (!isset($dataMap['csv_resource'])) {
+                    $cli->error("anac_export: attributo 'csv_resource' non trovato sul dataset {$remoteId}, schema {$identifier} saltato");
+                } else {
+                    foreach ($S::fetchRighe($dataMap['csv_resource']) as $i => $raw) {
+                        try {
+                            $rows[] = $S::$mapMethod($raw);
+                        } catch (\OpenPABootstrapItalia\Anac\InvalidVocabolarioException $e) {
+                            // L'ordine delle righe viene dal motore di ricerca, non e' quello della tabella: si indica la voce, non il numero.
+                            $voce = trim((string)($raw['denominazione'] ?? $raw['numero'] ?? $raw['riferimento'] ?? ''));
+                            throw new \OpenPABootstrapItalia\Anac\InvalidVocabolarioException(
+                                ($voce !== '' ? "Voce '{$voce}': " : 'Riga ' . ($i + 1) . ': ') . $e->getMessage(),
+                                0,
+                                $e
+                            );
+                        }
+                    }
+                }
+            }
+            $blocchi[$key] = $rows;
+            $publishCsv($identifier, $S::$csvMethod($rows), !empty($rows));
+        } catch (\Exception $e) {
+            $fail($identifier, $e);
+        }
+    }
+
+    // ---- codice di comportamento (documento con tag, il piu' recente)
+    $codIdentifier = $D::SCHEMA_IDENTIFIER_CSV_COD;
+    try {
+        $cod = $D::fetchCodice();
+        $blocchi['codiceDisciplinare'] = $cod['codice'];
+        $publishCsv($codIdentifier, $D::toCsvCod($cod['codice']), $cod['codice'] !== null);
+        if (!empty($cod['scartati'])) {
+            recordAnacExportError($cli, new \Exception('Documenti esclusi dall\'export: ' . implode('; ', $cod['scartati'])), $codIdentifier, $anchorObject);
+        }
+    } catch (\Exception $e) {
+        $fail($codIdentifier, $e);
+    }
+
+    // ---- documenti di programmazione
+    $progIdentifier = $D::SCHEMA_IDENTIFIER_CSV_PROG;
+    try {
+        $prog = $D::fetchProgrammazione();
+        $blocchi['documentiProgrammazione'] = $prog['righe'];
+        $publishCsv($progIdentifier, $D::toCsvProg($prog['righe']), !empty($prog['righe']));
+        if (!empty($prog['scartati'])) {
+            recordAnacExportError($cli, new \Exception('Documenti esclusi dall\'export: ' . implode('; ', $prog['scartati'])), $progIdentifier, $anchorObject);
+        }
+    } catch (\Exception $e) {
+        $fail($progIdentifier, $e);
+    }
+
+    // ---- atti degli organismi indipendenti di valutazione: l'URL della pagina OIV (art.31)
+    $valIdentifier = $D::SCHEMA_IDENTIFIER_CSV_ATTI_VAL;
+    try {
+        $oivUrl = $D::fetchOivUrl();
+        $blocchi['attiOrganismiIndipendentiDiValutazione'] = $oivUrl;
+        $publishCsv($valIdentifier, $D::toCsvAttiVal($oivUrl), $oivUrl !== null);
+    } catch (\Exception $e) {
+        $fail($valIdentifier, $e);
+    }
+
+    // ---- ambito soggettivo: file costante
+    $publishCsv($S::SCHEMA_IDENTIFIER_CSV_AS, $S::toCsvAmbitoSoggettivo(), true);
+
+    // ---- JSON: solo se tutti i blocchi sono stati letti
+    $jsonIdentifier = $S::SCHEMA_IDENTIFIER_JSON;
+    if (!empty($failed)) {
+        $cli->error("anac_export: schema {$jsonIdentifier} non pubblicato, blocchi con errori: " . implode(', ', array_keys($failed)));
+        recordAnacExportError($cli, new \Exception('File non aggiornato perché alcuni blocchi hanno errori: ' . implode(', ', array_keys($failed))), $jsonIdentifier, $anchorObject);
+
+        return;
+    }
+    try {
+        $jsonPublisher = new \OpenPABootstrapItalia\Anac\ExportPublisher($jsonIdentifier, $rootNodeId);
+        $jsonTracking = $jsonPublisher->publishWithDates(
+            json_encode($blocchi),
+            function ($first, $last) use ($S, $blocchi) {
+                $json = $S::toJsonPa($first, $last, $blocchi);
+                \OpenPABootstrapItalia\Anac\JsonSchemaValidator::validate('art.12-v1.0.schema.json', $json);
+
+                return $json;
+            },
+            'json'
+        );
+        $cli->notice("anac_export: schema {$jsonIdentifier} ok, ultima modifica {$jsonTracking['dataUltimaModifica']}");
+        (new \OpenPABootstrapItalia\Anac\ExportErrorTracker($jsonIdentifier))->clear($anchorObject);
+    } catch (\Exception $e) {
+        $fail($jsonIdentifier, $e);
     }
 }
 
