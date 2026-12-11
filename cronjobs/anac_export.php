@@ -111,6 +111,71 @@ function recordAnacExportError(eZCLI $cli, \Exception $e, $failedIdentifier, eZC
     (new \OpenPABootstrapItalia\Anac\ExportErrorTracker($failedIdentifier))->recordError($e->getMessage(), $relatedObject);
 }
 
+/**
+ * art. 35 (cms#487) - Tipologie di procedimento, solo C1, schema opzionale. Quattro CSV (proc, uff,
+ * uff-istanze, uff-sost) e un JSON unico ('art.35'), tutti dalla stessa lettura dei procedimenti
+ * (classe administrative_procedure, figli della pagina). Un ente senza la pagina agganciata allo
+ * schema, o senza procedimenti, non pubblica nulla.
+ *
+ * Qualunque procedimento non pubblicabile (recapiti incompleti, due uffici nello stesso campo,
+ * orari non leggibili...) ferma l'intero schema con un messaggio che nomina il procedimento:
+ * mai file con dati incompleti.
+ */
+function publishArt35(eZCLI $cli, array $schemaBindings)
+{
+    $succeeded = [];
+    $identifiers = [
+        \OpenPABootstrapItalia\Anac\Serializer\Art35Serializer::SCHEMA_IDENTIFIER_PROC,
+        \OpenPABootstrapItalia\Anac\Serializer\Art35Serializer::SCHEMA_IDENTIFIER_UFF,
+        \OpenPABootstrapItalia\Anac\Serializer\Art35Serializer::SCHEMA_IDENTIFIER_UFF_ISTANZE,
+        \OpenPABootstrapItalia\Anac\Serializer\Art35Serializer::SCHEMA_IDENTIFIER_UFF_SOST,
+        \OpenPABootstrapItalia\Anac\Serializer\Art35Serializer::SCHEMA_IDENTIFIER_JSON,
+    ];
+
+    try {
+        $pageObject = $schemaBindings[$identifiers[0]] ?? null;
+        if (!$pageObject instanceof eZContentObject) {
+            // ente che non ha aderito allo schema: nessuna pagina agganciata, niente da fare
+            return;
+        }
+        $rootNodeId = $pageObject->attribute('main_node')->attribute('node_id');
+
+        $serializer = new \OpenPABootstrapItalia\Anac\Serializer\Art35Serializer();
+        $procedimenti = $serializer->fetchProcedimenti($rootNodeId);
+
+        $csv = [
+            $identifiers[0] => $serializer->toCsvProc($procedimenti),
+            $identifiers[1] => $serializer->toCsvUff($procedimenti),
+            $identifiers[2] => $serializer->toCsvUffIstanze($procedimenti),
+            $identifiers[3] => $serializer->toCsvUffSost($procedimenti),
+        ];
+        foreach ($csv as $identifier => $content) {
+            $publisher = new \OpenPABootstrapItalia\Anac\ExportPublisher($identifier, $rootNodeId);
+            $tracking = $publisher->publishSingle($content, 'csv');
+            $cli->notice("anac_export: schema {$identifier} ok, ultima modifica {$tracking['dataUltimaModifica']}");
+            $succeeded[] = $identifier;
+            (new \OpenPABootstrapItalia\Anac\ExportErrorTracker($identifier))->clear($pageObject);
+        }
+
+        // Il JSON dipende dalle date risolte (intestazione): hash sulla sola rappresentazione del dato,
+        // cioe' sui quattro CSV gia' prodotti (stessa scelta di art.23).
+        $jsonIdentifier = $identifiers[4];
+        $jsonPublisher = new \OpenPABootstrapItalia\Anac\ExportPublisher($jsonIdentifier, $rootNodeId);
+        $jsonTracking = $jsonPublisher->publishWithDates(implode("\x00", $csv), function ($first, $last) use ($serializer, $procedimenti) {
+            return $serializer->toJson($first, $last, $procedimenti);
+        }, 'json');
+        $cli->notice("anac_export: schema {$jsonIdentifier} ok, ultima modifica {$jsonTracking['dataUltimaModifica']}");
+        $succeeded[] = $jsonIdentifier;
+        (new \OpenPABootstrapItalia\Anac\ExportErrorTracker($jsonIdentifier))->clear($pageObject);
+    } catch (\Exception $e) {
+        eZDebug::writeError($e->getMessage(), 'anac_export.php: art.35');
+        $cli->error('anac_export: schema art.35 fallito: ' . $e->getMessage());
+        foreach (array_diff($identifiers, $succeeded) as $failedIdentifier) {
+            recordAnacExportError($cli, $e, $failedIdentifier, isset($pageObject) && $pageObject instanceof eZContentObject ? $pageObject : null);
+        }
+    }
+}
+
 $schemaBindings = \SchemaPubblicazioneLookup::fetchAllBindings();
 
 publishArt4Bis($cli, $schemaBindings);
@@ -122,6 +187,7 @@ publishArt20($cli, $schemaBindings);
 publishArt2627($cli, $schemaBindings);
 publishArt23($cli, $schemaBindings);
 publishArt29($cli, $schemaBindings);
+publishArt35($cli, $schemaBindings);
 
 /**
  * Rete di sicurezza per le pagine con rendering live (vedi

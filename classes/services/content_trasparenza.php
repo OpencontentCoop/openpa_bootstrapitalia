@@ -334,6 +334,25 @@ class ObjectHandlerServiceContentTrasparenza extends ObjectHandlerServiceBase
 
                 return true;
 
+            case \OpenPABootstrapItalia\Anac\Serializer\Art35Serializer::SCHEMA_IDENTIFIER_PROC:
+            case \OpenPABootstrapItalia\Anac\Serializer\Art35Serializer::SCHEMA_IDENTIFIER_UFF:
+            case \OpenPABootstrapItalia\Anac\Serializer\Art35Serializer::SCHEMA_IDENTIFIER_UFF_ISTANZE:
+            case \OpenPABootstrapItalia\Anac\Serializer\Art35Serializer::SCHEMA_IDENTIFIER_UFF_SOST:
+            case \OpenPABootstrapItalia\Anac\Serializer\Art35Serializer::SCHEMA_IDENTIFIER_JSON:
+                // file senza dati: il link non ha senso (un ente che non usa il potere sostitutivo
+                // o non ha procedimenti su istanza di parte non pubblica quei due file)
+                $source = \OpenPABootstrapItalia\Anac\Serializer\Art35Serializer::describeSource(
+                    $this->container->getContentObject()->attribute('main_node_id')
+                );
+                if ($schema === \OpenPABootstrapItalia\Anac\Serializer\Art35Serializer::SCHEMA_IDENTIFIER_UFF_ISTANZE) {
+                    return !$source['istanze'];
+                }
+                if ($schema === \OpenPABootstrapItalia\Anac\Serializer\Art35Serializer::SCHEMA_IDENTIFIER_UFF_SOST) {
+                    return !$source['sostitutivo'];
+                }
+
+                return $source['procedimenti'] === 0;
+
             case \OpenPABootstrapItalia\Anac\Serializer\Art29Serializer::SCHEMA_IDENTIFIER_PA_PREV:
                 return $this->isBilancioDatasetEmpty('bilancio_preventivo');
 
@@ -885,6 +904,14 @@ class ObjectHandlerServiceContentTrasparenza extends ObjectHandlerServiceBase
                         $excludeClasses[] = $tableFieldsParameter['class_identifier'];
                     }
                 }
+            }
+
+            // I procedimenti (art.35) si elencano nella tabella live (con il link alla loro pagina): senza questa
+            // esclusione compaiono due volte, anche nell'elenco automatico "altri contenuti". Solo questa classe (non tutte quelle sostituite da un blocco live: per le
+            // altre l'elenco continua a funzionare come prima). Con il rendering live spento l'elenco
+            // resta l'unico modo di vederli.
+            if (in_array('administrative_procedure', $this->getLiveRenderingReplacedClasses(), true)) {
+                $excludeClasses[] = 'administrative_procedure';
             }
 
             $excludeClasses = array_merge($baseClasses, $excludeClasses, $this->getSuggestedClasses());

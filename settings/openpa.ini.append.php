@@ -223,6 +223,7 @@ EnableAnacLiveRendering=disabled
 # significato diverso da quello della tabella - vedi CLAUDE.md).
 HideLiveRenderingBlockIfEmpty[]
 HideLiveRenderingBlockIfEmpty[]=art.13-op
+HideLiveRenderingBlockIfEmpty[]=art.35-proc
 
 # Schemi ANAC per cui il blocco "Schemi pubblicazione ANAC" va nascosto in
 # pagina quando il dato sorgente e' vuoto ADESSO (cms#527) - indipendente da
@@ -241,6 +242,12 @@ HideExportIfEmpty[]=art.26-27-atti
 HideExportIfEmpty[]=art.29-as
 HideExportIfEmpty[]=art.29-PA-prev
 HideExportIfEmpty[]=art.29-PA-cons
+# art.35: senza procedimenti (o senza procedimenti su istanza di parte / con potere sostitutivo) niente link ai file vuoti
+HideExportIfEmpty[]=art.35-proc
+HideExportIfEmpty[]=art.35-uff
+HideExportIfEmpty[]=art.35-uff-istanze
+HideExportIfEmpty[]=art.35-uff-sost
+HideExportIfEmpty[]=art.35
 
 # Schemi ANAC (identificativi ExportErrorTracker, es. art.13-pa) per cui un
 # EmptyExportException (nessun dato trovato, non un errore di validazione)
@@ -258,6 +265,12 @@ HideExportErrors[]=art.13-pa
 HideExportErrors[]=art.13-se
 # art.4-bis: dataset "Dati sui pagamenti" ancora senza righe (caso normale all'inizio)
 HideExportErrors[]=art.4-bis
+# art.35: pagina agganciata ma ancora nessun procedimento (caso normale all'inizio)
+HideExportErrors[]=art.35-proc
+HideExportErrors[]=art.35-uff
+HideExportErrors[]=art.35-uff-istanze
+HideExportErrors[]=art.35-uff-sost
+HideExportErrors[]=art.35
 
 # Ambito soggettivo da riportare nell'export art.36 (IBAN e pagamenti
 # informatici) per un ente C2: "SocietaInControlloPubblico" o
@@ -364,6 +377,13 @@ StrictUrlSkip[]
 #MaxRelations[class_identifier/attribute_identifier]=max_count
 MaxRelations[document/image]=1
 MaxRelations[public_service/image]=1
+# art.35 Tipologie di procedimento: lo schema ANAC vuole un solo oggetto per ufficio/servizio/titolare
+MaxRelations[administrative_procedure/responsible_office]=1
+MaxRelations[administrative_procedure/competent_office]=1
+MaxRelations[administrative_procedure/organizational_unit]=1
+MaxRelations[administrative_procedure/related_public_service]=1
+MaxRelations[administrative_procedure/substitute_power_holder]=1
+MaxRelations[administrative_procedure/application_office]=1
 # Regola "almeno un contenuto per fase" del bando di gara (file, documenti correlati, note, link esterno).
 # Se disabled la regola non viene applicata (es. enti che pubblicano con il solo link alla BDNCP).
 # Restano attivi i controlli su CIG e link alla procedura (BDNCP).

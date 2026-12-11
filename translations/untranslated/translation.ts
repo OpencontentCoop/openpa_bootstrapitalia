@@ -2529,6 +2529,14 @@
       <translation type="unfinished"/>
     </message>
     <message>
+      <source>Open the template and follow the instructions it contains: it already has the right headers. Then upload your file, or paste the link to your spreadsheet, in the next step.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Open the template</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
       <source>Allowed values for</source>
       <translation type="unfinished"/>
     </message>
@@ -2694,6 +2702,10 @@
     </message>
     <message>
       <source>Move the created items to the trash</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>You can undo this upload within %hours hours.</source>
       <translation type="unfinished"/>
     </message>
     <message>
