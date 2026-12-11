@@ -278,7 +278,7 @@
                                 </div>
                             {else}
                                 {def $max = count($footer_links)|div(2)|int()
-                                     $_offset = count($footer_links)|sub($max)}
+                                     $_offset = $max}
                                 <div class="col-md-4">
                                     <ul class="footer-list">
                                         {foreach $footer_links as $item max $max}
