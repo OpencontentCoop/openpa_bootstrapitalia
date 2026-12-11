@@ -823,6 +823,10 @@
       <source>The selected document type causes this document to be automatically published in the transparency section of the site.</source>
       <translation>Die ausgewählte Dokumentart führt dazu, dass dieses Dokument automatisch im Transparenzbereich der Website veröffentlicht wird.</translation>
     </message>
+    <message>
+      <source>The URL provided is not a valid web address.</source>
+      <translation>Die angegebene URL ist keine gültige Webadresse.</translation>
+    </message>
   </context>
   <context>
     <name>kernel/navigationpart</name>
@@ -2616,6 +2620,38 @@ Sie werden vor allem dazu verwendet, die Qualität von Websites zu messen und zu
     <message>
       <source>Staff bonus allocation criteria</source>
       <translation>Daten zu den Prämien</translation>
+    </message>
+    <message>
+      <source>Regulatory references</source>
+      <translation>Rechtliche Hinweise</translation>
+    </message>
+    <message>
+      <source>General administrative acts</source>
+      <translation>Allgemeine Verwaltungsakten</translation>
+    </message>
+    <message>
+      <source>Code of conduct</source>
+      <translation>Verhaltenskodex</translation>
+    </message>
+    <message>
+      <source>Planning documents</source>
+      <translation>Planungsdokumente</translation>
+    </message>
+    <message>
+      <source>Statutes and regional laws</source>
+      <translation>Satzungen und Regionalgesetze</translation>
+    </message>
+    <message>
+      <source>General acts</source>
+      <translation>Allgemeine Bestimmungen</translation>
+    </message>
+    <message>
+      <source>Strategic objective</source>
+      <translation>Strategisches Ziel</translation>
+    </message>
+    <message>
+      <source>Planning document</source>
+      <translation>Planungsdokument</translation>
     </message>
     <message>
       <source>at</source>
