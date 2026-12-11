@@ -43,5 +43,18 @@ check('il modello standard non e\' custom', true, in_array('document', Bootstrap
 check('le classi degli schemi opzionali non sono custom', true, in_array('urban_variant', BootstrapItaliaInstallerUtils::TRASPARENZA_MODEL_CLASSES, true));
 check('una classe del vecchio albero e\' custom', false, in_array('determinazione', BootstrapItaliaInstallerUtils::TRASPARENZA_MODEL_CLASSES, true));
 
+check('le classi legacy non sono nel modello standard', [], array_values(array_intersect(
+    BootstrapItaliaInstallerUtils::TRASPARENZA_LEGACY_CLASSES,
+    BootstrapItaliaInstallerUtils::TRASPARENZA_MODEL_CLASSES
+)));
+check('determinazione e rendiconto sono tra le classi legacy', true,
+    in_array('determinazione', BootstrapItaliaInstallerUtils::TRASPARENZA_LEGACY_CLASSES, true)
+    && in_array('rendiconto', BootstrapItaliaInstallerUtils::TRASPARENZA_LEGACY_CLASSES, true));
+
+check('le classi di Bedollo fuori dallo script originale sono coperte', [], array_values(array_diff(
+    ['dipendente', 'organo_politico', 'politico', 'gruppo_consiliare', 'organigramma', 'albo_elenco', 'modulo'],
+    BootstrapItaliaInstallerUtils::TRASPARENZA_LEGACY_CLASSES
+)));
+
 echo "Passati: $passed, falliti: $failed\n";
 exit($failed > 0 ? 1 : 0);

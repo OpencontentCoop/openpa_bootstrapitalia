@@ -1480,6 +1480,20 @@ class BootstrapItaliaInstallerUtils
     const TRASPARENZA_TRENTINO_ROLE = 'Editor Trasparenza Trentino';
 
     /**
+     * Classi del vecchio albero di Amministrazione trasparente (script di migrazione del Consorzio):
+     * sono custom anche se non stanno nel gruppo di classi "Amministrazione trasparente".
+     * Contano solo quelle che esistono davvero sul sito.
+     */
+    const TRASPARENZA_LEGACY_CLASSES = [
+        'concorso', 'ente_controllato', 'tasso_assenza', 'regolamento', 'procedimento',
+        'deliberazione', 'determinazione', 'sovvenzione_contributo', 'disciplinare',
+        'conferimento_incarico', 'decreto_sindacale', 'ordinanza', 'consulenza', 'piano_progetto',
+        'bilancio_di_previsione', 'bilancio_di_settore', 'rendiconto',
+        // presenti nel gruppo sui siti del Consorzio (es. Bedollo) e fuori dallo script originale
+        'dipendente', 'organo_politico', 'politico', 'gruppo_consiliare', 'organigramma', 'albo_elenco', 'modulo',
+    ];
+
+    /**
      * Policy del ruolo "Editor Trasparenza Trentino": sulle sole classi custom, eliminare e
      * nascondere (pubblico/privato) nel sottoalbero di Amministrazione trasparente.
      * Logica pura, nessuna dipendenza da eZ Publish.
@@ -1527,24 +1541,28 @@ class BootstrapItaliaInstallerUtils
      */
     public static function detectTrasparenzaCustomClasses()
     {
-        $group = eZContentClassGroup::fetchByName('Amministrazione trasparente');
-        if (!$group instanceof eZContentClassGroup) {
-            return [];
-        }
         $result = [];
-        $classList = eZContentClassClassGroup::fetchClassListByGroups(
-            eZContentClass::VERSION_STATUS_DEFINED,
-            // id scalare: con un array il kernel lo annida in un altro array e la ricerca sbaglia
-            (int)$group->attribute('id')
-        );
-        foreach ($classList as $class) {
-            if (!$class instanceof eZContentClass) {
-                continue;
+        $group = eZContentClassGroup::fetchByName('Amministrazione trasparente');
+        if ($group instanceof eZContentClassGroup) {
+            $classList = eZContentClassClassGroup::fetchClassListByGroups(
+                eZContentClass::VERSION_STATUS_DEFINED,
+                // id scalare: con un array il kernel lo annida in un altro array e la ricerca sbaglia
+                (int)$group->attribute('id')
+            );
+            foreach ($classList as $class) {
+                if ($class instanceof eZContentClass) {
+                    $result[$class->attribute('identifier')] = (int)$class->attribute('id');
+                }
             }
-            $identifier = $class->attribute('identifier');
-            if (!in_array($identifier, self::TRASPARENZA_MODEL_CLASSES, true)) {
-                $result[$identifier] = (int)$class->attribute('id');
+        }
+        foreach (self::TRASPARENZA_LEGACY_CLASSES as $identifier) {
+            $id = (int)eZContentClass::classIDByIdentifier($identifier);
+            if ($id > 0) {
+                $result[$identifier] = $id;
             }
+        }
+        foreach (self::TRASPARENZA_MODEL_CLASSES as $identifier) {
+            unset($result[$identifier]);
         }
         ksort($result);
 
