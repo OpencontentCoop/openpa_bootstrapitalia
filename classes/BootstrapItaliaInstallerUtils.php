@@ -1465,4 +1465,148 @@ class BootstrapItaliaInstallerUtils
         // normale path di pagina, gia' pulito, nessun punto da preservare.
         eZURLAliasML::storePath($currentPath, 'eznode:' . $targetNodeId, false, $targetAliasId, true, false, true, false, true, true);
     }
+
+    /**
+     * Classi del gruppo "Amministrazione trasparente" che fanno parte del modello
+     * standard (C1 e relativi moduli): non sono "custom" e non vanno nel ruolo
+     * "Editor Trasparenza Trentino".
+     */
+    const TRASPARENZA_MODEL_CLASSES = [
+        'trasparenza', 'pagina_trasparenza', 'nota_trasparenza', 'document', 'public_person',
+        'folder', 'file', 'link', 'dataset', 'bando', 'dataset_lotto', 'lotto',
+        'partecipazione_societaria', 'administrative_procedure', 'urban_proposal', 'urban_variant',
+    ];
+
+    const TRASPARENZA_TRENTINO_ROLE = 'Editor Trasparenza Trentino';
+
+    /**
+     * Policy del ruolo "Editor Trasparenza Trentino": sulle sole classi custom, eliminare e
+     * nascondere (pubblico/privato) nel sottoalbero di Amministrazione trasparente.
+     * Logica pura, nessuna dipendenza da eZ Publish.
+     *
+     * @param int[] $classIds id delle classi custom
+     * @param string $subtreePath path_string della radice di Amministrazione trasparente
+     * @param int[] $privacyStateIds id degli stati privacy pubblico e privato
+     * @return array[] policy nel formato di eZRole::appendPolicy (vuoto se non ci sono classi)
+     */
+    public static function buildTrasparenzaTrentinoPolicies(array $classIds, $subtreePath, array $privacyStateIds)
+    {
+        $classIds = array_values(array_unique(array_map('intval', $classIds)));
+        $privacyStateIds = array_values(array_unique(array_map('intval', $privacyStateIds)));
+        sort($classIds);
+        if (empty($classIds) || (string)$subtreePath === '' || count($privacyStateIds) !== 2) {
+            return [];
+        }
+
+        return [
+            [
+                'ModuleName' => 'content',
+                'FunctionName' => 'remove',
+                'Limitation' => [
+                    'Class' => $classIds,
+                    'Subtree' => [$subtreePath],
+                ],
+            ],
+            [
+                'ModuleName' => 'state',
+                'FunctionName' => 'assign',
+                'Limitation' => [
+                    'Class' => $classIds,
+                    'User_Subtree' => [$subtreePath],
+                    'StateGroup_privacy' => $privacyStateIds,
+                    'NewState' => $privacyStateIds,
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * Classi custom: quelle del gruppo "Amministrazione trasparente" fuori dal modello standard.
+     *
+     * @return array identifier => id
+     */
+    public static function detectTrasparenzaCustomClasses()
+    {
+        $group = eZContentClassGroup::fetchByName('Amministrazione trasparente');
+        if (!$group instanceof eZContentClassGroup) {
+            return [];
+        }
+        $result = [];
+        $classList = eZContentClassClassGroup::fetchClassListByGroups(
+            eZContentClass::VERSION_STATUS_DEFINED,
+            // id scalare: con un array il kernel lo annida in un altro array e la ricerca sbaglia
+            (int)$group->attribute('id')
+        );
+        foreach ($classList as $class) {
+            if (!$class instanceof eZContentClass) {
+                continue;
+            }
+            $identifier = $class->attribute('identifier');
+            if (!in_array($identifier, self::TRASPARENZA_MODEL_CLASSES, true)) {
+                $result[$identifier] = (int)$class->attribute('id');
+            }
+        }
+        ksort($result);
+
+        return $result;
+    }
+
+    /**
+     * Riscrive le policy del ruolo "Editor Trasparenza Trentino" (e solo di quello) in base alle
+     * classi custom del sito. Idempotente; senza classi custom il ruolo resta senza policy.
+     * Non assegna il ruolo a nessuno: l'assegnazione la fa lo step "role" dell'installer.
+     *
+     * @return array le classi custom trovate (identifier => id)
+     */
+    public static function syncEditorTrasparenzaTrentino(AbstractStepInstaller $step = null, $dryRun = false)
+    {
+        $logger = $step ? $step->getLogger() : null;
+        $log = function ($message) use ($logger) {
+            if ($logger) {
+                $logger->info($message);
+            } else {
+                eZCLI::instance()->output($message);
+            }
+        };
+
+        $role = eZRole::fetchByName(self::TRASPARENZA_TRENTINO_ROLE);
+        if (!$role instanceof eZRole) {
+            if ($dryRun) {
+                $log('Role ' . self::TRASPARENZA_TRENTINO_ROLE . ' does not exist (would be created)');
+            } else {
+                $role = eZRole::create(self::TRASPARENZA_TRENTINO_ROLE);
+                $role->store();
+            }
+        }
+
+        $classes = self::detectTrasparenzaCustomClasses();
+        $policies = [];
+        $root = eZContentObject::fetchByRemoteID('5399ef12f98766b90f1804e5d52afd75');
+        $rootNode = $root instanceof eZContentObject ? $root->mainNode() : null;
+        $stateGroup = eZContentObjectStateGroup::fetchByIdentifier('privacy');
+        $stateIds = [];
+        if ($stateGroup instanceof eZContentObjectStateGroup) {
+            foreach (['public', 'private'] as $stateIdentifier) {
+                $state = $stateGroup->stateByIdentifier($stateIdentifier);
+                if ($state instanceof eZContentObjectState) {
+                    $stateIds[] = (int)$state->attribute('id');
+                }
+            }
+        }
+        if ($rootNode instanceof eZContentObjectTreeNode) {
+            $policies = self::buildTrasparenzaTrentinoPolicies($classes, $rootNode->attribute('path_string'), $stateIds);
+        } elseif (!empty($classes)) {
+            $log('Amministrazione trasparente root not found: no policy written');
+        }
+
+        $log(self::TRASPARENZA_TRENTINO_ROLE . ': ' . count($classes) . ' custom classes (' . implode(', ', array_keys($classes)) . '), ' . count($policies) . ' policies');
+        if (!$dryRun && $role instanceof eZRole) {
+            $role->removePolicies();
+            foreach ($policies as $policy) {
+                $role->appendPolicy($policy['ModuleName'], $policy['FunctionName'], $policy['Limitation']);
+            }
+        }
+
+        return $classes;
+    }
 }
