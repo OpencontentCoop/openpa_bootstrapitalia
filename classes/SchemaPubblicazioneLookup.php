@@ -75,6 +75,10 @@ class SchemaPubblicazioneLookup
         'art.29-as' => 29,
         'art.29-PA-prev' => 30,
         'art.29-PA-cons' => 31,
+        // 32-41: riservati agli schemi art.32, art.35 e art.42 (branch/dev, non ancora su master)
+        'art.39-piani' => 42,
+        'art.39-varianti' => 43,
+        'art.39' => 44,
     ];
 
     /**
@@ -120,6 +124,9 @@ class SchemaPubblicazioneLookup
         'art.29-as' => 'Subjective scope',
         'art.29-PA-prev' => 'Draft budget',
         'art.29-PA-cons' => 'Final budget',
+        'art.39-piani' => 'Government of the territory acts',
+        'art.39-varianti' => 'Urban planning variants',
+        'art.39' => 'Planning and government of the territory',
     ];
 
     /**

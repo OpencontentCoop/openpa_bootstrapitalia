@@ -2805,6 +2805,42 @@ Sono utilizzati essenzialmente per misurare e migliorare la qualità dei siti at
       <source>Select</source>
       <translation>Seleziona</translation>
     </message>
+    <message>
+      <source>Government of the territory acts</source>
+      <translation>Atti di governo del territorio</translation>
+    </message>
+    <message>
+      <source>Urban planning variants</source>
+      <translation>Varianti urbanistiche</translation>
+    </message>
+    <message>
+      <source>Planning and government of the territory</source>
+      <translation>Pianificazione e governo del territorio</translation>
+    </message>
+    <message>
+      <source>Urban planning variant</source>
+      <translation>Variante urbanistica</translation>
+    </message>
+    <message>
+      <source>Adoption</source>
+      <translation>Adozione</translation>
+    </message>
+    <message>
+      <source>Notice</source>
+      <translation>Avviso</translation>
+    </message>
+    <message>
+      <source>Proposals</source>
+      <translation>Proposte</translation>
+    </message>
+    <message>
+      <source>Approval</source>
+      <translation>Approvazione</translation>
+    </message>
+    <message>
+      <source>Preparatory acts</source>
+      <translation>Atti istruttori</translation>
+    </message>
   </context>
   <context>
     <name>bootstrapitalia/csvimport</name>

@@ -1465,4 +1465,52 @@ class BootstrapItaliaInstallerUtils
         // normale path di pagina, gia' pulito, nessun punto da preservare.
         eZURLAliasML::storePath($currentPath, 'eznode:' . $targetNodeId, false, $targetAliasId, true, false, true, false, true, true);
     }
+
+    const PIANIFICAZIONE_PAGE_REMOTE_ID_C1 = '47b6cf9a122fde963b54f1c79a3d033b';
+
+    /**
+     * Node id della pagina C1 "Pianificazione e governo del territorio" (art.39), per la limitazione `Node`
+     * di una policy. A pagina mancante si restituisce 0 (nessun nodo): `content_exists()` decide se eseguire gli step.
+     *
+     * steps:
+     *     variables:
+     *         -   name: pianificazione_page_node
+     *             value: 'BootstrapItaliaInstallerUtils::resolvePianificazionePageNodeId'
+     *
+     * @return int
+     */
+    public static function resolvePianificazionePageNodeId()
+    {
+        $node = self::fetchMainNodeByRemoteId(self::PIANIFICAZIONE_PAGE_REMOTE_ID_C1);
+
+        return $node instanceof eZContentObjectTreeNode ? (int)$node->attribute('node_id') : 0;
+    }
+
+    /**
+     * Percorso del nodo della pagina "Pianificazione e governo del territorio" (C1), per la limitazione `Subtree`
+     * di una policy. Stessa logica di resolvePianificazionePageNodeId(): a pagina mancante, stringa vuota.
+     *
+     * @return string
+     */
+    public static function resolvePianificazionePagePathString()
+    {
+        $node = self::fetchMainNodeByRemoteId(self::PIANIFICAZIONE_PAGE_REMOTE_ID_C1);
+
+        return $node instanceof eZContentObjectTreeNode ? (string)$node->attribute('path_string') : '';
+    }
+
+    /**
+     * @param string $remoteId
+     * @return eZContentObjectTreeNode|null
+     */
+    public static function fetchMainNodeByRemoteId($remoteId)
+    {
+        $object = eZContentObject::fetchByRemoteID((string)$remoteId);
+        if (!$object instanceof eZContentObject) {
+            return null;
+        }
+        $node = $object->mainNode();
+
+        return $node instanceof eZContentObjectTreeNode ? $node : null;
+    }
 }
