@@ -236,6 +236,9 @@ class StanzaDelCittadinoClient
     protected function parseResponse($info, $headers, $body, $requestUrl)
     {
         $data = json_decode($body);
+        if ($info['http_code'] == 401) {
+            throw new StanzaDelCittadinoUnauthorizedException("$requestUrl: Authorization Required " . json_encode($data));
+        }
         if (isset( $data->error_message )) {
             $errorMessage = '';
             if (isset( $data->error_type )) {
@@ -245,9 +248,6 @@ class StanzaDelCittadinoClient
             throw new \Exception($errorMessage . ' ' . json_encode($data));
         }
 
-        if ($info['http_code'] == 401) {
-            throw new \Exception("Authorization Required " . json_encode($data));
-        }
         if ($info['http_code'] == 403) {
             throw new \Exception("Forbidden ". json_encode($data));
         }
