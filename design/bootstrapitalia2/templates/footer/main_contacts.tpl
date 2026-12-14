@@ -1,3 +1,7 @@
+{def $main_contacts_label = 'Contact the municipality'|i18n('bootstrapitalia')}
+{if $pagedata.homepage|has_attribute('footer_main_contacts_label')}
+    {set $main_contacts_label = $pagedata.homepage|attribute('footer_main_contacts_label').content}
+{/if}
 <div class="bg-grey-card shadow-contacts">
     <div class="container">
         <div class="row d-flex justify-content-center p-contacts">
@@ -5,7 +9,7 @@
                 <div class="cmp-contacts">
                     <div class="card w-100">
                         <div class="card-body">
-                            <h2 class="title-medium-2-semi-bold">{'Contact the municipality'|i18n('bootstrapitalia')}</h2>
+                            <h2 class="title-medium-2-semi-bold">{$main_contacts_label|wash()}</h2>
                             <ul class="contact-list p-0">
                                 {def $context = openpapagedata()}
                                 {def $current_app = cond(is_set($context.persistent_variable.built_in_app), $context.persistent_variable.built_in_app, false())}
@@ -18,7 +22,7 @@
                                 </li>
                                 {/if}
                                 {undef $faq_system}
-                                {if $current_app|ne('support')}
+                                {if and($current_app|ne('support'), openpaini('FooterLinks', 'Helpdesk', 'enabled')|eq('enabled'))}
                                 <li>
                                     <a class="list-item" href="{if is_set($pagedata.contacts['link_assistenza'])}{$pagedata.contacts['link_assistenza']|wash()}{else}{'richiedi_assistenza'|ezurl(no)}{/if}" data-element="contacts">
                                         {display_icon('it-mail', 'svg', 'icon icon-primary')}<span>{'Request assistance'|i18n('bootstrapitalia')}</span>
@@ -32,7 +36,7 @@
                                     </a>
                                 </li>
                                 {/if}
-                                {if $current_app|ne('booking')}
+                                {if and($current_app|ne('booking'), openpaini('FooterLinks', 'Booking', 'enabled')|eq('enabled'))}
                                 <li>
                                     <a class="list-item" href="{if is_set($pagedata.contacts['link_prenotazione_appuntamento'])}{$pagedata.contacts['link_prenotazione_appuntamento']|wash()}{else}{'prenota_appuntamento'|ezurl(no)}{/if}" data-element="appointment-booking">
                                         {display_icon('it-calendar', 'svg', 'icon icon-primary')}<span>{'Book an appointment'|i18n('bootstrapitalia')}</span>
@@ -42,7 +46,7 @@
                                 {undef $context}
                             </ul>
 
-                            {if $current_app|ne('inefficiency')}
+                            {if and($current_app|ne('inefficiency'), openpaini('FooterLinks', 'Inefficiency', 'enabled')|eq('enabled'))}
                             <h2 class="title-medium-2-semi-bold mt-4">{'Trouble in the city'|i18n('bootstrapitalia')}</h2>
                             <ul class="contact-list p-0">
                                 <li>
@@ -60,3 +64,4 @@
         </div>
     </div>
 </div>
+{undef $main_contacts_label}
