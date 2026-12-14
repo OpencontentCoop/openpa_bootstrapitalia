@@ -30,7 +30,7 @@
         ))}
     {/if}
 
-    {if $current_app|ne('support')}
+    {if and($current_app|ne('support'), openpaini('FooterLinks', 'Helpdesk', 'enabled')|eq('enabled'))}
         {set $main_contacts = $main_contacts|append(hash(
             'href', cond(is_set($pagedata.contacts['link_assistenza']), $pagedata.contacts['link_assistenza']|wash(), 'richiedi_assistenza'|ezurl(no)),
             'element', 'contacts',
@@ -46,7 +46,7 @@
             'label', concat('Call the municipality'|i18n('bootstrapitalia'), ' ', cond(is_set($pagedata.contacts['numero_verde']), $pagedata.contacts['numero_verde']|wash(), $pagedata.contacts['telefono']|wash()))
         ))}
     {/if}
-    {if $current_app|ne('booking')}
+    {if and($current_app|ne('booking'), openpaini('FooterLinks', 'Booking', 'enabled')|eq('enabled'))}
         {set $main_contacts = $main_contacts|append(hash(
             'href', cond(is_set($pagedata.contacts['link_prenotazione_appuntamento']), $pagedata.contacts['link_prenotazione_appuntamento']|wash(), 'prenota_appuntamento'|ezurl(no)),
             'element', 'appointment-booking',
@@ -54,7 +54,7 @@
             'label', 'Book an appointment'|i18n('bootstrapitalia')
         ))}
     {/if}
-    {if $current_app|ne('inefficiency')}
+    {if and($current_app|ne('inefficiency'), openpaini('FooterLinks', 'Inefficiency', 'enabled')|eq('enabled'))}
         {set $secondary_contacts = $secondary_contacts|append(hash(
             'href', cond(is_set($pagedata.contacts['link_segnalazione_disservizio']), $pagedata.contacts['link_segnalazione_disservizio']|wash(), 'segnala_disservizio'|ezurl(no)),
             'element', 'report-inefficiency',
