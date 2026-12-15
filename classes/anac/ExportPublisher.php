@@ -89,11 +89,19 @@ class ExportPublisher
      *        scritto quella volta) - serve agli schemi dove il blocco dati e'
      *        opzionale a livello di schema ANAC (es. art.31-oiv/or/cc: "ometti
      *        invece di un oggetto/array vuoto", vedi Art31Serializer).
+     * @param string|null $dataHashSource se valorizzato, l'hash che decide
+     *        "il dato e' cambiato?" si calcola su questo invece che sul CSV.
+     *        Serve quando il dato reale cambia senza che il CSV cambi: art.32-cs
+     *        (cms#528) pubblica l'url del file della carta dei servizi, che
+     *        resta identico se il file viene sostituito dentro lo stesso
+     *        Documento - il chiamante passa CSV + nome del file memorizzato.
+     *        null (default) = hash sul CSV, comportamento invariato per tutti
+     *        gli altri schemi.
      * @return array tracking aggiornato (invariato se il dato non e' cambiato)
      */
-    public function publish($csv, callable $jsonBuilder)
+    public function publish($csv, callable $jsonBuilder, $dataHashSource = null)
     {
-        return $this->resolveAndPublish($csv, function ($first, $last) use ($csv, $jsonBuilder) {
+        return $this->resolveAndPublish($dataHashSource !== null ? $dataHashSource : $csv, function ($first, $last) use ($csv, $jsonBuilder) {
             $files = ['csv' => $csv];
             $json = $jsonBuilder($first, $last);
             if ($json !== null) {
