@@ -2734,15 +2734,19 @@ Sie werden vor allem dazu verwendet, die Qualität von Websites zu messen und zu
       <translation>Auswählen</translation>
     </message>
     <message>
+      <source>Procedures data</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
       <source>Administrative procedures</source>
       <translation type="unfinished"/>
     </message>
     <message>
-      <source>Offices responsible for procedures</source>
+      <source>Office contacts</source>
       <translation type="unfinished"/>
     </message>
     <message>
-      <source>Offices for submitting applications</source>
+      <source>Application submission office</source>
       <translation type="unfinished"/>
     </message>
     <message>
