@@ -2862,20 +2862,24 @@ Sono utilizzati essenzialmente per misurare e migliorare la qualità dei siti at
       <translation>Seleziona</translation>
     </message>
     <message>
+      <source>Procedures data</source>
+      <translation>Dati sui procedimenti</translation>
+    </message>
+    <message>
       <source>Administrative procedures</source>
       <translation>Procedimenti amministrativi</translation>
     </message>
     <message>
-      <source>Offices responsible for procedures</source>
-      <translation>Uffici responsabili dei procedimenti</translation>
+      <source>Office contacts</source>
+      <translation>Recapiti uffici</translation>
     </message>
     <message>
-      <source>Offices for submitting applications</source>
-      <translation>Uffici per la presentazione delle istanze</translation>
+      <source>Application submission office</source>
+      <translation>Ufficio presentazione istanze</translation>
     </message>
     <message>
       <source>Holders of substitute power</source>
-      <translation>Titolari del potere sostitutivo</translation>
+      <translation>Titolare potere sostitutivo</translation>
     </message>
     <message>
       <source>Procedure type</source>
