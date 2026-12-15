@@ -452,6 +452,8 @@ SyncTrasparenza=disabled
 
 [CreditsSettings]
 ShowCredits=enabled
+# Link "Sito web" nel footer (catalogo Developers Italia), sovrascrivibile per siteaccess
+SiteUrl=https://catalogo-software.developers.italia.it/software/933033cd-4a00-42dd-97c4-9469acc8495b
 Partners[opencontent]=OpenContent|https://www.opencontent.it
 Partners[opencitylabs]=OpenCity Labs|https://www.opencontent.it
 
