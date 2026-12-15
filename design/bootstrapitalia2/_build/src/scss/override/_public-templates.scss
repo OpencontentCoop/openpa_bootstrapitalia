@@ -95,6 +95,13 @@
   }
 }
 
+// Gli elenchi nei riquadri (callout) hanno la stessa dimensione dei paragrafi:
+// Bootstrap Italia riduce solo `.callout p` (0.889rem), non `li`.
+.callout ul li,
+.callout ol li {
+  font-size: 0.8888888889rem;
+}
+
 .map-wrapper.map-column {
   @include media-breakpoint-down(md) {
     margin: 0;
