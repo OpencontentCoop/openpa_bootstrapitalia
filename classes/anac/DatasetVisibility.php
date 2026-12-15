@@ -62,6 +62,9 @@ class DatasetVisibility
             'art.29-PA-cons' => ['bilancio_consuntivo'],
             'art.39-piani' => ['atti_governo_territorio'],
             'art.31-cc' => ['corte_dei_conti'],
+            'art.32-cc' => ['costi_contabilizzati'],
+            'art.32-qs' => ['servizi_in_rete'],
+            'art.32-ca' => ['class_action'],
         ];
 
         return isset($map[$schema]) ? $map[$schema] : [];

@@ -253,6 +253,9 @@ HideExportIfEmpty[]=art.26-27-atti
 HideExportIfEmpty[]=art.29-as
 HideExportIfEmpty[]=art.29-PA-prev
 HideExportIfEmpty[]=art.29-PA-cons
+HideExportIfEmpty[]=art.32-cc
+HideExportIfEmpty[]=art.32-qs
+HideExportIfEmpty[]=art.32-ca
 # art.35: senza procedimenti (o senza procedimenti su istanza di parte / con potere sostitutivo) niente link ai file vuoti
 HideExportIfEmpty[]=art.35-proc
 HideExportIfEmpty[]=art.35-uff
