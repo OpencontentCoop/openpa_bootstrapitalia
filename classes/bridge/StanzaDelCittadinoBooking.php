@@ -634,6 +634,25 @@ EOT;
     }
 
     /**
+     * Imposta sul client il token della prenotazione, senza mai usare un token scaduto.
+     * Un token anonimo (o assente) si rinnova qui; il token di un cittadino autenticato
+     * si rinnova solo dal browser, che ha il cookie della Stanza del Cittadino.
+     * @throws StanzaDelCittadinoUnauthorizedException
+     */
+    private function authenticateClient(StanzaDelCittadinoClient $client, StanzaDelCittadinoBookingDTO $dto): void
+    {
+        $token = $dto->getUserToken();
+        if (empty($token) || ($dto->isUserTokenAnonymous() && $dto->isUserTokenExpired())) {
+            $authResponse = $client->request('POST', '/api/session-auth');
+            $dto->setUserToken($authResponse['token']);
+            $dto->setUserTokenAnonymous(true);
+        } elseif ($dto->isUserTokenExpired()) {
+            throw new StanzaDelCittadinoUnauthorizedException(StanzaDelCittadinoUnauthorizedException::TOKEN_EXPIRED);
+        }
+        $client->setBearerToken($dto->getUserToken());
+    }
+
+    /**
      * @param string $calendar
      * @param string $date
      * @param string $opening_hour
@@ -645,11 +664,7 @@ EOT;
     public function upsertDraftMeeting(StanzaDelCittadinoBookingDTO $dto): array
     {
         $client = StanzaDelCittadinoBridge::factory()->instanceNewClient(10);
-        if (empty($dto->getUserToken())) {
-            $authResponse = $client->request('POST', '/api/session-auth');
-            $dto->setUserToken($authResponse['token']);
-        }
-        $client->setBearerToken($dto->getUserToken());
+        $this->authenticateClient($client, $dto);
 
         if ($dto->getMeetingId()) {
             $method = 'PUT';
@@ -671,6 +686,8 @@ EOT;
             if ($dto->getMeetingId()) {
                 $response['data'] = $meeting;
             }
+        } catch (StanzaDelCittadinoUnauthorizedException $e) {
+            throw $e;
         } catch (Throwable $e) {
             $response['error'] = $e->getMessage();
         }
@@ -682,10 +699,22 @@ EOT;
     {
         $meetingId = $meeting['id'];
         if ($meetingId) {
-            $client = StanzaDelCittadinoBridge::factory()->instanceNewClient(10);
-            $client->setBearerToken($prevToken);
             $endpoint = '/api/meetings/' . $meetingId;
-            $client->request('DELETE', $endpoint);
+            if (!StanzaDelCittadinoToken::isExpired($prevToken)) {
+                $client = StanzaDelCittadinoBridge::factory()->instanceNewClient(10);
+                $client->setBearerToken($prevToken);
+                $client->request('DELETE', $endpoint);
+            } else {
+                // Mai chiamare con un token scaduto: se il token nuovo è dello stesso utente
+                // la bozza si cancella, altrimenti il rifiuto si ignora (la bozza scade da sola)
+                try {
+                    $client = StanzaDelCittadinoBridge::factory()->instanceNewClient(10);
+                    $client->setBearerToken($currentToken);
+                    $client->request('DELETE', $endpoint);
+                } catch (Throwable $e) {
+                    eZDebug::writeNotice('Draft not removed with current token: ' . $e->getMessage(), __METHOD__);
+                }
+            }
 
             $client = StanzaDelCittadinoBridge::factory()->instanceNewClient(10);
             $client->setBearerToken($currentToken);
@@ -718,11 +747,7 @@ EOT;
         if (is_string($meetingId)) {
             try{
                 $client = StanzaDelCittadinoBridge::factory()->instanceNewClient(10);
-                if (empty($dto->getUserToken())) {
-                    $authResponse = $client->request('POST', '/api/session-auth');
-                    $dto->setUserToken($authResponse['token']);
-                }
-                $client->setBearerToken($dto->getUserToken());
+                $this->authenticateClient($client, $dto);
                 $method = 'GET';
                 $endpoint = '/api/meetings/' . $meetingId;
                 return $client->request($method, $endpoint);
@@ -737,11 +762,7 @@ EOT;
     private function bookAsApplication(StanzaDelCittadinoBookingDTO $dto): array
     {
         $client = StanzaDelCittadinoBridge::factory()->instanceNewClient(10);
-        if (empty($dto->getUserToken())) {
-            $authResponse = $client->request('POST', '/api/session-auth');
-            $dto->setUserToken($authResponse['token']);
-        }
-        $client->setBearerToken($dto->getUserToken());
+        $this->authenticateClient($client, $dto);
         $endpoint = '/api/applications';
         $payload = $dto->toApplicationPayload();
         $response = [
@@ -752,6 +773,8 @@ EOT;
         ];
         try {
             $response['data'] = $client->request('POST', $endpoint, $payload);
+        } catch (StanzaDelCittadinoUnauthorizedException $e) {
+            throw $e;
         } catch (Throwable $e) {
             $response['error'] = $e->getMessage();
             $jsonStart = strpos($e->getMessage(), '{');
@@ -769,11 +792,7 @@ EOT;
     private function bookAsMeeting(StanzaDelCittadinoBookingDTO $dto): array
     {
         $client = StanzaDelCittadinoBridge::factory()->instanceNewClient(10);
-        if (empty($dto->getUserToken())) {
-            $authResponse = $client->request('POST', '/api/session-auth');
-            $dto->setUserToken($authResponse['token']);
-        }
-        $client->setBearerToken($dto->getUserToken());
+        $this->authenticateClient($client, $dto);
         $method = 'PUT';
         $endpoint = '/api/meetings/' . $dto->getMeetingId();
         $payload = $dto->toMeetingPayload(1);
@@ -785,6 +804,8 @@ EOT;
         ];
         try {
             $response['data'] = $client->request($method, $endpoint, $payload);
+        } catch (StanzaDelCittadinoUnauthorizedException $e) {
+            throw $e;
         } catch (Throwable $e) {
             $response['error'] = $e->getMessage();
             $jsonStart = strpos($e->getMessage(), '{');
