@@ -80,6 +80,18 @@ class SchemaPubblicazioneLookup
         'art.35-uff-istanze' => 38,
         'art.35-uff-sost' => 39,
         'art.35' => 40,
+        'art.39-piani' => 42,
+        'art.39-varianti' => 43,
+        'art.39' => 44,
+        // art.12 co.1-2, atti generali (cms#484). 32-44 sono gia' presi da dev (art.32, 35, 42, 39).
+        'art.12-rif' => 45,
+        'art.12-atti-gen' => 46,
+        'art.12-cod' => 47,
+        'art.12-prog' => 48,
+        'art.12-atti-val' => 49,
+        'art.12-statuti' => 50,
+        'art.12-pa' => 51,
+        'art.12-as' => 52,
     ];
 
     /**
@@ -130,6 +142,17 @@ class SchemaPubblicazioneLookup
         'art.35-uff-istanze' => 'Application submission office',
         'art.35-uff-sost' => 'Holders of substitute power',
         'art.35' => 'Administrative procedures',
+        'art.39-piani' => 'Government of the territory acts',
+        'art.39-varianti' => 'Urban planning variants',
+        'art.39' => 'Planning and government of the territory',
+        'art.12-rif' => 'Regulatory references',
+        'art.12-atti-gen' => 'General administrative acts',
+        'art.12-cod' => 'Code of conduct',
+        'art.12-prog' => 'Planning documents',
+        'art.12-atti-val' => 'Independent evaluation bodies',
+        'art.12-statuti' => 'Statutes and regional laws',
+        'art.12-pa' => 'General acts',
+        'art.12-as' => 'Subjective scope',
     ];
 
     /**

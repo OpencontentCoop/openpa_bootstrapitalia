@@ -1,7 +1,8 @@
 <?php
 /**
  * Verifica ezfIndexLiveRenderingCacheBust: interviene solo per le classi
- * rilevanti (organization, time_indexed_role, online_contact_point) e non
+ * rilevanti (organization, time_indexed_role, online_contact_point, documenti con
+ * i tag delle tabelle live di art.12/art.31) e non
  * lancia eccezioni per nessuna classe, rilevante o meno - il plugin gira su
  * ogni pubblicazione di quelle classi su tutti i tenant, quindi deve essere
  * innocuo anche quando non c'e' nessuna pagina_trasparenza con rendering
@@ -67,6 +68,41 @@ if ($relevantObject instanceof eZContentObject && $relevantObject->attribute('cl
     }
 } else {
     echo "\033[33m[SKIP]\033[0m Fixture di sviluppo attesa (id 226, classe organization) non trovata in questo ambiente\n";
+}
+
+// Documenti: contano solo se hanno uno dei tag che le tabelle live leggono (art.12 e art.31).
+use OpenPABootstrapItalia\Anac\Serializer\Art12DocumentiSerializer;
+use OpenPABootstrapItalia\Anac\Serializer\Art31Serializer;
+
+$relevantTags = ezfIndexLiveRenderingCacheBust::relevantDocumentTagRemoteIds();
+assert_true(in_array(Art12DocumentiSerializer::DEFAULT_CODICE_TAG_REMOTE_ID, $relevantTags, true), 'Tag rilevanti: codice di comportamento');
+assert_true(!in_array(Art12DocumentiSerializer::LEGACY_DISCIPLINARE_TAG_REMOTE_ID, $relevantTags, true), 'Tag rilevanti: il vecchio "Disciplinare" non conta se l\'INI non lo imposta');
+foreach (Art12DocumentiSerializer::TAG_PROGRAMMAZIONE as $remoteId) {
+    assert_true(in_array($remoteId, $relevantTags, true), 'Tag rilevanti: programmazione ' . $remoteId);
+}
+foreach (array_keys(Art31Serializer::TAG_REMOTE_ID_TO_KEY) as $remoteId) {
+    assert_true(in_array($remoteId, $relevantTags, true), 'Tag rilevanti: art.31 ' . $remoteId);
+}
+assert_true(count($relevantTags) === count(array_unique($relevantTags)), 'Tag rilevanti: nessun doppione');
+assert_true(!in_array('', $relevantTags, true), 'Tag rilevanti: nessun valore vuoto');
+
+assert_true(ezfIndexLiveRenderingCacheBust::hasRelevantTag([Art12DocumentiSerializer::TAG_PEG]), 'Documento con tag PEG: rilevante');
+assert_true(ezfIndexLiveRenderingCacheBust::hasRelevantTag(['altro_tag', Art12DocumentiSerializer::TAG_PIAO]), 'Documento con un tag rilevante tra altri: rilevante');
+assert_true(ezfIndexLiveRenderingCacheBust::hasRelevantTag(['anac_doctype_relaz_conto_cons']), 'Documento con tag art.31: rilevante');
+assert_true(!ezfIndexLiveRenderingCacheBust::hasRelevantTag(['altro_tag']), 'Documento con un altro tag: non rilevante');
+assert_true(!ezfIndexLiveRenderingCacheBust::hasRelevantTag([]), 'Documento senza tag: non rilevante');
+
+// Un documento qualunque (qui il primo trovato) non fa lanciare eccezioni al plugin.
+$documents = eZContentObjectTreeNode::subTreeByNodeID(['ClassFilterType' => 'include', 'ClassFilterArray' => ['document'], 'Limit' => 1], 2);
+if (!empty($documents)) {
+    try {
+        $plugin->modify($documents[0]->attribute('object'), $docList);
+        assert_true(true, 'modify() su un documento non lancia eccezioni');
+    } catch (\Throwable $e) {
+        assert_true(false, 'modify() su un documento non lancia eccezioni (' . $e->getMessage() . ')');
+    }
+} else {
+    echo "\033[33m[SKIP]\033[0m Nessun documento in questo ambiente\n";
 }
 
 echo "\n$PASSED passed, $FAILED failed\n";

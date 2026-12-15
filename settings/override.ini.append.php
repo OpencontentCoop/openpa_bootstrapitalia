@@ -469,6 +469,13 @@ Subdir=templates
 Match[class_identifier]=itinerary
 Match[attribute_identifier]=stages
 
+[datatype_view_urban_variant_proposals]
+Source=content/datatype/view/ezobjectrelationlist.tpl
+MatchFile=datatype/view/relations_urban_variant_proposals.tpl
+Subdir=templates
+Match[class_identifier]=urban_variant
+Match[attribute_identifier]=proposals
+
 ############################################
 ############################################ TEXT-LINKED
 ############################################

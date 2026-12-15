@@ -1273,6 +1273,298 @@ class BootstrapItaliaInstallerUtils
     }
 
     /**
+     * Vero se inizio e fine del periodo di riferimento sono valorizzati e cadono nello stesso giorno: e' il
+     * segno del vecchio default della classe `dataset` (data di distribuzione), non un periodo scelto da un
+     * redattore. Un periodo vero (giorni diversi) o un campo vuoto non vanno toccati.
+     */
+    public static function shouldClearDefaultPeriod(?int $start, ?int $end): bool
+    {
+        if (empty($start) || empty($end)) {
+            return false;
+        }
+
+        return date('Y-m-d', $start) === date('Y-m-d', $end);
+    }
+
+    /**
+     * Vero se una data salvata vale 0 (01/01/1970): non e' mai una data valida, un campo data vuoto e' NULL.
+     *
+     * @param int|string|null $raw
+     */
+    public static function isZeroDate($raw): bool
+    {
+        return $raw !== null && $raw !== '' && (int)$raw === 0;
+    }
+
+    /**
+     * Restituisce la definizione del dataset con apiEnabled a true (booleano); il resto resta identico.
+     */
+    public static function enableDatasetApi(array $definition): array
+    {
+        $definition['apiEnabled'] = true;
+
+        return $definition;
+    }
+
+    /**
+     * Sostituisce il nome generico "item" con quello indicato (etichetta del pulsante "Aggiungi ..."); un nome
+     * gia' diverso da "item" e' una scelta dell'ente e non si tocca.
+     */
+    public static function setDatasetItemName(array $definition, string $itemName): array
+    {
+        if (($definition['itemName'] ?? 'item') === 'item' && $itemName !== '') {
+            $definition['itemName'] = $itemName;
+        }
+
+        return $definition;
+    }
+
+    /**
+     * Imposta la descrizione dei campi della definizione csv_resource (testo di aiuto al redattore),
+     * sostituendo quella presente: i testi sono quelli della piattaforma.
+     *
+     * @param array $descriptions [identificatore del campo => descrizione]
+     */
+    public static function setDatasetFieldDescriptions(array $definition, array $descriptions): array
+    {
+        foreach ($definition['fields'] ?? [] as $index => $field) {
+            $identifier = $field['identifier'] ?? null;
+            if ($identifier !== null
+                && trim((string)($descriptions[$identifier] ?? '')) !== '') {
+                $definition['fields'][$index]['description'] = $descriptions[$identifier];
+            }
+        }
+
+        return $definition;
+    }
+
+    /**
+     * Patch mirata dei dataset ANAC distribuiti con valori di default errati (nessun reset, nessun
+     * `update: true`: i contenuti sono stati popolati dai redattori):
+     * - svuota "Inizio/Fine del periodo di riferimento" se coincidono nello stesso giorno (default della
+     *   classe, poi corretto); `issued` e il resto non cambiano;
+     * - abilita apiEnabled (inserimento righe dal sito) nella definizione csv_resource;
+     * - imposta la descrizione dei campi, sostituendo l'esistente (setDatasetFieldDescriptions).
+     * Ripubblica solo se c'e' qualcosa da cambiare. La copertura geografica la sistema
+     * fixAnacDatasetSpatialDefault.
+     *
+     * steps:
+     *     -   type: php_callable
+     *         identifier: 'BootstrapItaliaInstallerUtils::fixAnacDatasetLegacyDefaults'
+     *         remote_ids:
+     *             - dati_sui_pagamenti
+     *             - corte_dei_conti
+     *         item_names:   # opzionale: nome dell'elemento per lingua, solo dove vale ancora "item"
+     *             dati_sui_pagamenti: {ita-IT: Pagamento, ger-DE: Zahlung}
+     *         field_descriptions:   # opzionale: descrizione dei campi per dataset e lingua (sostituisce l'esistente)
+     *             dati_sui_pagamenti: {ita-IT: {anno: '...'}, ger-DE: {anno: '...'}}
+     */
+    public static function fixAnacDatasetLegacyDefaults(AbstractStepInstaller $step)
+    {
+        $remoteIds = $step->getStep()['remote_ids'] ?? [];
+        $itemNames = $step->getStep()['item_names'] ?? [];
+        $fieldDescriptions = $step->getStep()['field_descriptions'] ?? [];
+
+        foreach ($remoteIds as $remoteId) {
+            $object = eZContentObject::fetchByRemoteID($remoteId);
+            if (!$object instanceof eZContentObject) {
+                continue;
+            }
+
+            // attributi da cambiare: [identifier, language] => ...
+            $clearLanguages = [];
+            $apiAttributes = [];
+            $periods = [];
+            $allAttributes = [];
+            foreach ($object->availableLanguages() as $languageCode) {
+                $allAttributes = array_merge(
+                    $allAttributes,
+                    $object->contentObjectAttributes(true, $object->attribute('current_version'), $languageCode, false)
+                );
+            }
+            foreach ($allAttributes as $attribute) {
+                $identifier = $attribute->attribute('contentclass_attribute_identifier');
+                $language = $attribute->attribute('language_code');
+                if ($identifier === 'start_date' || $identifier === 'end_date') {
+                    $raw = $attribute->attribute('data_int');
+                    $periods[$language][$identifier] = $raw === null ? null : (int)$raw;
+                    if (self::isZeroDate($raw)) {
+                        // 0 = 01/01/1970, mai una data valida: un campo vuoto e' NULL
+                        $clearLanguages[$language] = true;
+                    }
+                } elseif ($identifier === 'csv_resource') {
+                    $definition = json_decode((string)$attribute->attribute('data_text'), true);
+                    $newName = $itemNames[$remoteId][$language] ?? '';
+                    $newDescriptions = $fieldDescriptions[$remoteId][$language] ?? [];
+                    if (is_array($definition)
+                        && (($definition['apiEnabled'] ?? false) !== true
+                            || self::setDatasetItemName($definition, $newName) !== $definition
+                            || self::setDatasetFieldDescriptions($definition, $newDescriptions) !== $definition)) {
+                        $apiAttributes[$language] = true;
+                    }
+                }
+            }
+            foreach ($periods as $language => $period) {
+                if (self::shouldClearDefaultPeriod($period['start_date'] ?? null, $period['end_date'] ?? null)) {
+                    $clearLanguages[$language] = true;
+                }
+            }
+
+            $languagesToPatch = array_keys($clearLanguages + $apiAttributes);
+            if (empty($languagesToPatch)) {
+                continue;
+            }
+
+            // una nuova versione per lingua: createNewVersion senza lingua tocca solo quella iniziale
+            foreach ($languagesToPatch as $languageCode) {
+                $step->getLogger()->info(" - Patch periodo/apiEnabled/descrizioni su $remoteId ($languageCode)");
+
+                $object = eZContentObject::fetchByRemoteID($remoteId);
+                $newVersion = $object->createNewVersionIn($languageCode, $languageCode, false, true);
+                if (!$newVersion instanceof eZContentObjectVersion) {
+                    throw new Exception("Unable to create a new version for object {$object->attribute('id')}");
+                }
+                $newVersion->setAttribute('modified', time());
+                $newVersion->store();
+
+                foreach ($newVersion->contentObjectAttributes($languageCode) as $newAttribute) {
+                    $identifier = $newAttribute->attribute('contentclass_attribute_identifier');
+                    if (($identifier === 'start_date' || $identifier === 'end_date') && isset($clearLanguages[$languageCode])) {
+                        $newAttribute->setAttribute('data_int', null);
+                        $newAttribute->store();
+                    } elseif ($identifier === 'csv_resource' && isset($apiAttributes[$languageCode])) {
+                        $definition = json_decode((string)$newAttribute->attribute('data_text'), true);
+                        if (is_array($definition)) {
+                            $definition = self::enableDatasetApi($definition);
+                            $definition = self::setDatasetItemName($definition, $itemNames[$remoteId][$languageCode] ?? '');
+                            $definition = self::setDatasetFieldDescriptions($definition, $fieldDescriptions[$remoteId][$languageCode] ?? []);
+                            $newAttribute->setAttribute('data_text', json_encode($definition));
+                            $newAttribute->store();
+                        }
+                    }
+                }
+
+                $result = eZOperationHandler::execute('content', 'publish', [
+                    'object_id' => $newVersion->attribute('contentobject_id'),
+                    'version' => $newVersion->attribute('version'),
+                ]);
+
+                if ($result['status'] != eZModuleOperationInfo::STATUS_CONTINUE) {
+                    throw new Exception('Publish failed with status ' . var_export($result['status'], true));
+                }
+            }
+        }
+    }
+
+    /**
+     * Converte un campo di un dataset gia' installato (es. "importo" nato come testo) nel tipo "amount" o
+     * "percentage", righe comprese, con la logica di occustomfind (OpendataDatasetFieldConversion, la stessa dello
+     * script bin/php/convert_dataset_field_type.php; legge anche il formato inglese "1000.00" e "1,550.33").
+     *
+     * Converte solo se e' sicuro e lo scrive nel log dell'installer, senza mai bloccare l'installazione:
+     * - nessuna riga rifiutata e nessuna che cambi significato rispetto all'export ANAC storico (es. "1.000"): si
+     *   converte (backup in var/<vardir>/dataset_conversion_backup, reindicizzazione, verifica finale);
+     * - altrimenti il dataset resta com'e' e il log dice quante righe, con il comando per il report a mano.
+     * Idempotente: se il campo e' gia' del tipo giusto non fa nulla.
+     *
+     * steps:
+     *     -   type: php_callable
+     *         identifier: 'BootstrapItaliaInstallerUtils::convertDatasetFieldType'
+     *         remote_ids:
+     *             - dati_sui_pagamenti
+     *         field: importo
+     *         field_type: amount   # amount | percentage
+     */
+    public static function convertDatasetFieldType(AbstractStepInstaller $step)
+    {
+        $stepData = $step->getStep();
+        $remoteIds = $stepData['remote_ids'] ?? [];
+        $field = (string)($stepData['field'] ?? '');
+        $fieldType = (string)($stepData['field_type'] ?? '');
+        $logger = $step->getLogger();
+
+        if (!class_exists('OpendataDatasetFieldConversion')) {
+            $logger->warning("convertDatasetFieldType: occustomfind non e' aggiornato (manca OpendataDatasetFieldConversion), saltato");
+
+            return;
+        }
+
+        foreach ($remoteIds as $remoteId) {
+            $object = eZContentObject::fetchByRemoteID($remoteId);
+            if (!$object instanceof eZContentObject) {
+                continue;
+            }
+            $objectId = (int)$object->attribute('id');
+            $label = "dataset $remoteId (oggetto $objectId), campo $field -> $fieldType";
+
+            try {
+                $attributes = OpendataDatasetFieldConversion::findAttributes($object);
+                $problem = OpendataDatasetFieldConversion::checkDefinitions($attributes, $field, $fieldType);
+                if ($problem !== null) {
+                    $logger->warning("Conversione saltata, $label: $problem");
+                    continue;
+                }
+
+                $repository = OpendataDatasetFieldConversion::repositoryIdentifier(reset($attributes), $objectId);
+                $rows = OpendataDatasetFieldConversion::loadRows($repository);
+                $analysis = OpendataDatasetFieldConverter::analyze($rows, $field, $fieldType, [
+                    'accept_english_decimals' => true,
+                ]);
+                $summary = $analysis['summary'];
+
+                if (OpendataDatasetFieldConversion::isAlreadyTyped($attributes, $field, $fieldType)
+                    && empty(OpendataDatasetFieldConverter::updates($analysis))) {
+                    $logger->info("Conversione non necessaria, $label: gia' fatta");
+                    continue;
+                }
+
+                $manual = "php extension/occustomfind/bin/php/convert_dataset_field_type.php -s<siteaccess> --object=$objectId"
+                    . " --field=$field --type=$fieldType --accept-english-decimals --report=/tmp/$remoteId-$field.csv";
+                if (!$analysis['can_apply']) {
+                    $logger->warning(
+                        "Conversione NON eseguita, $label: {$summary['rejected']} righe su {$summary['total']} non"
+                        . " convertibili, il dataset resta com'e'. Correggerle e rilanciare l'installer, oppure"
+                        . " vedere il dettaglio con: $manual"
+                    );
+                    continue;
+                }
+                if ($summary['meaning_changed'] > 0) {
+                    $logger->warning(
+                        "Conversione NON eseguita, $label: {$summary['meaning_changed']} righe cambierebbero valore"
+                        . " rispetto all'export ANAC storico (es. \"1.000\"), da controllare a mano: $manual"
+                    );
+                    continue;
+                }
+
+                $result = OpendataDatasetFieldConversion::apply(
+                    $objectId,
+                    $attributes,
+                    $repository,
+                    $field,
+                    $fieldType,
+                    $rows,
+                    $analysis
+                );
+                if ($result['verified']) {
+                    $logger->info(
+                        "Conversione eseguita, $label: {$result['updated']} righe riscritte"
+                        . " ({$summary['english']} lette dal formato inglese), {$result['indexed']} reindicizzate,"
+                        . " backup in {$result['backup_file']}"
+                    );
+                } else {
+                    $logger->error(
+                        "Conversione eseguita ma verifica finale NON superata, $label: da riscrivere {$result['left']},"
+                        . " rifiutate {$result['rejected']}, indicizzate {$result['indexed']} su {$result['total']}."
+                        . " Per annullare: --restore={$result['backup_file']}"
+                    );
+                }
+            } catch (Throwable $e) {
+                $logger->error("Conversione fallita, $label: " . $e->getMessage());
+            }
+        }
+    }
+
+    /**
      * Nasconde un contenuto esistente (stato privacy.private) e redirige il
      * suo path pubblico naturale verso un altro nodo, con un redirect 301
      * nativo eZ (eZURLAliasML::storePath(), action 'eznode:', $aliasRedirects
@@ -1529,5 +1821,307 @@ class BootstrapItaliaInstallerUtils
         $node = $object->mainNode();
 
         return $node instanceof eZContentObjectTreeNode ? $node : null;
+    }
+
+    const PIANIFICAZIONE_PAGE_REMOTE_ID_C1 = '47b6cf9a122fde963b54f1c79a3d033b';
+
+    /**
+     * Node id della pagina C1 "Pianificazione e governo del territorio" (art.39), per la limitazione `Node`
+     * di una policy. A pagina mancante si restituisce 0 (nessun nodo): `content_exists()` decide se eseguire gli step.
+     *
+     * steps:
+     *     variables:
+     *         -   name: pianificazione_page_node
+     *             value: 'BootstrapItaliaInstallerUtils::resolvePianificazionePageNodeId'
+     *
+     * @return int
+     */
+    public static function resolvePianificazionePageNodeId()
+    {
+        $node = self::fetchMainNodeByRemoteId(self::PIANIFICAZIONE_PAGE_REMOTE_ID_C1);
+
+        return $node instanceof eZContentObjectTreeNode ? (int)$node->attribute('node_id') : 0;
+    }
+
+    /**
+     * Percorso del nodo della pagina "Pianificazione e governo del territorio" (C1), per la limitazione `Subtree`
+     * di una policy. Stessa logica di resolvePianificazionePageNodeId(): a pagina mancante, stringa vuota.
+     *
+     * @return string
+     */
+    public static function resolvePianificazionePagePathString()
+    {
+        $node = self::fetchMainNodeByRemoteId(self::PIANIFICAZIONE_PAGE_REMOTE_ID_C1);
+
+        return $node instanceof eZContentObjectTreeNode ? (string)$node->attribute('path_string') : '';
+    }
+
+    /**
+     * Righe di `$seed` non ancora presenti in `$existing`, confrontate per `link` (senza spazi e senza distinguere
+     * maiuscole): rilanciare il modulo non crea duplicati e una riga cambiata dal redattore (stesso link) non viene
+     * riscritta. Una riga senza link non e' mai considerata presente. Righe uguali nel seed contano una volta.
+     *
+     * @param array[] $existing righe gia' nel dataset
+     * @param array[] $seed righe da garantire
+     * @return array[] righe del seed da inserire, nell'ordine del seed
+     */
+    public static function missingRows(array $existing, array $seed): array
+    {
+        $normalize = function ($row) {
+            return mb_strtolower(trim((string)($row['link'] ?? '')), 'UTF-8');
+        };
+
+        $known = [];
+        foreach ($existing as $row) {
+            $link = $normalize($row);
+            if ($link !== '') {
+                $known[$link] = true;
+            }
+        }
+
+        $missing = [];
+        foreach ($seed as $row) {
+            $link = $normalize($row);
+            if ($link === '' || !isset($known[$link])) {
+                $missing[] = $row;
+            }
+            if ($link !== '') {
+                $known[$link] = true;
+            }
+        }
+
+        return $missing;
+    }
+
+    /**
+     * Inserisce nel dataset (attributo `csv_resource`) le righe iniziali che mancano, per esempio i due riferimenti
+     * normativi validi per tutti i Comuni (cms#484). Le righe si inseriscono con lo stesso storage dei pulsanti
+     * "Aggiungi ..." (database e indice Solr). Idempotente: vedi missingRows(). Dataset assente: avviso e si prosegue.
+     * Non rilegge e non riscrive le righe gia' presenti.
+     *
+     * steps:
+     *     -   type: php_callable
+     *         identifier: 'BootstrapItaliaInstallerUtils::seedDatasetRows'
+     *         remote_id: riferimenti_normativi
+     *         rows:
+     *             -   {riferimento: '...', link: 'https://...'}
+     */
+    public static function seedDatasetRows(AbstractStepInstaller $step)
+    {
+        $stepData = $step->getStep();
+        $remoteId = $stepData['remote_id'] ?? '';
+        $seed = $stepData['rows'] ?? [];
+        $logger = $step->getLogger();
+
+        $object = eZContentObject::fetchByRemoteID($remoteId);
+        if (!$object instanceof eZContentObject) {
+            $logger->warning(" - seedDatasetRows: dataset $remoteId non trovato, nessuna riga inserita");
+
+            return;
+        }
+        $dataMap = $object->dataMap();
+        if (!isset($dataMap['csv_resource'])) {
+            $logger->warning(" - seedDatasetRows: il contenuto $remoteId non ha l'attributo csv_resource, nessuna riga inserita");
+
+            return;
+        }
+        $attribute = $dataMap['csv_resource'];
+
+        $existing = [];
+        $repository = 'dataset-csv_resource-' . (int)$object->attribute('id');
+        $offset = 0;
+        $limit = 500;
+        do {
+            $list = OcOpendataDataset::fetchObjectList(
+                OcOpendataDataset::definition(),
+                null,
+                ['repository' => $repository],
+                ['created_at' => 'asc', 'guid' => 'asc'],
+                ['offset' => $offset, 'length' => $limit]
+            );
+            foreach ($list as $row) {
+                $existing[] = (array)json_decode($row->attribute('data'), true);
+            }
+            $offset += $limit;
+        } while (count($list) == $limit);
+
+        $missing = self::missingRows($existing, $seed);
+        if (empty($missing)) {
+            $logger->info(" - seedDatasetRows: $remoteId ha gia' tutte le righe iniziali");
+
+            return;
+        }
+
+        /** @var OpendataDatasetDefinition $definition */
+        $definition = $attribute->content();
+        // L'installer e' un'operazione di sistema: non dipende dai permessi dell'utente che lo lancia.
+        $definition->setCanEdit(true);
+        foreach ($missing as $row) {
+            $definition->createDataset(new OpendataDataset($row, $attribute, $definition));
+            $logger->info(" - seedDatasetRows: $remoteId, aggiunta la riga '" . ($row['riferimento'] ?? $row['link'] ?? '') . "'");
+        }
+        eZContentCacheManager::clearContentCacheIfNeeded($object->attribute('id'));
+    }
+
+    /**
+     * Classi del gruppo "Amministrazione trasparente" che fanno parte del modello
+     * standard (C1 e relativi moduli): non sono "custom" e non vanno nel ruolo
+     * "Editor Trasparenza Trentino".
+     */
+    const TRASPARENZA_MODEL_CLASSES = [
+        'trasparenza', 'pagina_trasparenza', 'nota_trasparenza', 'document', 'public_person',
+        'folder', 'file', 'link', 'dataset', 'bando', 'dataset_lotto', 'lotto',
+        'partecipazione_societaria', 'administrative_procedure', 'urban_proposal', 'urban_variant',
+    ];
+
+    const TRASPARENZA_TRENTINO_ROLE = 'Editor Trasparenza Trentino';
+
+    /**
+     * Classi del vecchio albero di Amministrazione trasparente (script di migrazione del Consorzio):
+     * sono custom anche se non stanno nel gruppo di classi "Amministrazione trasparente".
+     * Contano solo quelle che esistono davvero sul sito.
+     */
+    const TRASPARENZA_LEGACY_CLASSES = [
+        'concorso', 'ente_controllato', 'tasso_assenza', 'regolamento', 'procedimento',
+        'deliberazione', 'determinazione', 'sovvenzione_contributo', 'disciplinare',
+        'conferimento_incarico', 'decreto_sindacale', 'ordinanza', 'consulenza', 'piano_progetto',
+        'bilancio_di_previsione', 'bilancio_di_settore', 'rendiconto',
+        // presenti nel gruppo sui siti del Consorzio (es. Bedollo) e fuori dallo script originale
+        'dipendente', 'organo_politico', 'politico', 'gruppo_consiliare', 'organigramma', 'albo_elenco', 'modulo',
+    ];
+
+    /**
+     * Policy del ruolo "Editor Trasparenza Trentino": sulle sole classi custom, eliminare e
+     * nascondere (pubblico/privato) nel sottoalbero di Amministrazione trasparente.
+     * Logica pura, nessuna dipendenza da eZ Publish.
+     *
+     * @param int[] $classIds id delle classi custom
+     * @param string $subtreePath path_string della radice di Amministrazione trasparente
+     * @param int[] $privacyStateIds id degli stati privacy pubblico e privato
+     * @return array[] policy nel formato di eZRole::appendPolicy (vuoto se non ci sono classi)
+     */
+    public static function buildTrasparenzaTrentinoPolicies(array $classIds, $subtreePath, array $privacyStateIds)
+    {
+        $classIds = array_values(array_unique(array_map('intval', $classIds)));
+        $privacyStateIds = array_values(array_unique(array_map('intval', $privacyStateIds)));
+        sort($classIds);
+        if (empty($classIds) || (string)$subtreePath === '' || count($privacyStateIds) !== 2) {
+            return [];
+        }
+
+        return [
+            [
+                'ModuleName' => 'content',
+                'FunctionName' => 'remove',
+                'Limitation' => [
+                    'Class' => $classIds,
+                    'Subtree' => [$subtreePath],
+                ],
+            ],
+            [
+                'ModuleName' => 'state',
+                'FunctionName' => 'assign',
+                'Limitation' => [
+                    'Class' => $classIds,
+                    'User_Subtree' => [$subtreePath],
+                    'StateGroup_privacy' => $privacyStateIds,
+                    'NewState' => $privacyStateIds,
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * Classi custom: quelle del gruppo "Amministrazione trasparente" fuori dal modello standard.
+     *
+     * @return array identifier => id
+     */
+    public static function detectTrasparenzaCustomClasses()
+    {
+        $result = [];
+        $group = eZContentClassGroup::fetchByName('Amministrazione trasparente');
+        if ($group instanceof eZContentClassGroup) {
+            $classList = eZContentClassClassGroup::fetchClassListByGroups(
+                eZContentClass::VERSION_STATUS_DEFINED,
+                // id scalare: con un array il kernel lo annida in un altro array e la ricerca sbaglia
+                (int)$group->attribute('id')
+            );
+            foreach ($classList as $class) {
+                if ($class instanceof eZContentClass) {
+                    $result[$class->attribute('identifier')] = (int)$class->attribute('id');
+                }
+            }
+        }
+        foreach (self::TRASPARENZA_LEGACY_CLASSES as $identifier) {
+            $id = (int)eZContentClass::classIDByIdentifier($identifier);
+            if ($id > 0) {
+                $result[$identifier] = $id;
+            }
+        }
+        foreach (self::TRASPARENZA_MODEL_CLASSES as $identifier) {
+            unset($result[$identifier]);
+        }
+        ksort($result);
+
+        return $result;
+    }
+
+    /**
+     * Riscrive le policy del ruolo "Editor Trasparenza Trentino" (e solo di quello) in base alle
+     * classi custom del sito. Idempotente; senza classi custom il ruolo resta senza policy.
+     * Non assegna il ruolo a nessuno: l'assegnazione la fa lo step "role" dell'installer.
+     *
+     * @return array le classi custom trovate (identifier => id)
+     */
+    public static function syncEditorTrasparenzaTrentino(AbstractStepInstaller $step = null, $dryRun = false)
+    {
+        $logger = $step ? $step->getLogger() : null;
+        $log = function ($message) use ($logger) {
+            if ($logger) {
+                $logger->info($message);
+            } else {
+                eZCLI::instance()->output($message);
+            }
+        };
+
+        $role = eZRole::fetchByName(self::TRASPARENZA_TRENTINO_ROLE);
+        if (!$role instanceof eZRole) {
+            if ($dryRun) {
+                $log('Role ' . self::TRASPARENZA_TRENTINO_ROLE . ' does not exist (would be created)');
+            } else {
+                $role = eZRole::create(self::TRASPARENZA_TRENTINO_ROLE);
+                $role->store();
+            }
+        }
+
+        $classes = self::detectTrasparenzaCustomClasses();
+        $policies = [];
+        $root = eZContentObject::fetchByRemoteID('5399ef12f98766b90f1804e5d52afd75');
+        $rootNode = $root instanceof eZContentObject ? $root->mainNode() : null;
+        $stateGroup = eZContentObjectStateGroup::fetchByIdentifier('privacy');
+        $stateIds = [];
+        if ($stateGroup instanceof eZContentObjectStateGroup) {
+            foreach (['public', 'private'] as $stateIdentifier) {
+                $state = $stateGroup->stateByIdentifier($stateIdentifier);
+                if ($state instanceof eZContentObjectState) {
+                    $stateIds[] = (int)$state->attribute('id');
+                }
+            }
+        }
+        if ($rootNode instanceof eZContentObjectTreeNode) {
+            $policies = self::buildTrasparenzaTrentinoPolicies($classes, $rootNode->attribute('path_string'), $stateIds);
+        } elseif (!empty($classes)) {
+            $log('Amministrazione trasparente root not found: no policy written');
+        }
+
+        $log(self::TRASPARENZA_TRENTINO_ROLE . ': ' . count($classes) . ' custom classes (' . implode(', ', array_keys($classes)) . '), ' . count($policies) . ' policies');
+        if (!$dryRun && $role instanceof eZRole) {
+            $role->removePolicies();
+            foreach ($policies as $policy) {
+                $role->appendPolicy($policy['ModuleName'], $policy['FunctionName'], $policy['Limitation']);
+            }
+        }
+
+        return $classes;
     }
 }
