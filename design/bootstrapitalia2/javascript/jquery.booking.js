@@ -320,7 +320,7 @@ var CodiceFiscale=function(A){var O={};function I(E){if(O[E])return O[E].exports
       self.getAnonymousToken(function (token) {
         self.restoreDraftIfNeeded(token, function () {
           self.load()
-        })
+        }, self, true)
       })
     },
 
@@ -330,6 +330,41 @@ var CodiceFiscale=function(A){var O={};function I(E){if(O[E])return O[E].exports
         self.getUserProfile(token, function (user) {
           self.load(user)
         })
+      }, self, false)
+    },
+
+    isTokenExpiredResponse: function (jqXHR) {
+      return !!jqXHR && jqXHR.status === 401 && !!jqXHR.responseJSON && jqXHR.responseJSON.code === 'token_expired'
+    },
+
+    // Token scaduto: se ne chiede uno nuovo (con il cookie della Stanza del Cittadino, altrimenti anonimo)
+    // e lo si passa al server con restore_meeting, che sposta anche la bozza
+    refreshToken: function (callback, context) {
+      let self = this
+      self.info('refresh-token')
+      let useAnonymous = function () {
+        self.getAnonymousToken(function (token) {
+          self.restoreDraftIfNeeded(token, callback, context, true)
+        })
+      }
+      $.ajax({
+        url: self.settings.tokenUrl,
+        dataType: 'json',
+        xhrFields: {withCredentials: true},
+        success: function (data) {
+          let roles = self.parseToken(data.token).roles || []
+          if (
+            $.inArray('ROLE_SUPER_ADMIN', roles) > -1
+            || $.inArray('ROLE_ADMIN', roles) > -1
+            || $.inArray('ROLE_OPERATORE_ADMIN', roles) > -1
+            || $.inArray('ROLE_OPERATOR', roles) > -1
+          ) {
+            useAnonymous()
+          } else {
+            self.restoreDraftIfNeeded(data.token, callback, context, false)
+          }
+        },
+        error: useAnonymous
       })
     },
 
@@ -342,7 +377,7 @@ var CodiceFiscale=function(A){var O={};function I(E){if(O[E])return O[E].exports
       return JSON.parse(jsonPayload)
     },
 
-    restoreDraftIfNeeded: function (currentToken, callback, context) {
+    restoreDraftIfNeeded: function (currentToken, callback, context, anonymous) {
       let self = this
       let meeting = self.currentData.meeting || null
       self.info('init', 'refresh meeting draft')
@@ -351,6 +386,7 @@ var CodiceFiscale=function(A){var O={};function I(E){if(O[E])return O[E].exports
         url: self.baseUrl + 'openpa/data/booking/restore_meeting',
         data: {
           currentToken: currentToken,
+          anonymous: anonymous ? 1 : 0,
           meeting: meeting
         },
         dataType: 'json',
@@ -1458,8 +1494,11 @@ var CodiceFiscale=function(A){var O={};function I(E){if(O[E])return O[E].exports
           function () {
             self.markStepConfirmed('datetime')
           },
-          function () {
+          function (response) {
             self.markStepUnconfirmed('datetime')
+            if (self.isTokenExpiredResponse(response)) {
+              return
+            }
             $(self.element).find('.slot-taken').show()
             if (self.hasScheduler) {
               $('article.ec-event').removeClass('selected')
@@ -1474,7 +1513,7 @@ var CodiceFiscale=function(A){var O={};function I(E){if(O[E])return O[E].exports
       }
     },
 
-    saveMeeting: function (callback, errorCallback, context) {
+    saveMeeting: function (callback, errorCallback, context, isRetry) {
       this.warning('save-meeting', this.currentData.openingHour)
       if (this.currentData.openingHour) {
         let calendar_id, opening_hour_id, day, start_time, end_time
@@ -1515,6 +1554,12 @@ var CodiceFiscale=function(A){var O={};function I(E){if(O[E])return O[E].exports
             }
           },
           error: function (jqXHR) {
+            if (!isRetry && self.isTokenExpiredResponse(jqXHR)) {
+              self.refreshToken(function () {
+                self.saveMeeting(callback, errorCallback, context, true)
+              })
+              return
+            }
             self.tagSentryContext('meeting', jqXHR)
             self.setCurrentData('meeting', null)
             if ($.isFunction(errorCallback)) {
@@ -1525,7 +1570,7 @@ var CodiceFiscale=function(A){var O={};function I(E){if(O[E])return O[E].exports
       }
     },
 
-    saveMeetingDraft: function (callback, errorCallback, context) {
+    saveMeetingDraft: function (callback, errorCallback, context, isRetry) {
       this.warning('save-meeting-draft', this.currentData.openingHour)
       if (this.currentData.openingHour) {
         let calendar_id, opening_hour_id, day, start_time, end_time
@@ -1557,6 +1602,12 @@ var CodiceFiscale=function(A){var O={};function I(E){if(O[E])return O[E].exports
             }
           },
           error: function (response) {
+            if (!isRetry && self.isTokenExpiredResponse(response)) {
+              self.refreshToken(function () {
+                self.saveMeetingDraft(callback, errorCallback, context, true)
+              })
+              return
+            }
             self.tagSentryContext('draft_meeting', response)
             self.setCurrentData('meeting', null)
             self.error('error-save-meeting-draft', response.responseJSON.error || response);

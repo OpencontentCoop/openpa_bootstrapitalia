@@ -59,7 +59,12 @@ if (!$app instanceof BookingV2BuiltinApp
         $pageHash = OpenPABase::getCurrentSiteaccessIdentifier() . '-booking:' . $serviceId;
 
         $tpl->setVariable('pal', StanzaDelCittadinoBridge::factory()->getProfileUri());
-        $tpl->setVariable('has_session', $http->hasSessionVariable('booking_user_token'));
+        $tpl->setVariable(
+            'has_session',
+            $http->hasSessionVariable('booking_user_token')
+            && !empty($http->sessionVariable('booking_user_token'))
+            && !StanzaDelCittadinoToken::isExpired($http->sessionVariable('booking_user_token'))
+        );
         $tpl->setVariable('page_key', $pageHash);
         $tpl->setVariable('months', $months);
         $tpl->setVariable('offices', $offices);
