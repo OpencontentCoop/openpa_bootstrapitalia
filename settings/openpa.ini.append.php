@@ -231,6 +231,7 @@ Art12CodiceDisciplinareTagRemoteId=2c19db3c687c55e7a5b08ae9499279d9
 # significato diverso da quello della tabella - vedi CLAUDE.md).
 HideLiveRenderingBlockIfEmpty[]
 HideLiveRenderingBlockIfEmpty[]=art.13-op
+HideLiveRenderingBlockIfEmpty[]=art.39-varianti
 HideLiveRenderingBlockIfEmpty[]=art.12-cod
 HideLiveRenderingBlockIfEmpty[]=art.12-prog
 
@@ -251,6 +252,9 @@ HideExportIfEmpty[]=art.26-27-atti
 HideExportIfEmpty[]=art.29-as
 HideExportIfEmpty[]=art.29-PA-prev
 HideExportIfEmpty[]=art.29-PA-cons
+HideExportIfEmpty[]=art.39-piani
+HideExportIfEmpty[]=art.39-varianti
+HideExportIfEmpty[]=art.39
 
 # Schemi ANAC (identificativi ExportErrorTracker, es. art.13-pa) per cui un
 # EmptyExportException (nessun dato trovato, non un errore di validazione)
@@ -373,6 +377,10 @@ StrictUrlSkip[]
 #StrictUrlSkip[]=classe/attributo
 #MaxRelations[class_identifier/attribute_identifier]=max_count
 MaxRelations[document/image]=1
+MaxRelations[urban_variant/adoption_document]=1
+MaxRelations[urban_variant/notice_document]=1
+MaxRelations[urban_variant/approval_document]=1
+MaxRelations[urban_proposal/document]=1
 MaxRelations[public_service/image]=1
 # Regola "almeno un contenuto per fase" del bando di gara (file, documenti correlati, note, link esterno).
 # Se disabled la regola non viene applicata (es. enti che pubblicano con il solo link alla BDNCP).

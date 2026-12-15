@@ -60,6 +60,7 @@ class DatasetVisibility
             'art.26-27-atti' => ['atti_di_concessione'],
             'art.29-PA-prev' => ['bilancio_preventivo'],
             'art.29-PA-cons' => ['bilancio_consuntivo'],
+            'art.39-piani' => ['atti_governo_territorio'],
             'art.31-cc' => ['corte_dei_conti'],
         ];
 
