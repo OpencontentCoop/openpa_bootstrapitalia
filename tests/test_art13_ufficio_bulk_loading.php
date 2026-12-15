@@ -72,17 +72,14 @@ check('figli: nessuna differenza tra mappa in memoria e ricerca per organo (stes
 printf("figli: %d organi controllati, %d con figli\n", count($offices), $withChildren);
 
 // --- Responsabili: caricamento a blocchi contro OpenPARoles ufficio per ufficio
-$single = new \OpenPABootstrapItalia\Anac\Serializer\Art13Serializer();
-$bulk = new \OpenPABootstrapItalia\Anac\Serializer\Art13Serializer();
-$fetchResp = privateMethod($single, 'fetchResponsabile');
-$preload = privateMethod($bulk, 'preloadResponsabili');
-$preload->invoke($bulk, $offices);
-$fetchRespBulk = privateMethod($bulk, 'fetchResponsabile');
+$single = new \OpenPABootstrapItalia\Anac\OfficeDirectory();
+$bulk = new \OpenPABootstrapItalia\Anac\OfficeDirectory();
+$bulk->preloadResponsabili($offices);
 $differences = 0;
 $withManager = 0;
 foreach ($offices as $office) {
-    $a = $fetchResp->invoke($single, $office);
-    $b = $fetchRespBulk->invoke($bulk, $office);
+    $a = $single->fetchResponsabile($office);
+    $b = $bulk->fetchResponsabile($office);
     if ($a !== $b) {
         $differences++;
         echo '  differenza per ' . $office->attribute('id') . ': singolo ' . json_encode($a) . ' a blocchi ' . json_encode($b) . "\n";

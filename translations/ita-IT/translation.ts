@@ -2842,6 +2842,102 @@ Sono utilizzati essenzialmente per misurare e migliorare la qualità dei siti at
       <translation>Seleziona</translation>
     </message>
     <message>
+      <source>Procedures data</source>
+      <translation>Dati sui procedimenti</translation>
+    </message>
+    <message>
+      <source>Administrative procedures</source>
+      <translation>Procedimenti amministrativi</translation>
+    </message>
+    <message>
+      <source>Office contacts</source>
+      <translation>Recapiti uffici</translation>
+    </message>
+    <message>
+      <source>Application submission office</source>
+      <translation>Ufficio presentazione istanze</translation>
+    </message>
+    <message>
+      <source>Holders of substitute power</source>
+      <translation>Titolare potere sostitutivo</translation>
+    </message>
+    <message>
+      <source>Procedure type</source>
+      <translation>Tipologia</translation>
+    </message>
+    <message>
+      <source>Procedure</source>
+      <translation>Procedimento</translation>
+    </message>
+    <message>
+      <source>Description</source>
+      <translation>Descrizione</translation>
+    </message>
+    <message>
+      <source>Responsible office</source>
+      <translation>Ufficio responsabile</translation>
+    </message>
+    <message>
+      <source>Completion term</source>
+      <translation>Termine di conclusione</translation>
+    </message>
+    <message>
+      <source>Online service</source>
+      <translation>Servizio online</translation>
+    </message>
+    <message>
+      <source>Legal references</source>
+      <translation>Riferimenti normativi</translation>
+    </message>
+    <message>
+      <source>Organizational unit</source>
+      <translation>Unità organizzativa</translation>
+    </message>
+    <message>
+      <source>Competent office</source>
+      <translation>Ufficio competente</translation>
+    </message>
+    <message>
+      <source>Office for applications</source>
+      <translation>Ufficio istanze</translation>
+    </message>
+    <message>
+      <source>Information access</source>
+      <translation>Accesso alle informazioni</translation>
+    </message>
+    <message>
+      <source>Substitute declaration</source>
+      <translation>Dichiarazione sostitutiva</translation>
+    </message>
+    <message>
+      <source>Tacit consent</source>
+      <translation>Silenzio assenso</translation>
+    </message>
+    <message>
+      <source>Legal remedies</source>
+      <translation>Strumenti di tutela</translation>
+    </message>
+    <message>
+      <source>Online payments</source>
+      <translation>Pagamenti informatici</translation>
+    </message>
+    <message>
+      <source>Substitute power holder</source>
+      <translation>Titolare del potere sostitutivo</translation>
+    </message>
+    <message>
+      <source>Substitute power activation</source>
+      <translation>Attivazione del potere sostitutivo</translation>
+    </message>
+    <message>
+      <source>Yes</source>
+      <translation>Sì</translation>
+    </message>
+    <message>
+      <source>No</source>
+      <translation>No</translation>
+    </message>
+    <message>
       <source>Government of the territory acts</source>
       <translation>Atti di governo del territorio</translation>
     </message>
@@ -2903,6 +2999,14 @@ Sono utilizzati essenzialmente per misurare e migliorare la qualità dei siti at
     <message>
       <source>Download the template (CSV)</source>
       <translation>Scarica il modello (CSV)</translation>
+    </message>
+    <message>
+      <source>Open the template and follow the instructions it contains: it already has the right headers. Then upload your file, or paste the link to your spreadsheet, in the next step.</source>
+      <translation>Apri il modello e segui le istruzioni che contiene: ha già le intestazioni giuste. Poi carica il tuo file, oppure incolla il link al tuo foglio, nel passo successivo.</translation>
+    </message>
+    <message>
+      <source>Open the template</source>
+      <translation>Apri il modello</translation>
     </message>
     <message>
       <source>Allowed values for</source>
@@ -3073,6 +3177,10 @@ Sono utilizzati essenzialmente per misurare e migliorare la qualità dei siti at
       <translation>Sposta nel cestino i contenuti creati</translation>
     </message>
     <message>
+      <source>You can undo this upload within %hours hours.</source>
+      <translation>Puoi annullare questo caricamento entro %hours ore.</translation>
+    </message>
+    <message>
       <source>The items created by this upload will be moved to the trash (those modified afterwards, or with other items added below them, are not touched). They can be restored from the trash. Continue?</source>
       <translation>Verranno spostati nel cestino i contenuti creati da questo caricamento (quelli modificati dopo, o con altri contenuti aggiunti sotto, non vengono toccati). Si possono recuperare dal cestino. Continuare?</translation>
     </message>
@@ -3094,7 +3202,7 @@ Sono utilizzati essenzialmente per misurare e migliorare la qualità dei siti at
     </message>
     <message>
       <source>No</source>
-      <translation>No</translation>
+      <translation>Annulla</translation>
     </message>
     <message>
       <source>I cannot reach the site or the session has expired. Reload the page and try again.</source>

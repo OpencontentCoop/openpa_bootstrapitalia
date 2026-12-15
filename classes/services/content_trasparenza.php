@@ -352,6 +352,25 @@ class ObjectHandlerServiceContentTrasparenza extends ObjectHandlerServiceBase
 
                 return true;
 
+            case \OpenPABootstrapItalia\Anac\Serializer\Art35Serializer::SCHEMA_IDENTIFIER_PROC:
+            case \OpenPABootstrapItalia\Anac\Serializer\Art35Serializer::SCHEMA_IDENTIFIER_UFF:
+            case \OpenPABootstrapItalia\Anac\Serializer\Art35Serializer::SCHEMA_IDENTIFIER_UFF_ISTANZE:
+            case \OpenPABootstrapItalia\Anac\Serializer\Art35Serializer::SCHEMA_IDENTIFIER_UFF_SOST:
+            case \OpenPABootstrapItalia\Anac\Serializer\Art35Serializer::SCHEMA_IDENTIFIER_JSON:
+                // file senza dati: il link non ha senso (un ente che non usa il potere sostitutivo
+                // o non ha procedimenti su istanza di parte non pubblica quei due file)
+                $source = \OpenPABootstrapItalia\Anac\Serializer\Art35Serializer::describeSource(
+                    $this->container->getContentObject()->attribute('main_node_id')
+                );
+                if ($schema === \OpenPABootstrapItalia\Anac\Serializer\Art35Serializer::SCHEMA_IDENTIFIER_UFF_ISTANZE) {
+                    return !$source['istanze'];
+                }
+                if ($schema === \OpenPABootstrapItalia\Anac\Serializer\Art35Serializer::SCHEMA_IDENTIFIER_UFF_SOST) {
+                    return !$source['sostitutivo'];
+                }
+
+                return $source['procedimenti'] === 0;
+
             case \OpenPABootstrapItalia\Anac\Serializer\Art29Serializer::SCHEMA_IDENTIFIER_PA_PREV:
                 return $this->isBilancioDatasetEmpty('bilancio_preventivo');
 
@@ -552,6 +571,18 @@ class ObjectHandlerServiceContentTrasparenza extends ObjectHandlerServiceBase
         }
 
         return $labels;
+    }
+
+    /**
+     * Classi sostituite da una tabella live che vanno tolte anche dagli elenchi automatici dei figli (altrimenti
+     * ogni contenuto compare due volte): solo i procedimenti (art.35) e le varianti urbanistiche (art.39). Per
+     * le altre classi sostituite l'elenco continua a funzionare come prima.
+     *
+     * @return string[]
+     */
+    protected function getLiveRenderingListedClasses()
+    {
+        return array_values(array_intersect(['administrative_procedure', 'urban_variant'], $this->getLiveRenderingReplacedClasses()));
     }
 
     /**
@@ -852,7 +883,7 @@ class ObjectHandlerServiceContentTrasparenza extends ObjectHandlerServiceBase
                     'class_filter_type' => 'exclude',
                     'class_filter_array' => array_merge(
                         array(self::PAGINA_TRASPARENZA_CLASS, self::NOTA_TRASPARENZA_CLASS),
-                        $this->getLiveRenderingReplacedClasses() // gia' mostrate dalla tabella live
+                        $this->getLiveRenderingListedClasses() // gia' mostrate dalla tabella live
                     ),
                     'limit' => OpenPAINI::variable('GestioneFigli', 'limite_paginazione', '25'),
                     'offset' => $this->getOffset(),
@@ -918,7 +949,14 @@ class ObjectHandlerServiceContentTrasparenza extends ObjectHandlerServiceBase
                 }
             }
 
-            $excludeClasses = array_merge($baseClasses, $excludeClasses, $this->getSuggestedClasses(), $this->getLiveRenderingReplacedClasses());
+            // I procedimenti (art.35) si elencano nella tabella live (con il link alla loro pagina): senza questa
+            // esclusione compaiono due volte, anche nell'elenco automatico "altri contenuti". Solo questa classe (non tutte quelle sostituite da un blocco live: per le
+            // altre l'elenco continua a funzionare come prima). Con il rendering live spento l'elenco
+            // resta l'unico modo di vederli.
+            // Stesso per le varianti urbanistiche (art.39).
+            $excludeClasses = array_merge($excludeClasses, $this->getLiveRenderingListedClasses());
+
+            $excludeClasses = array_merge($baseClasses, $excludeClasses, $this->getSuggestedClasses());
 
             return array_unique($excludeClasses);
         }

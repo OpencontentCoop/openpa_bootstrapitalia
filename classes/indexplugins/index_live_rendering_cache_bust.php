@@ -45,7 +45,7 @@
  */
 class ezfIndexLiveRenderingCacheBust implements ezfIndexPlugin
 {
-    const RELEVANT_CLASSES = ['organization', 'time_indexed_role', 'online_contact_point', 'urban_variant', 'urban_proposal'];
+    const RELEVANT_CLASSES = ['organization', 'time_indexed_role', 'online_contact_point', 'administrative_procedure', 'urban_variant', 'urban_proposal'];
 
     /** Classe i cui oggetti contano solo se hanno uno dei tag di `relevantDocumentTagRemoteIds()`. */
     const TAGGED_CLASS = 'document';
