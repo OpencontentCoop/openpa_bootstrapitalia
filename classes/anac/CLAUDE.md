@@ -1185,6 +1185,40 @@ Documenti per `document_type` — meccanismo preesistente, non toccato).
 Vedi `installer/modules/trasparenza-additional-anac-schemes/CLAUDE.md` per
 il content model (dataset, `condition: content_exists()`, zone/block id).
 
+## art. 12 co. 1 e 2 - Atti generali (cms#484), solo C1, solo italiano
+
+Schema `art.12-v1.0.schema.json` (fixture in `classes/anac/schema/`). Verificato sullo schema reale, non sulla pagina
+guida: `attiPubblicheAmministrazioni` è un `oneOf` tra sei blocchi (questo export) e `scadenzario` (file a parte,
+`art.12-pa-1bis`, vedi `Art12Serializer`); ogni array ha `minItems: 1`, quindi un blocco vuoto **non si emette**;
+`Data` accetta solo anni dal 2000 (`[2-9]\d{3}`).
+
+Otto identificativi, id 45-52 in `SchemaPubblicazioneLookup` (32-44 sono di dev: art.32, 35, 42, 39), tutti sulla
+pagina "Atti generali" (`schema_pubblicazione`): `art.12-rif`, `-atti-gen`, `-cod`, `-prog`, `-atti-val`, `-statuti`
+(CSV), `-as` (CSV costante "Pubbliche amministrazioni"), `-pa` (JSON).
+
+| Blocco | Sorgente | Classe |
+|---|---|---|
+| riferimenti normativi, atti amministrativi generali, statuti | tre dataset bloccati, remote_id `riferimenti_normativi`, `atti_amministrativi_generali`, `statuti_leggi_regionali` | `Art12AttiGeneraliSerializer` |
+| codice di comportamento | documento con tag `document_type` da INI `[Trasparenza] Art12CodiceDisciplinareTagRemoteId` (default "Codice di comportamento"; alternativa il vecchio "Disciplinare"; vuoto = omesso); **si prende il più recente per `start_time`** | `Art12DocumentiSerializer` |
+| documenti di programmazione | documenti con tag DUP, PEG, Linee di mandato, PIAO (→ "Documento di programmazione") o Obiettivo strategico (→ "Obiettivo strategico"; vince se ce l'ha insieme ad altri) | `Art12DocumentiSerializer` |
+| atti OIV | URL della pagina OIV di art.31 (remote_id `d20a1b517d9c0cba06af6b6b345f6c0e`) | `Art12DocumentiSerializer` |
+
+- **Data e link dei documenti**: data = `start_time` ("Data di inizio validità/efficacia"), link = file allegato, in
+  mancanza il link esterno (`Art12DocumentiSerializer::resolveLink`). Un documento senza data o senza link non si
+  esporta e il cron lo segnala ai redattori col banner dell'errore, senza fermare l'export.
+- **Riga di dataset non valida** (tipo fuori vocabolario, link non http/https, data inesistente, campo vuoto):
+  `InvalidVocabolarioException` con numero di riga. Il blocco non si pubblica e **neanche il JSON** (sarebbe
+  incompleto): l'errore va sul blocco e su `art.12-pa`.
+- **CSV vuoto = non pubblicato** (resta l'ultimo file); il JSON si pubblica sempre, con `attiPubblicheAmministrazioni: {}`
+  se non c'è nessun blocco (`stdClass`, non array: `[]` non è valido). Il JSON è validato con `JsonSchemaValidator` prima di scrivere.
+- "Direttiva", terzo valore ammesso da ANAC per i documenti di programmazione, non è coperto (deciso).
+- **Cron**: `publishArt12AttiGenerali()` in `cronjobs/anac_export.php`, dopo `publishArt12()`; esce subito se nessuna
+  pagina ha uno schema di questo gruppo (tenant senza il modulo additional: nessun cambiamento).
+- Test: `tests/test_art12_atti_generali.php` (logica pura), `tests/test_art12_pa_json_schema.php` (contro lo schema reale,
+  nel container), `tests/test_schema_pubblicazione_lookup_art12.php`.
+
+Controparte content model (dataset, pagine, guida al redattore): `installer/modules/trasparenza-additional-anac-schemes/CLAUDE.md`.
+
 ## Gestione errori e casi limite
 
 ### Le due eccezioni di dominio, e cosa succede davvero quando scattano
