@@ -109,7 +109,15 @@
         <ul class="d-flex flex-nowrap border-bottom">
 
             {if and( $content_object.can_create, $is_container )}
-                {def $can_create_class_list = can_create_class_list_in_current_language($content_object)}
+                {def $can_create_class_list_all = can_create_class_list_in_current_language($content_object)
+                     $can_create_class_list = array()}
+                {* La Nota trasparenza si crea solo dal pulsante nella pagina, non dal menu "Crea" della toolbar *}
+                {foreach $can_create_class_list_all as $class}
+                    {if and( $content_object.class_identifier|eq('pagina_trasparenza'), $class.id|class_identifier_by_id()|eq('nota_trasparenza') )}
+                        {skip}
+                    {/if}
+                    {set $can_create_class_list = $can_create_class_list|append($class)}
+                {/foreach}
                 {if $can_create_class_list|count()}
                 <li class="position-relative">
                     <div class="input-group">
