@@ -1,5 +1,5 @@
-{def $sdc_href = 'https://developers.italia.it/it/software/opencontent-stanza-del-cittadino-core-410a6e'}
-{def $site_href = 'https://developers.italia.it/it/software/opencity-labs-sito-istituzionale-cms-ff4ed2'}
+{def $sdc_href = 'https://catalogo-software.developers.italia.it/software/dc4a6716-cd9a-4c0f-a011-6782c2c27209'}
+{def $site_href = openpaini('CreditsSettings', 'SiteUrl', 'https://catalogo-software.developers.italia.it/software/933033cd-4a00-42dd-97c4-9469acc8495b')}
 {def $product_link = concat('https://link.opencitylabs.it/footer-credits?utm_source=', openpa_instance_identifier(), '&utm_medium=footer')}
 {def $partner = current_partner()}
 
