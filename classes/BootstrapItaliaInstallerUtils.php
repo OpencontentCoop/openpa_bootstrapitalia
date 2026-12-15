@@ -1757,4 +1757,273 @@ class BootstrapItaliaInstallerUtils
         // normale path di pagina, gia' pulito, nessun punto da preservare.
         eZURLAliasML::storePath($currentPath, 'eznode:' . $targetNodeId, false, $targetAliasId, true, false, true, false, true, true);
     }
+
+    /**
+     * Righe di `$seed` non ancora presenti in `$existing`, confrontate per `link` (senza spazi e senza distinguere
+     * maiuscole): rilanciare il modulo non crea duplicati e una riga cambiata dal redattore (stesso link) non viene
+     * riscritta. Una riga senza link non e' mai considerata presente. Righe uguali nel seed contano una volta.
+     *
+     * @param array[] $existing righe gia' nel dataset
+     * @param array[] $seed righe da garantire
+     * @return array[] righe del seed da inserire, nell'ordine del seed
+     */
+    public static function missingRows(array $existing, array $seed): array
+    {
+        $normalize = function ($row) {
+            return mb_strtolower(trim((string)($row['link'] ?? '')), 'UTF-8');
+        };
+
+        $known = [];
+        foreach ($existing as $row) {
+            $link = $normalize($row);
+            if ($link !== '') {
+                $known[$link] = true;
+            }
+        }
+
+        $missing = [];
+        foreach ($seed as $row) {
+            $link = $normalize($row);
+            if ($link === '' || !isset($known[$link])) {
+                $missing[] = $row;
+            }
+            if ($link !== '') {
+                $known[$link] = true;
+            }
+        }
+
+        return $missing;
+    }
+
+    /**
+     * Inserisce nel dataset (attributo `csv_resource`) le righe iniziali che mancano, per esempio i due riferimenti
+     * normativi validi per tutti i Comuni (cms#484). Le righe si inseriscono con lo stesso storage dei pulsanti
+     * "Aggiungi ..." (database e indice Solr). Idempotente: vedi missingRows(). Dataset assente: avviso e si prosegue.
+     * Non rilegge e non riscrive le righe gia' presenti.
+     *
+     * steps:
+     *     -   type: php_callable
+     *         identifier: 'BootstrapItaliaInstallerUtils::seedDatasetRows'
+     *         remote_id: riferimenti_normativi
+     *         rows:
+     *             -   {riferimento: '...', link: 'https://...'}
+     */
+    public static function seedDatasetRows(AbstractStepInstaller $step)
+    {
+        $stepData = $step->getStep();
+        $remoteId = $stepData['remote_id'] ?? '';
+        $seed = $stepData['rows'] ?? [];
+        $logger = $step->getLogger();
+
+        $object = eZContentObject::fetchByRemoteID($remoteId);
+        if (!$object instanceof eZContentObject) {
+            $logger->warning(" - seedDatasetRows: dataset $remoteId non trovato, nessuna riga inserita");
+
+            return;
+        }
+        $dataMap = $object->dataMap();
+        if (!isset($dataMap['csv_resource'])) {
+            $logger->warning(" - seedDatasetRows: il contenuto $remoteId non ha l'attributo csv_resource, nessuna riga inserita");
+
+            return;
+        }
+        $attribute = $dataMap['csv_resource'];
+
+        $existing = [];
+        $repository = 'dataset-csv_resource-' . (int)$object->attribute('id');
+        $offset = 0;
+        $limit = 500;
+        do {
+            $list = OcOpendataDataset::fetchObjectList(
+                OcOpendataDataset::definition(),
+                null,
+                ['repository' => $repository],
+                ['created_at' => 'asc', 'guid' => 'asc'],
+                ['offset' => $offset, 'length' => $limit]
+            );
+            foreach ($list as $row) {
+                $existing[] = (array)json_decode($row->attribute('data'), true);
+            }
+            $offset += $limit;
+        } while (count($list) == $limit);
+
+        $missing = self::missingRows($existing, $seed);
+        if (empty($missing)) {
+            $logger->info(" - seedDatasetRows: $remoteId ha gia' tutte le righe iniziali");
+
+            return;
+        }
+
+        /** @var OpendataDatasetDefinition $definition */
+        $definition = $attribute->content();
+        // L'installer e' un'operazione di sistema: non dipende dai permessi dell'utente che lo lancia.
+        $definition->setCanEdit(true);
+        foreach ($missing as $row) {
+            $definition->createDataset(new OpendataDataset($row, $attribute, $definition));
+            $logger->info(" - seedDatasetRows: $remoteId, aggiunta la riga '" . ($row['riferimento'] ?? $row['link'] ?? '') . "'");
+        }
+        eZContentCacheManager::clearContentCacheIfNeeded($object->attribute('id'));
+    }
+
+    /**
+     * Classi del gruppo "Amministrazione trasparente" che fanno parte del modello
+     * standard (C1 e relativi moduli): non sono "custom" e non vanno nel ruolo
+     * "Editor Trasparenza Trentino".
+     */
+    const TRASPARENZA_MODEL_CLASSES = [
+        'trasparenza', 'pagina_trasparenza', 'nota_trasparenza', 'document', 'public_person',
+        'folder', 'file', 'link', 'dataset', 'bando', 'dataset_lotto', 'lotto',
+        'partecipazione_societaria', 'administrative_procedure', 'urban_proposal', 'urban_variant',
+    ];
+
+    const TRASPARENZA_TRENTINO_ROLE = 'Editor Trasparenza Trentino';
+
+    /**
+     * Classi del vecchio albero di Amministrazione trasparente (script di migrazione del Consorzio):
+     * sono custom anche se non stanno nel gruppo di classi "Amministrazione trasparente".
+     * Contano solo quelle che esistono davvero sul sito.
+     */
+    const TRASPARENZA_LEGACY_CLASSES = [
+        'concorso', 'ente_controllato', 'tasso_assenza', 'regolamento', 'procedimento',
+        'deliberazione', 'determinazione', 'sovvenzione_contributo', 'disciplinare',
+        'conferimento_incarico', 'decreto_sindacale', 'ordinanza', 'consulenza', 'piano_progetto',
+        'bilancio_di_previsione', 'bilancio_di_settore', 'rendiconto',
+        // presenti nel gruppo sui siti del Consorzio (es. Bedollo) e fuori dallo script originale
+        'dipendente', 'organo_politico', 'politico', 'gruppo_consiliare', 'organigramma', 'albo_elenco', 'modulo',
+    ];
+
+    /**
+     * Policy del ruolo "Editor Trasparenza Trentino": sulle sole classi custom, eliminare e
+     * nascondere (pubblico/privato) nel sottoalbero di Amministrazione trasparente.
+     * Logica pura, nessuna dipendenza da eZ Publish.
+     *
+     * @param int[] $classIds id delle classi custom
+     * @param string $subtreePath path_string della radice di Amministrazione trasparente
+     * @param int[] $privacyStateIds id degli stati privacy pubblico e privato
+     * @return array[] policy nel formato di eZRole::appendPolicy (vuoto se non ci sono classi)
+     */
+    public static function buildTrasparenzaTrentinoPolicies(array $classIds, $subtreePath, array $privacyStateIds)
+    {
+        $classIds = array_values(array_unique(array_map('intval', $classIds)));
+        $privacyStateIds = array_values(array_unique(array_map('intval', $privacyStateIds)));
+        sort($classIds);
+        if (empty($classIds) || (string)$subtreePath === '' || count($privacyStateIds) !== 2) {
+            return [];
+        }
+
+        return [
+            [
+                'ModuleName' => 'content',
+                'FunctionName' => 'remove',
+                'Limitation' => [
+                    'Class' => $classIds,
+                    'Subtree' => [$subtreePath],
+                ],
+            ],
+            [
+                'ModuleName' => 'state',
+                'FunctionName' => 'assign',
+                'Limitation' => [
+                    'Class' => $classIds,
+                    'User_Subtree' => [$subtreePath],
+                    'StateGroup_privacy' => $privacyStateIds,
+                    'NewState' => $privacyStateIds,
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * Classi custom: quelle del gruppo "Amministrazione trasparente" fuori dal modello standard.
+     *
+     * @return array identifier => id
+     */
+    public static function detectTrasparenzaCustomClasses()
+    {
+        $result = [];
+        $group = eZContentClassGroup::fetchByName('Amministrazione trasparente');
+        if ($group instanceof eZContentClassGroup) {
+            $classList = eZContentClassClassGroup::fetchClassListByGroups(
+                eZContentClass::VERSION_STATUS_DEFINED,
+                // id scalare: con un array il kernel lo annida in un altro array e la ricerca sbaglia
+                (int)$group->attribute('id')
+            );
+            foreach ($classList as $class) {
+                if ($class instanceof eZContentClass) {
+                    $result[$class->attribute('identifier')] = (int)$class->attribute('id');
+                }
+            }
+        }
+        foreach (self::TRASPARENZA_LEGACY_CLASSES as $identifier) {
+            $id = (int)eZContentClass::classIDByIdentifier($identifier);
+            if ($id > 0) {
+                $result[$identifier] = $id;
+            }
+        }
+        foreach (self::TRASPARENZA_MODEL_CLASSES as $identifier) {
+            unset($result[$identifier]);
+        }
+        ksort($result);
+
+        return $result;
+    }
+
+    /**
+     * Riscrive le policy del ruolo "Editor Trasparenza Trentino" (e solo di quello) in base alle
+     * classi custom del sito. Idempotente; senza classi custom il ruolo resta senza policy.
+     * Non assegna il ruolo a nessuno: l'assegnazione la fa lo step "role" dell'installer.
+     *
+     * @return array le classi custom trovate (identifier => id)
+     */
+    public static function syncEditorTrasparenzaTrentino(AbstractStepInstaller $step = null, $dryRun = false)
+    {
+        $logger = $step ? $step->getLogger() : null;
+        $log = function ($message) use ($logger) {
+            if ($logger) {
+                $logger->info($message);
+            } else {
+                eZCLI::instance()->output($message);
+            }
+        };
+
+        $role = eZRole::fetchByName(self::TRASPARENZA_TRENTINO_ROLE);
+        if (!$role instanceof eZRole) {
+            if ($dryRun) {
+                $log('Role ' . self::TRASPARENZA_TRENTINO_ROLE . ' does not exist (would be created)');
+            } else {
+                $role = eZRole::create(self::TRASPARENZA_TRENTINO_ROLE);
+                $role->store();
+            }
+        }
+
+        $classes = self::detectTrasparenzaCustomClasses();
+        $policies = [];
+        $root = eZContentObject::fetchByRemoteID('5399ef12f98766b90f1804e5d52afd75');
+        $rootNode = $root instanceof eZContentObject ? $root->mainNode() : null;
+        $stateGroup = eZContentObjectStateGroup::fetchByIdentifier('privacy');
+        $stateIds = [];
+        if ($stateGroup instanceof eZContentObjectStateGroup) {
+            foreach (['public', 'private'] as $stateIdentifier) {
+                $state = $stateGroup->stateByIdentifier($stateIdentifier);
+                if ($state instanceof eZContentObjectState) {
+                    $stateIds[] = (int)$state->attribute('id');
+                }
+            }
+        }
+        if ($rootNode instanceof eZContentObjectTreeNode) {
+            $policies = self::buildTrasparenzaTrentinoPolicies($classes, $rootNode->attribute('path_string'), $stateIds);
+        } elseif (!empty($classes)) {
+            $log('Amministrazione trasparente root not found: no policy written');
+        }
+
+        $log(self::TRASPARENZA_TRENTINO_ROLE . ': ' . count($classes) . ' custom classes (' . implode(', ', array_keys($classes)) . '), ' . count($policies) . ' policies');
+        if (!$dryRun && $role instanceof eZRole) {
+            $role->removePolicies();
+            foreach ($policies as $policy) {
+                $role->appendPolicy($policy['ModuleName'], $policy['FunctionName'], $policy['Limitation']);
+            }
+        }
+
+        return $classes;
+    }
 }
