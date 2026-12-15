@@ -25,6 +25,20 @@ class OpenPABootstrapItaliaOperators
 
     private static $tagMenuIdList = [];
 
+    /**
+     * Formatta un float con al massimo 10 decimali, senza zeri finali.
+     * Se la parte decimale e' nulla toglie anche il separatore decimale ("10", non "10,").
+     */
+    public static function formatFloat($number, $decimalSymbol, $thousandsSeparator, $negativeSymbol, $positiveSymbol)
+    {
+        $neg = $number < 0;
+        $num = $neg ? -$number : $number;
+        $text = number_format($num, 10, $decimalSymbol, $thousandsSeparator);
+        $text = rtrim(rtrim($text, '0'), $decimalSymbol);
+
+        return ($neg ? $negativeSymbol : $positiveSymbol) . $text;
+    }
+
     function operatorList()
     {
         return array(
@@ -359,11 +373,13 @@ class OpenPABootstrapItaliaOperators
 
             case 'float_format':
                 $locale = eZLocale::instance();
-                $number = (float)$operatorValue;
-                $neg = $number < 0;
-                $num = $neg ? -$number : $number;
-                $text = number_format($num, 10, $locale->DecimalSymbol, $locale->ThousandsSeparator);
-                $operatorValue = ($neg ? $locale->NegativeSymbol : $locale->PositiveSymbol) . rtrim($text, '0');
+                $operatorValue = self::formatFloat(
+                    (float)$operatorValue,
+                    $locale->DecimalSymbol,
+                    $locale->ThousandsSeparator,
+                    $locale->NegativeSymbol,
+                    $locale->PositiveSymbol
+                );
                 break;
 
             case 'can_create_class_list_in_current_language':
