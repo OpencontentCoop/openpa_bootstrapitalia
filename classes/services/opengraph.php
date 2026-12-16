@@ -62,6 +62,7 @@ class ObjectHandlerServiceOpengraph extends ObjectHandlerServiceBase
 
             $returnArray['og:title'] = $contentNode->attribute('name');
             $returnArray['twitter:title'] = $returnArray['og:title'];
+            $flyImgOpengraph = null;
             try {
                 $tableView = OCClassExtraParametersManager::instance($contentNode->object()->contentClass())->getHandler('table_view');
                 $mainImages = $tableView->attribute('main_image');
@@ -69,6 +70,25 @@ class ObjectHandlerServiceOpengraph extends ObjectHandlerServiceBase
                 if ($image) {
                     $alias = $image->attribute('large');
                     $returnArray['og:image'] = $alias['url'];
+                    $flyImg = BootstrapItaliaImage::instance();
+                    if ($flyImg->isEnabled() && !empty($alias['width']) && !empty($alias['height'])) {
+                        // stesse dimensioni dell'alias 'large' ma servita da flyimg, sempre in jpg
+                        // (con o_auto flyimg risponde in webp anche ai client senza preferenze,
+                        // non supportato da tutti i crawler social)
+                        $flyImgSrc = $flyImg->process($image, [
+                            'format' => 'jpg',
+                            'width' => (int)$alias['width'],
+                            'height' => (int)$alias['height'],
+                        ])['src'];
+                        if (!empty($flyImgSrc)) {
+                            $flyImgOpengraph = [
+                                'url' => $flyImgSrc,
+                                'type' => 'image/jpeg',
+                                'width' => (int)$alias['width'],
+                                'height' => (int)$alias['height'],
+                            ];
+                        }
+                    }
                 }
 
                 $inOverview = $tableView->attribute('in_overview');
@@ -101,7 +121,12 @@ class ObjectHandlerServiceOpengraph extends ObjectHandlerServiceBase
                 }
             }
 
-            if (isset($returnArray['og:image'])) {
+            if (isset($returnArray['og:image']) && $flyImgOpengraph) {
+                $returnArray['og:image'] = $flyImgOpengraph['url'];
+                $returnArray['og:image:type'] = $flyImgOpengraph['type'];
+                $returnArray['og:image:width'] = $flyImgOpengraph['width'];
+                $returnArray['og:image:height'] = $flyImgOpengraph['height'];
+            } elseif (isset($returnArray['og:image'])) {
                 $file = eZClusterFileHandler::instance($returnArray['og:image']);
                 if ($file->exists()) {
                     $file->fetch();

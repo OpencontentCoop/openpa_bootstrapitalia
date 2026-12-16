@@ -60,6 +60,11 @@ class BootstrapItaliaImage
             // rf_1 fa riscaricare e riconvertire la sorgente a flyimg a ogni richiesta:
             // le url delle immagini cambiano gia' con la versione (storage, ?v=, /logo?v=)
             'refresh' => false,
+            // formato di output esplicito (es. 'jpg'): sostituisce il filtro di default (o_auto)
+            'format' => null,
+            // dimensioni esplicite: sostituiscono quelle derivate dall'alias
+            'width' => null,
+            'height' => null,
         ], $parameters);
 
         if ($url instanceof eZImageAliasHandler) {
@@ -138,8 +143,17 @@ class BootstrapItaliaImage
             $filters[] = 'rf_1';
         }
 
-        if (!empty($this->defaultFilter)) {
+        if (!empty($parameters['format'])) {
+            $filters[] = 'o_' . $parameters['format'];
+        } elseif (!empty($this->defaultFilter)) {
             $filters[] = $this->defaultFilter;
+        }
+
+        if (!empty($parameters['width']) && !empty($parameters['height'])) {
+            $filters[] = 'w_' . (int)$parameters['width'];
+            $filters[] = 'h_' . (int)$parameters['height'];
+
+            return implode(',', $filters);
         }
 
         $alias = $parameters['alias'] ?? 'reference';
