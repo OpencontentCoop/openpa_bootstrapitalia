@@ -37,9 +37,6 @@ class Art39Serializer
     const DATASET_REMOTE_ID = 'atti_governo_territorio';
     const CLASS_VARIANT = 'urban_variant';
 
-    /** anno minimo di commons#/definitions/Data (pattern `([2-9]\d{3})`) */
-    const ANNO_MINIMO = 2000;
-
     /** id dell'ezselection `submission_mode` (classe urban_variant) => valore dell'enum dello schema */
     const MODALITA = [
         1 => 'Trasmissione online (pec)',
@@ -98,48 +95,11 @@ class Art39Serializer
     // ---------------------------------------------------------------
 
     /**
-     * Data del dataset: timestamp numerico oppure stringa gg/mm/aaaa.
-     */
-    public static function normalizeData($raw)
-    {
-        if (is_numeric($raw) && (int)$raw > 0) {
-            return date('d/m/Y', (int)$raw);
-        }
-
-        return trim((string)$raw);
-    }
-
-    /**
-     * @return bool true se $data e' gg/mm/aaaa, esiste davvero e ha anno >= ANNO_MINIMO (commons#/definitions/Data)
-     */
-    public static function isDataValida($data)
-    {
-        if (!preg_match('#^(0[1-9]|[12][0-9]|3[01])/(0[1-9]|1[0-2])/([2-9]\d{3})$#', (string)$data, $m)) {
-            return false;
-        }
-
-        return checkdate((int)$m[2], (int)$m[1], (int)$m[3]) && (int)$m[3] >= self::ANNO_MINIMO;
-    }
-
-    /**
      * @return bool true se l'url inizia con http:// o https:// (commons#/definitions/Url)
      */
     public static function isUrlValido($url)
     {
         return (bool)preg_match('#^https?://\S+$#', (string)$url);
-    }
-
-    /**
-     * Timestamp di una data gg/mm/aaaa (0 se non valida), per ordinare.
-     */
-    public static function dataTimestamp($data)
-    {
-        $parts = explode('/', (string)$data);
-        if (count($parts) !== 3) {
-            return 0;
-        }
-
-        return mktime(0, 0, 0, (int)$parts[1], (int)$parts[0], (int)$parts[2]);
     }
 
     /**
@@ -152,19 +112,21 @@ class Art39Serializer
         $atto = [
             'tipoAtto' => trim((string)($data['tipo_atto'] ?? '')),
             'oggetto' => trim((string)($data['oggetto'] ?? '')),
-            'dataApprovazione' => self::normalizeData($data['data_approvazione'] ?? ''),
+            'dataApprovazione' => '',
             'urlDocumento' => trim((string)($data['documento'] ?? '')),
         ];
 
         $problemi = [];
+        try {
+            $atto['dataApprovazione'] = \OpenPABootstrapItalia\Anac\DateRules::parseData($data['data_approvazione'] ?? '');
+        } catch (\OpenPABootstrapItalia\Anac\InvalidDateException $e) {
+            $problemi[] = $e->forField('la data di approvazione');
+        }
         if ($atto['tipoAtto'] === '') {
             $problemi[] = 'tipo di atto mancante';
         }
         if ($atto['oggetto'] === '') {
             $problemi[] = 'oggetto mancante';
-        }
-        if (!self::isDataValida($atto['dataApprovazione'])) {
-            $problemi[] = "data di approvazione non valida ('{$atto['dataApprovazione']}', serve gg/mm/aaaa dal " . self::ANNO_MINIMO . ')';
         }
         if (!self::isUrlValido($atto['urlDocumento'])) {
             $problemi[] = "link al documento non valido ('{$atto['urlDocumento']}', deve iniziare con http:// o https://)";
@@ -190,7 +152,8 @@ class Art39Serializer
             $indexed[] = [$i, $atto];
         }
         usort($indexed, function ($a, $b) {
-            $cmp = self::dataTimestamp($b[1]['dataApprovazione']) <=> self::dataTimestamp($a[1]['dataApprovazione']);
+            $cmp = \OpenPABootstrapItalia\Anac\DateRules::sortKey($b[1]['dataApprovazione'])
+                <=> \OpenPABootstrapItalia\Anac\DateRules::sortKey($a[1]['dataApprovazione']);
 
             return $cmp !== 0 ? $cmp : $a[0] <=> $b[0];
         });
@@ -220,7 +183,7 @@ class Art39Serializer
             throw new \InvalidArgumentException('modalità di presentazione dell\'avviso non valida');
         }
         foreach ([['adozione', 'data'], ['avviso', 'termine']] as $campo) {
-            if (!self::isDataValida($v[$campo[0]][$campo[1]])) {
+            if (\OpenPABootstrapItalia\Anac\DateRules::tryParseData($v[$campo[0]][$campo[1]]) === null) {
                 throw new \InvalidArgumentException("data non valida in '{$campo[0]}' ('{$v[$campo[0]][$campo[1]]}')");
             }
         }
@@ -449,8 +412,9 @@ class Art39Serializer
             $nome = trim((string)$object->attribute('name'));
             try {
                 $raw = $this->extractVariante($object);
+                $dataAdozione = \OpenPABootstrapItalia\Anac\DateRules::tryParseData($raw['adozione']['data']);
                 $costruite[] = [
-                    'adozioneTs' => self::dataTimestamp($raw['adozione']['data']),
+                    'adozioneKey' => $dataAdozione !== null ? \OpenPABootstrapItalia\Anac\DateRules::sortKey($dataAdozione) : 0,
                     'variante' => self::buildVariante($raw),
                 ];
             } catch (\InvalidArgumentException $e) {
@@ -459,7 +423,7 @@ class Art39Serializer
         }
 
         usort($costruite, function ($a, $b) {
-            return $b['adozioneTs'] <=> $a['adozioneTs'];
+            return $b['adozioneKey'] <=> $a['adozioneKey'];
         });
 
         return $this->variantiCache = array_map(function ($c) {

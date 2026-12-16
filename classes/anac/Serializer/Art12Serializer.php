@@ -22,6 +22,12 @@ class Art12Serializer
     /** @var \eZContentObjectAttribute */
     private $scadenzarioAttribute;
 
+    /** @var array|null righe mappate e ordinate (memo per CSV e JSON) */
+    private $righeOrdinate;
+
+    /** @var \OpenPABootstrapItalia\Anac\ExcludedRows|null */
+    private $excluded;
+
     public function __construct(\eZContentObjectAttribute $scadenzarioAttribute)
     {
         $this->scadenzarioAttribute = $scadenzarioAttribute;
@@ -47,6 +53,8 @@ class Art12Serializer
 
     public function mapRiga(array $data)
     {
+        // prima la data: una riga con la data non valida si esclude, anche se ha altri problemi
+        $dataEfficacia = \OpenPABootstrapItalia\Anac\DateRules::parseData(isset($data['data_efficacia']) ? $data['data_efficacia'] : '');
         $link = trim((string)$data['link']);
         if (!preg_match('/^https?:\/\//', $link)) {
             throw new \OpenPABootstrapItalia\Anac\InvalidVocabolarioException(
@@ -56,25 +64,12 @@ class Art12Serializer
 
         return [
             'destinatario' => $this->normalizeDestinatario($data['destinatario']),
-            'dataEfficacia' => $this->normalizeData($data['data_efficacia']),
+            'dataEfficacia' => $dataEfficacia,
             'denominazione' => trim($data['denominazione']),
             'descrizione' => trim((string)$data['descrizione']),
             'riferimento' => trim((string)$data['riferimento']),
             'link' => $link,
         ];
-    }
-
-    /**
-     * Stesso formato dataset di Art31Serializer::normalizeData() (campo
-     * "date", accetta sia stringa DD/MM/YYYY sia timestamp numerico).
-     */
-    private function normalizeData($raw)
-    {
-        if (is_numeric($raw) && (int)$raw > 0) {
-            return date('d/m/Y', (int)$raw);
-        }
-
-        return trim((string)$raw);
     }
 
     private function normalizeDestinatario($raw)
@@ -93,30 +88,53 @@ class Art12Serializer
     }
 
     /**
-     * Converte gg/mm/aaaa in un timestamp per l'ordinamento - le righe del
-     * dataset arrivano in ordine di inserimento, non per data: il CSV deve
-     * uscire ordinato per data di efficacia crescente (requisito esplicito
-     * cms#485, non presente in nessun serializer esistente).
+     * Righe mappate e ordinate per data di efficacia crescente (requisito cms#485), calcolate una sola volta: CSV e
+     * JSON lavorano sullo stesso insieme. Una riga con la data di efficacia non valida (DateRules) non entra nei file
+     * e si segnala con messaggioRigheEscluse(); un link o un destinatario non validi fanno invece fallire lo schema.
      */
-    private function dataEfficaciaTimestamp(array $riga)
-    {
-        $parts = explode('/', $riga['dataEfficacia']);
-        if (count($parts) !== 3) {
-            return 0;
-        }
-
-        return mktime(0, 0, 0, (int)$parts[1], (int)$parts[0], (int)$parts[2]);
-    }
-
     private function fetchRigheOrdinate()
     {
-        $righe = array_map([$this, 'mapRiga'], $this->fetchRigheGrezze());
+        if ($this->righeOrdinate !== null) {
+            return $this->righeOrdinate;
+        }
 
-        usort($righe, function ($a, $b) {
-            return $this->dataEfficaciaTimestamp($a) <=> $this->dataEfficaciaTimestamp($b);
-        });
+        $righe = [];
+        foreach ($this->fetchRigheGrezze() as $grezza) {
+            try {
+                $righe[] = $this->mapRiga($grezza);
+            } catch (\OpenPABootstrapItalia\Anac\InvalidDateException $e) {
+                $denominazione = trim((string)(isset($grezza['denominazione']) ? $grezza['denominazione'] : ''));
+                $this->excluded()->add($denominazione !== '' ? $denominazione : 'senza denominazione', $e->forField('la data di efficacia'));
+            }
+        }
 
-        return $righe;
+        // usort di PHP 7.4 non e' stabile: a parita' di data resta l'ordine di arrivo
+        $indici = array_keys($righe);
+        $chiavi = array_map(function ($riga) {
+            return \OpenPABootstrapItalia\Anac\DateRules::sortKey($riga['dataEfficacia']);
+        }, $righe);
+        array_multisort($chiavi, SORT_ASC, SORT_NUMERIC, $indici, SORT_ASC, SORT_NUMERIC, $righe);
+
+        return $this->righeOrdinate = $righe;
+    }
+
+    /**
+     * Messaggio per il banner del redattore, null se non ci sono righe escluse.
+     */
+    public function messaggioRigheEscluse()
+    {
+        $this->fetchRigheOrdinate();
+
+        return $this->excluded()->message();
+    }
+
+    private function excluded()
+    {
+        if ($this->excluded === null) {
+            $this->excluded = new \OpenPABootstrapItalia\Anac\ExcludedRows('voce', 'voci');
+        }
+
+        return $this->excluded;
     }
 
     public function toCsvScadenz()

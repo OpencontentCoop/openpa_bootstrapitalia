@@ -8,6 +8,8 @@
 
 require __DIR__ . '/../classes/anac/CsvLineBuilder.php';
 require __DIR__ . '/../classes/anac/InvalidVocabolarioException.php';
+require __DIR__ . '/../classes/anac/InvalidDateException.php';
+require __DIR__ . '/../classes/anac/DateRules.php';
 require __DIR__ . '/../classes/anac/Serializer/Art12AttiGeneraliSerializer.php';
 require __DIR__ . '/../classes/anac/Serializer/Art12DocumentiSerializer.php';
 
@@ -26,6 +28,18 @@ function check($label, $expected, $actual)
     }
     $failed++;
     echo "FAIL $label\n  atteso:   " . var_export($expected, true) . "\n  ottenuto: " . var_export($actual, true) . "\n";
+}
+
+/** @return string|false motivo ('formato', 'inesistente', 'anno_minimo', 'vuota') se la data non e' valida, false se non lancia */
+function throwsData(callable $fn)
+{
+    try {
+        $fn();
+    } catch (\OpenPABootstrapItalia\Anac\InvalidDateException $e) {
+        return $e->getReason();
+    }
+
+    return false;
 }
 
 function throwsVocabolario(callable $fn)
@@ -63,10 +77,10 @@ $msg = throwsVocabolario(function () {
 check('rif: il messaggio dice quale valore e quale campo', true, strpos($msg, 'ftp://x') !== false && strpos($msg, 'link') !== false);
 
 // ------------------------------------------------------------------ atti amministrativi generali
-$atto = ['tipo_atto' => 'circolare', 'denominazione' => ' Circolare n. 3 ', 'data' => 1735689600, 'link' => 'https://ente.example/atti/3'];
+$atto = ['tipo_atto' => 'circolare', 'denominazione' => ' Circolare n. 3 ', 'data' => '01/01/2025', 'link' => 'https://ente.example/atti/3'];
 check(
-    'atti: tipo normalizzato (maiuscole), data da timestamp',
-    ['tipoAtto' => 'Circolare', 'denominazione' => 'Circolare n. 3', 'data' => date('d/m/Y', 1735689600), 'link' => 'https://ente.example/atti/3'],
+    'atti: tipo normalizzato (maiuscole), data invariata',
+    ['tipoAtto' => 'Circolare', 'denominazione' => 'Circolare n. 3', 'data' => '01/01/2025', 'link' => 'https://ente.example/atti/3'],
     S::mapAttoGenerale($atto)
 );
 foreach (S::TIPI_ATTO_GENERALE as $tipo) {
@@ -83,15 +97,15 @@ check('atti: tipo vuoto rifiutato', true, throwsVocabolario(function () use ($at
 }) !== false);
 check('atti: data stringa gg/mm/aaaa invariata', '05/03/2024', S::mapAttoGenerale(['data' => '05/03/2024'] + $atto)['data']);
 check('atti: data con cifre singole portata a due cifre', '05/03/2024', S::mapAttoGenerale(['data' => '5/3/2024'] + $atto)['data']);
-check('atti: data inesistente (31/02) rifiutata', true, throwsVocabolario(function () use ($atto) {
-    S::mapAttoGenerale(['data' => '31/02/2024'] + $atto);
-}) !== false);
-check('atti: data vuota rifiutata', true, throwsVocabolario(function () use ($atto) {
-    S::mapAttoGenerale(['data' => ''] + $atto);
-}) !== false);
-check('atti: data non numerica rifiutata', true, throwsVocabolario(function () use ($atto) {
-    S::mapAttoGenerale(['data' => 'ieri'] + $atto);
-}) !== false);
+// Una data non valida non e' un errore dell'intero schema: InvalidDateException (la riga si esclude nel cron e si segnala).
+foreach (['31/02/2024' => 'inesistente', '' => 'vuota', 'ieri' => 'formato', '2024-03-05' => 'formato', '20240305' => 'formato', (string)1735689600 => 'formato', '05/03/1999' => 'anno_minimo'] as $valore => $motivo) {
+    check("atti: data '$valore' => $motivo", $motivo, throwsData(function () use ($atto, $valore) {
+        S::mapAttoGenerale(['data' => $valore] + $atto);
+    }));
+    check("statuti: data '$valore' => $motivo", $motivo, throwsData(function () use ($valore) {
+        S::mapStatuto(['tipo_atto' => 'legge regionale', 'numero' => '1', 'data' => $valore, 'link' => 'https://regione.example/lr']);
+    }));
+}
 check('atti: denominazione vuota rifiutata', true, throwsVocabolario(function () use ($atto) {
     S::mapAttoGenerale(['denominazione' => ''] + $atto);
 }) !== false);

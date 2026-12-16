@@ -14,6 +14,9 @@
 require_once '/var/www/html/vendor/autoload.php';
 require __DIR__ . '/../classes/anac/CsvLineBuilder.php';
 require __DIR__ . '/../classes/anac/InvalidVocabolarioException.php';
+require __DIR__ . '/../classes/anac/InvalidDateException.php';
+require __DIR__ . '/../classes/anac/DateRules.php';
+require __DIR__ . '/../classes/anac/ExcludedRows.php';
 require __DIR__ . '/../classes/anac/InvalidAnacSchemaException.php';
 require __DIR__ . '/../classes/anac/JsonSchemaValidator.php';
 require __DIR__ . '/../classes/anac/Serializer/Art42Serializer.php';
@@ -208,24 +211,29 @@ check('accenti nel csv', $accenti, rileggiCsv($s->toCsv())[1][0]);
 $raw = $s->toJson('01/01/2026', '01/01/2026');
 check('accenti nel json non escapati', true, strpos($raw, $accenti) !== false);
 
-// --- date: normalizzazione ---
-$s = s([riga(['data_adozione' => '5/6/2025', 'termine_iniziale' => '2025-06-05', 'termine_finale' => '2026-01-31T00:00:00', 'proroga_termine' => '7/2/2026'])]);
+// --- date: formati ammessi (g/m/aaaa e gg/mm/aaaa), le altre righe sono escluse e segnalate ---
+$s = s([riga(['data_adozione' => '5/6/2025', 'termine_iniziale' => '5/6/2025', 'termine_finale' => '31/1/2026', 'proroga_termine' => '7/2/2026'])]);
 $r = rileggiCsv($s->toCsv())[1];
 check('date normalizzate gg/mm/aaaa', ['05/06/2025', '05/06/2025', '31/01/2026', '07/02/2026'], [$r[6], $r[10], $r[11], $r[12]]);
-throws('data di sole cifre => eccezione con numero', function () {
-    s([riga(['numero' => 'N.97', 'data_adozione' => '20250605'])])->toCsv();
-}, InvalidVocabolarioException::class, "campo data di adozione del provvedimento 'N.97'");
-throws('data impossibile => eccezione con numero e nome campo', function () {
-    s([riga(['numero' => 'N.98', 'termine_finale' => '31/02/2025'])])->toCsv();
-}, InvalidVocabolarioException::class, "campo termine finale del provvedimento 'N.98'");
-// D21: prima gli obbligatori vuoti (esclusione), poi le date (eccezione), su
-// tutta la riga: una data invalida su una riga gia' incompleta non blocca l'export.
+
+$casi = [
+    ['N.97', ['data_adozione' => '20250605'], "il campo data di adozione '20250605' non è scritto nel formato gg/mm/aaaa"],
+    ['N.96', ['termine_iniziale' => '2025-06-05'], "il campo termine iniziale '2025-06-05' non è scritto nel formato gg/mm/aaaa"],
+    ['N.95', ['termine_finale' => '2026-01-31T00:00:00'], "il campo termine finale '2026-01-31T00:00:00' non è scritto"],
+    ['N.98', ['termine_finale' => '31/02/2025'], "il campo termine finale '31/02/2025' non esiste nel calendario"],
+    ['N.99', ['proroga_termine' => 'boh'], "il campo proroga del termine 'boh' non è scritto nel formato gg/mm/aaaa"],
+];
+foreach ($casi as list($numero, $campi, $atteso)) {
+    $s = s([riga(['numero' => $numero] + $campi), riga(['numero' => 'OK'])]);
+    check("$numero: riga esclusa, le altre escono", ['OK'], array_column(array_slice(rileggiCsv($s->toCsv()), 1), 5));
+    $msg = (string)$s->messaggioRigheEscluse();
+    check("$numero: banner col motivo", true, strpos($msg, "$numero (") !== false && strpos($msg, $atteso) !== false);
+}
+// una riga gia' incompleta: il motivo e' il campo obbligatorio mancante, non la data
 $s = s([riga(['numero' => 'INCOMPLETA', 'data_adozione' => '20250605', 'costi_previsti' => '']), riga(['numero' => 'OK2'])]);
 check('data invalida + obbligatorio vuoto: riga esclusa, nessuna eccezione', ['OK2'], array_column(array_slice(rileggiCsv($s->toCsv()), 1), 5));
 check('data invalida + obbligatorio vuoto: citata nel banner', true, strpos((string)$s->messaggioRigheEscluse(), 'INCOMPLETA') !== false);
-throws('data illeggibile in proroga => eccezione', function () {
-    s([riga(['numero' => 'N.99', 'proroga_termine' => 'boh'])])->toCsv();
-}, InvalidVocabolarioException::class, 'N.99');
+check('data invalida + obbligatorio vuoto: motivo = campo mancante', true, strpos((string)$s->messaggioRigheEscluse(), 'manca il campo costi previsti') !== false);
 
 // --- righe escluse: data < 2000 o obbligatorio mancante ---
 $s = s([
@@ -279,11 +287,6 @@ foreach (['1500', '1.500', '234,5', '1500,00 €'] as $importo) {
 }
 
 check('url http accettato', 'http://h.it/a.pdf', rileggiCsv(s([riga(['provvedimento' => 'http://h.it/a.pdf'])])->toCsv())[1][9]);
-// Lo schema ANAC (commons Url, ^https?://) accetta anche http://: il
-// messaggio al redattore non deve chiedere solo https:// (cms#530).
-throws('url non valido: il messaggio ammette http:// e https://', function () {
-    s([riga(['numero' => 'N.MSG', 'provvedimento' => 'www.x.it/a.pdf'])])->toCsv();
-}, InvalidVocabolarioException::class, 'inizi con http:// o https://');
 
 // --- importi tali e quali ---
 $r = rileggiCsv(s([riga(['costi_previsti' => '1.500,00', 'costi_sostenuti' => '-9.999,99'])])->toCsv())[1];

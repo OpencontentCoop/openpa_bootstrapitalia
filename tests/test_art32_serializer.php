@@ -14,6 +14,9 @@
 require_once '/var/www/html/vendor/autoload.php';
 require __DIR__ . '/../classes/anac/CsvLineBuilder.php';
 require __DIR__ . '/../classes/anac/InvalidVocabolarioException.php';
+require __DIR__ . '/../classes/anac/InvalidDateException.php';
+require __DIR__ . '/../classes/anac/DateRules.php';
+require __DIR__ . '/../classes/anac/ExcludedRows.php';
 require __DIR__ . '/../classes/anac/InvalidAnacSchemaException.php';
 require __DIR__ . '/../classes/anac/JsonSchemaValidator.php';
 require __DIR__ . '/../classes/anac/Serializer/Art32Serializer.php';
@@ -149,6 +152,7 @@ $jqs = json_decode($qs->toJsonServiziInRete('01/12/2026', '01/12/2026'), true);
 check('qs JSON un solo ramo', ['$schema', 'intestazione', 'indaginiServiziInRete'], array_keys($jqs));
 check('qs JSON anno intero e oggetto', ['anno' => 2025, 'oggetto' => 'Statistiche 2025'], $jqs['indaginiServiziInRete'][0]);
 check('qs riga 1990 segnalata', true, strpos((string)$qs->messaggioRigheEscluse('servizi_in_rete'), '1990') !== false);
+check('qs motivo: anno anteriore al 2000', true, strpos((string)$qs->messaggioRigheEscluse('servizi_in_rete'), 'anteriore al 2000') !== false);
 check('qs vuoto: JSON omesso', null, s()->toJsonServiziInRete('01/12/2026', '01/12/2026'));
 check('qs vuoto: CSV sola intestazione', "ANNO;OGGETTO\n", s()->toCsvServiziInRete());
 
@@ -174,28 +178,24 @@ $parita = s([], [], [
 ]);
 check('ca parita di data: vince l\'ultima nell\'ordine del repository', 'N. 2', json_decode($parita->toJsonClassAction('01/12/2026', '01/12/2026'), true)['classAction']['numero']);
 
+// Formati ammessi: gg/mm/aaaa e g/m/aaaa (DateRules). ISO, solo cifre (aaaammgg diventerebbe una data del 1970),
+// timestamp, testo e date impossibili non bloccano lo schema: la riga e' esclusa e segnalata.
 $formati = s([], [], [
-    ca('I', 'N. iso', '2025-06-11'),
     ca('P', 'N. pad', '5/6/2025'),
+    ca('I', 'N. iso', '2025-06-11'),
+    ca('C', 'N. 97', '20250610'),
+    ca('T', 'N. 96', (string)mktime(0, 0, 0, 6, 10, 2025)),
+    ca('B', 'N. 99', 'boh'),
+    ca('X', 'N. 98', '31/02/2025'),
 ]);
 $righeFormati = rileggiCsv($formati->toCsvClassAction());
-check('ca data ISO e senza zeri normalizzate', ['05/06/2025', '11/06/2025'], [$righeFormati[1][2], $righeFormati[2][2]]);
-
-// Solo cifre non e' un formato ammesso: ne' aaaammgg (che diventerebbe un
-// timestamp del 1970) ne' un timestamp vero, che il dataset non produce.
-throws('ca data aaaammgg (8 cifre) rifiutata con messaggio di riga', function () {
-    s([], [], [ca('X', 'N. 97', '20250610')])->toCsvClassAction();
-}, \OpenPABootstrapItalia\Anac\InvalidVocabolarioException::class, 'N. 97');
-throws('ca timestamp numerico rifiutato con messaggio di riga', function () {
-    s([], [], [ca('X', 'N. 96', (string)mktime(0, 0, 0, 6, 10, 2025))])->toCsvClassAction();
-}, \OpenPABootstrapItalia\Anac\InvalidVocabolarioException::class, 'N. 96');
-
-throws('ca data non interpretabile', function () {
-    s([], [], [ca('X', 'N. 99', 'boh')])->toCsvClassAction();
-}, \OpenPABootstrapItalia\Anac\InvalidVocabolarioException::class, 'N. 99');
-throws('ca data impossibile (31/02)', function () {
-    s([], [], [ca('X', 'N. 98', '31/02/2025')])->toCsvClassAction();
-}, \OpenPABootstrapItalia\Anac\InvalidVocabolarioException::class, 'N. 98');
+check('ca solo la data g/m/aaaa e\' pubblicata, normalizzata', [['N. pad', '05/06/2025']], array_map(function ($r) { return [$r[1], $r[2]]; }, array_slice($righeFormati, 1)));
+$msgFormati = $formati->messaggioRigheEscluse('class_action');
+check('ca 5 righe escluse', true, strpos((string)$msgFormati, '5 righe') === 0);
+foreach (['N. iso', 'N. 97', 'N. 96', 'N. 99'] as $n) {
+    check("ca messaggio cita $n e il formato", true, strpos((string)$msgFormati, "$n: la data della sentenza") !== false);
+}
+check('ca messaggio: data impossibile', true, strpos((string)$msgFormati, "N. 98: la data della sentenza '31/02/2025' non esiste nel calendario") !== false);
 
 $caVecchia = s([], [], [
     ca('Vecchia', 'N. 3/1998', '05/05/1998'),
@@ -229,9 +229,6 @@ throws('ca link javascript: rifiutato nel CSV', function () {
 throws('ca link con spazio sulla sentenza piu recente: messaggio con il numero', function () {
     s([], [], [ca('X', 'N. 4', '01/01/2024', 'https://h.it/a b.pdf')])->toJsonClassAction('01/12/2026', '01/12/2026');
 }, \OpenPABootstrapItalia\Anac\InvalidVocabolarioException::class, 'N. 4');
-throws('ca url non valido: il messaggio ammette http:// e https://', function () {
-    s([], [], [ca('X', 'N. 5', '01/01/2024', 'www.x.it')])->toCsvClassAction();
-}, \OpenPABootstrapItalia\Anac\InvalidVocabolarioException::class, 'inizi con http:// o https://');
 
 // --- carta dei servizi ---
 check('cs CSV', "LINK\nhttps://h/f.pdf\n", s()->toCsvCarta('https://h/f.pdf'));

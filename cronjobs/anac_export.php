@@ -190,8 +190,8 @@ publishArt23($cli, $schemaBindings);
 publishArt29($cli, $schemaBindings);
 publishArt32($cli, $schemaBindings);
 publishArt35($cli, $schemaBindings);
-publishArt42($cli, $schemaBindings);
 publishArt39($cli, $schemaBindings);
+publishArt42($cli, $schemaBindings);
 
 /**
  * Rete di sicurezza per le pagine con rendering live (vedi
@@ -318,6 +318,13 @@ function publishArt31(eZCLI $cli, array $schemaBindings)
         $cli->notice("anac_export: schema {$ccIdentifier} ok, ultima modifica {$ccTracking['dataUltimaModifica']}");
         $succeeded[] = $ccIdentifier;
         (new \OpenPABootstrapItalia\Anac\ExportErrorTracker($ccIdentifier))->clear($ccRootObject);
+
+        // Rilievi con la data di pubblicazione non valida: fuori da CSV e JSON, il redattore li vede nel banner
+        $rilieviEsclusi = $serializer->messaggioRigheEscluse();
+        if ($rilieviEsclusi !== null) {
+            $cli->warning("anac_export: schema {$ccIdentifier}: {$rilieviEsclusi}");
+            (new \OpenPABootstrapItalia\Anac\ExportErrorTracker($ccIdentifier))->recordError($rilieviEsclusi, $ccRootObject);
+        }
     } catch (\Exception $e) {
         eZDebug::writeError($e->getMessage(), 'anac_export.php: art.31');
         $cli->error('anac_export: schema art.31 fallito: ' . $e->getMessage());
@@ -619,6 +626,11 @@ function publishArt4Bis(eZCLI $cli, array $schemaBindings)
 
         $cli->notice("anac_export: schema {$identifier} ok, ultima modifica {$tracking['dataUltimaModifica']}");
         (new \OpenPABootstrapItalia\Anac\ExportErrorTracker($identifier))->clear($rootObject);
+        $righeEscluse = $serializer->messaggioRigheEscluse();
+        if ($righeEscluse !== null) {
+            $cli->warning("anac_export: schema {$identifier}: {$righeEscluse}");
+            (new \OpenPABootstrapItalia\Anac\ExportErrorTracker($identifier))->recordError($righeEscluse, $rootObject);
+        }
     } catch (\Exception $e) {
         eZDebug::writeError($e->getMessage(), 'anac_export.php: ' . $identifier);
         $cli->error("anac_export: schema {$identifier} fallito: " . $e->getMessage());
@@ -690,6 +702,15 @@ function publishArt12(eZCLI $cli, array $schemaBindings)
         $cli->notice("anac_export: schema {$jsonIdentifier} ok, ultima modifica {$jsonTracking['dataUltimaModifica']}");
         $succeeded[] = $jsonIdentifier;
         (new \OpenPABootstrapItalia\Anac\ExportErrorTracker($jsonIdentifier))->clear($rootObject);
+
+        // Righe con la data di efficacia non valida: fuori da CSV e JSON, il redattore le vede nel banner
+        $righeEscluse = $serializer->messaggioRigheEscluse();
+        if ($righeEscluse !== null) {
+            $cli->warning("anac_export: schema art.12-pa-1bis: {$righeEscluse}");
+            foreach ([$csvIdentifier, $jsonIdentifier] as $identifier) {
+                (new \OpenPABootstrapItalia\Anac\ExportErrorTracker($identifier))->recordError($righeEscluse, $rootObject);
+            }
+        }
     } catch (\Exception $e) {
         eZDebug::writeError($e->getMessage(), 'anac_export.php: art.12');
         $cli->error('anac_export: schema art.12 fallito: ' . $e->getMessage());
@@ -777,6 +798,7 @@ function publishArt12AttiGenerali(eZCLI $cli, array $schemaBindings)
     foreach ($datasetBlocks as $key => list($remoteId, $identifier, $mapMethod, $csvMethod)) {
         try {
             $rows = [];
+            $excludedRows = new \OpenPABootstrapItalia\Anac\ExcludedRows('voce', 'voci');
             $object = eZContentObject::fetchByRemoteID($remoteId);
             if ($object instanceof eZContentObject && !isDatasetHiddenSoSkip($cli, $object, $identifier)) {
                 $dataMap = $object->fetchDataMap(false, SchemaPubblicazioneLookup::EXPORT_LANGUAGE);
@@ -786,6 +808,10 @@ function publishArt12AttiGenerali(eZCLI $cli, array $schemaBindings)
                     foreach ($S::fetchRighe($dataMap['csv_resource']) as $i => $raw) {
                         try {
                             $rows[] = $S::$mapMethod($raw);
+                        } catch (\OpenPABootstrapItalia\Anac\InvalidDateException $e) {
+                            // Data non valida: la riga resta fuori dal file e si segnala al redattore (le altre si pubblicano)
+                            $voce = trim((string)($raw['denominazione'] ?? $raw['numero'] ?? $raw['riferimento'] ?? ''));
+                            $excludedRows->add($voce !== '' ? $voce : 'riga ' . ($i + 1), $e->forField('la data'));
                         } catch (\OpenPABootstrapItalia\Anac\InvalidVocabolarioException $e) {
                             // L'ordine delle righe viene dal motore di ricerca, non e' quello della tabella: si indica la voce, non il numero.
                             $voce = trim((string)($raw['denominazione'] ?? $raw['numero'] ?? $raw['riferimento'] ?? ''));
@@ -800,6 +826,10 @@ function publishArt12AttiGenerali(eZCLI $cli, array $schemaBindings)
             }
             $blocchi[$key] = $rows;
             $publishCsv($identifier, $S::$csvMethod($rows), !empty($rows));
+            if (!$excludedRows->isEmpty()) {
+                $cli->warning("anac_export: schema {$identifier}: " . $excludedRows->message());
+                (new \OpenPABootstrapItalia\Anac\ExportErrorTracker($identifier))->recordError($excludedRows->message(), $anchorObject);
+            }
         } catch (\Exception $e) {
             $fail($identifier, $e);
         }
@@ -1019,6 +1049,11 @@ function publishArt20(eZCLI $cli, array $schemaBindings)
         $cli->notice("anac_export: schema {$premiIdentifier} ok, ultima modifica {$premiTracking['dataUltimaModifica']}");
         $succeeded[] = $premiIdentifier;
         (new \OpenPABootstrapItalia\Anac\ExportErrorTracker($premiIdentifier))->clear($premiRootObject);
+        $premiEsclusi = $serializer->messaggioRigheEscluse('premi');
+        if ($premiEsclusi !== null) {
+            $cli->warning("anac_export: schema {$premiIdentifier}: {$premiEsclusi}");
+            (new \OpenPABootstrapItalia\Anac\ExportErrorTracker($premiIdentifier))->recordError($premiEsclusi, $premiRootObject);
+        }
 
         // Il JSON resta sotto 'art.20'. L'hash e' calcolato sul CSV, come
         // prima del cambio, cosi' il tracking esistente di 'art.20' non
@@ -1090,6 +1125,15 @@ function publishArt20(eZCLI $cli, array $schemaBindings)
             $cli->notice("anac_export: schema {$co2Identifier} ok, ultima modifica {$co2Tracking['dataUltimaModifica']}");
             $succeeded[] = $co2Identifier;
             (new \OpenPABootstrapItalia\Anac\ExportErrorTracker($co2Identifier))->clear($datiRootObject);
+        }
+
+        // Righe dei dati relativi ai premi con l'anno non valido: il banner va sui file CSV della tipologia
+        $datiEsclusi = $serializer->messaggioRigheEscluse('dati');
+        if ($datiEsclusi !== null) {
+            $cli->warning("anac_export: schema {$dirigIdentifier}: {$datiEsclusi}");
+            foreach ([$dirigIdentifier, \OpenPABootstrapItalia\Anac\Serializer\Art20Serializer::SCHEMA_IDENTIFIER_CSV_NON_DIRIG] as $datiIdentifier) {
+                (new \OpenPABootstrapItalia\Anac\ExportErrorTracker($datiIdentifier))->recordError($datiEsclusi, $datiRootObject);
+            }
         }
     } catch (\Exception $e) {
         eZDebug::writeError($e->getMessage(), 'anac_export.php: art.20');
@@ -1329,6 +1373,11 @@ function publishArt29(eZCLI $cli, array $schemaBindings)
             $prevTracking = $prevPublisher->publishSingle($serializer->toCsvPreventivo(), 'csv');
             $cli->notice("anac_export: schema {$prevIdentifier} ok, ultima modifica {$prevTracking['dataUltimaModifica']}");
             (new \OpenPABootstrapItalia\Anac\ExportErrorTracker($prevIdentifier))->clear($anchorObject);
+            $righePrevEscluse = $serializer->messaggioRigheEscluse('preventivo');
+            if ($righePrevEscluse !== null) {
+                $cli->warning("anac_export: schema {$prevIdentifier}: {$righePrevEscluse}");
+                (new \OpenPABootstrapItalia\Anac\ExportErrorTracker($prevIdentifier))->recordError($righePrevEscluse, $anchorObject);
+            }
         } catch (\Exception $e) {
             eZDebug::writeError($e->getMessage(), 'anac_export.php: art.29-PA-prev');
             $cli->error('anac_export: schema art.29-PA-prev fallito: ' . $e->getMessage());
@@ -1343,10 +1392,121 @@ function publishArt29(eZCLI $cli, array $schemaBindings)
             $consTracking = $consPublisher->publishSingle($serializer->toCsvConsuntivo(), 'csv');
             $cli->notice("anac_export: schema {$consIdentifier} ok, ultima modifica {$consTracking['dataUltimaModifica']}");
             (new \OpenPABootstrapItalia\Anac\ExportErrorTracker($consIdentifier))->clear($anchorObject);
+            $righeConsEscluse = $serializer->messaggioRigheEscluse('consuntivo');
+            if ($righeConsEscluse !== null) {
+                $cli->warning("anac_export: schema {$consIdentifier}: {$righeConsEscluse}");
+                (new \OpenPABootstrapItalia\Anac\ExportErrorTracker($consIdentifier))->recordError($righeConsEscluse, $anchorObject);
+            }
         } catch (\Exception $e) {
             eZDebug::writeError($e->getMessage(), 'anac_export.php: art.29-PA-cons');
             $cli->error('anac_export: schema art.29-PA-cons fallito: ' . $e->getMessage());
             recordAnacExportError($cli, $e, \OpenPABootstrapItalia\Anac\Serializer\Art29Serializer::SCHEMA_IDENTIFIER_PA_CONS, $anchorObject);
+        }
+    }
+}
+
+/**
+ * art. 39 - Pianificazione e governo del territorio (cms#531), solo C1. Due sorgenti (dataset "Atti di governo del
+ * territorio" e contenuti `urban_variant`), tre identificativi: `art.39-piani` (CSV), `art.39-varianti` (CSV),
+ * `art.39` (JSON con entrambi i blocchi) - vedi Art39Serializer, docblock di classe.
+ *
+ * Schema opzionale: se ne' il dataset ne' la classe `urban_variant` esistono (modulo
+ * trasparenza-additional-anac-schemes non installato) non si fa niente. Un file si scrive solo se ha dati (lo
+ * schema ha minItems: 1 su entrambi i blocchi). Righe del dataset e varianti con problemi non entrano nei file e
+ * sono segnalate nel banner errori ai redattori (le altre si pubblicano comunque).
+ */
+function publishArt39(eZCLI $cli, array $schemaBindings)
+{
+    $serializerClass = \OpenPABootstrapItalia\Anac\Serializer\Art39Serializer::class;
+    $attiObject = eZContentObject::fetchByRemoteID($serializerClass::DATASET_REMOTE_ID);
+    $hasVariantClass = eZContentClass::fetchByIdentifier($serializerClass::CLASS_VARIANT) instanceof eZContentClass;
+    if (!$attiObject instanceof eZContentObject && !$hasVariantClass) {
+        return;
+    }
+
+    $attiAttribute = null;
+    if ($attiObject instanceof eZContentObject && isDatasetHiddenSoSkip($cli, $attiObject, 'art.39-piani')) {
+        $attiObject = null;
+    }
+    if ($attiObject instanceof eZContentObject) {
+        $attiDataMap = $attiObject->fetchDataMap(false, SchemaPubblicazioneLookup::EXPORT_LANGUAGE);
+        $attiAttribute = $attiDataMap['csv_resource'] ?? null;
+        if ($attiAttribute === null) {
+            $cli->error('anac_export: attributo csv_resource non trovato sul dataset Atti di governo del territorio, schema art.39-piani saltato');
+        }
+    }
+
+    $serializer = new $serializerClass($attiAttribute);
+
+    $identifiers = [
+        $serializerClass::SCHEMA_IDENTIFIER_PIANI,
+        $serializerClass::SCHEMA_IDENTIFIER_VARIANTI,
+        $serializerClass::SCHEMA_IDENTIFIER_JSON,
+    ];
+    // Pagina che espone ciascuno schema (binding), altrimenti il dataset (non adesione: l'export si ancora al
+    // nodo del dataset, stesso principio di art.29). Senza pagina ne' dataset non c'e' un nodo dove pubblicare.
+    $rootObjects = [];
+    foreach ($identifiers as $identifier) {
+        $page = isset($schemaBindings[$identifier]) ? $schemaBindings[$identifier] : null;
+        $rootObjects[$identifier] = $page instanceof eZContentObject ? $page : $attiObject;
+    }
+
+    $report = function ($identifier, array $errors) use ($cli, $rootObjects) {
+        $root = $rootObjects[$identifier];
+        if (!$root instanceof eZContentObject) {
+            return;
+        }
+        $tracker = new \OpenPABootstrapItalia\Anac\ExportErrorTracker($identifier);
+        if (empty($errors)) {
+            $tracker->clear($root);
+
+            return;
+        }
+        $message = implode(' | ', $errors);
+        $cli->warning("anac_export: schema {$identifier}: {$message}");
+        $tracker->recordError($message, $root);
+    };
+
+    try {
+        $atti = $serializer->fetchAtti();
+        $varianti = $serializer->fetchVarianti();
+        $erroriAtti = $serializer->getErrors('atti');
+        $erroriVarianti = $serializer->getErrors('varianti');
+
+        $pianiId = $serializerClass::SCHEMA_IDENTIFIER_PIANI;
+        if (!empty($atti) && $rootObjects[$pianiId] instanceof eZContentObject) {
+            $publisher = new \OpenPABootstrapItalia\Anac\ExportPublisher($pianiId, $rootObjects[$pianiId]->attribute('main_node')->attribute('node_id'));
+            $tracking = $publisher->publishSingle($serializer->toCsvPiani(), 'csv');
+            $cli->notice("anac_export: schema {$pianiId} ok, ultima modifica {$tracking['dataUltimaModifica']}");
+        }
+        $report($pianiId, $erroriAtti);
+
+        $variantiId = $serializerClass::SCHEMA_IDENTIFIER_VARIANTI;
+        if (!empty($varianti) && $rootObjects[$variantiId] instanceof eZContentObject) {
+            $publisher = new \OpenPABootstrapItalia\Anac\ExportPublisher($variantiId, $rootObjects[$variantiId]->attribute('main_node')->attribute('node_id'));
+            $tracking = $publisher->publishSingle($serializer->toCsvVarianti(), 'csv');
+            $cli->notice("anac_export: schema {$variantiId} ok, ultima modifica {$tracking['dataUltimaModifica']}");
+        }
+        $report($variantiId, $erroriVarianti);
+
+        $jsonId = $serializerClass::SCHEMA_IDENTIFIER_JSON;
+        if ((!empty($atti) || !empty($varianti)) && $rootObjects[$jsonId] instanceof eZContentObject) {
+            $publisher = new \OpenPABootstrapItalia\Anac\ExportPublisher($jsonId, $rootObjects[$jsonId]->attribute('main_node')->attribute('node_id'));
+            $tracking = $publisher->publishWithDates(
+                json_encode(['atti' => $atti, 'varianti' => $varianti]),
+                function ($first, $last) use ($serializer) {
+                    return $serializer->toJson($first, $last);
+                },
+                'json'
+            );
+            $cli->notice("anac_export: schema {$jsonId} ok, ultima modifica {$tracking['dataUltimaModifica']}");
+        }
+        $report($jsonId, array_merge($erroriAtti, $erroriVarianti));
+    } catch (\Exception $e) {
+        eZDebug::writeError($e->getMessage(), 'anac_export.php: art.39');
+        $cli->error('anac_export: schema art.39 fallito: ' . $e->getMessage());
+        foreach ($identifiers as $identifier) {
+            recordAnacExportError($cli, $e, $identifier, $rootObjects[$identifier] instanceof eZContentObject ? $rootObjects[$identifier] : null);
         }
     }
 }
@@ -1547,111 +1707,5 @@ function publishArt42(eZCLI $cli, array $schemaBindings)
         eZDebug::writeError($e->getMessage(), "anac_export.php: {$identifier}");
         $cli->error("anac_export: schema {$identifier} fallito: " . $e->getMessage());
         recordAnacExportError($cli, $e, $identifier, $anchorObject);
-    }
-}
-
-/**
- * art. 39 - Pianificazione e governo del territorio (cms#531), solo C1. Due sorgenti (dataset "Atti di governo del
- * territorio" e contenuti `urban_variant`), tre identificativi: `art.39-piani` (CSV), `art.39-varianti` (CSV),
- * `art.39` (JSON con entrambi i blocchi) - vedi Art39Serializer, docblock di classe.
- *
- * Schema opzionale: se ne' il dataset ne' la classe `urban_variant` esistono (modulo
- * trasparenza-additional-anac-schemes non installato) non si fa niente. Un file si scrive solo se ha dati (lo
- * schema ha minItems: 1 su entrambi i blocchi). Righe del dataset e varianti con problemi non entrano nei file e
- * sono segnalate nel banner errori ai redattori (le altre si pubblicano comunque).
- */
-function publishArt39(eZCLI $cli, array $schemaBindings)
-{
-    $serializerClass = \OpenPABootstrapItalia\Anac\Serializer\Art39Serializer::class;
-    $attiObject = eZContentObject::fetchByRemoteID($serializerClass::DATASET_REMOTE_ID);
-    $hasVariantClass = eZContentClass::fetchByIdentifier($serializerClass::CLASS_VARIANT) instanceof eZContentClass;
-    if (!$attiObject instanceof eZContentObject && !$hasVariantClass) {
-        return;
-    }
-
-    $attiAttribute = null;
-    if ($attiObject instanceof eZContentObject && isDatasetHiddenSoSkip($cli, $attiObject, 'art.39-piani')) {
-        $attiObject = null;
-    }
-    if ($attiObject instanceof eZContentObject) {
-        $attiDataMap = $attiObject->fetchDataMap(false, SchemaPubblicazioneLookup::EXPORT_LANGUAGE);
-        $attiAttribute = $attiDataMap['csv_resource'] ?? null;
-        if ($attiAttribute === null) {
-            $cli->error('anac_export: attributo csv_resource non trovato sul dataset Atti di governo del territorio, schema art.39-piani saltato');
-        }
-    }
-
-    $serializer = new $serializerClass($attiAttribute);
-
-    $identifiers = [
-        $serializerClass::SCHEMA_IDENTIFIER_PIANI,
-        $serializerClass::SCHEMA_IDENTIFIER_VARIANTI,
-        $serializerClass::SCHEMA_IDENTIFIER_JSON,
-    ];
-    // Pagina che espone ciascuno schema (binding), altrimenti il dataset (non adesione: l'export si ancora al
-    // nodo del dataset, stesso principio di art.29). Senza pagina ne' dataset non c'e' un nodo dove pubblicare.
-    $rootObjects = [];
-    foreach ($identifiers as $identifier) {
-        $page = isset($schemaBindings[$identifier]) ? $schemaBindings[$identifier] : null;
-        $rootObjects[$identifier] = $page instanceof eZContentObject ? $page : $attiObject;
-    }
-
-    $report = function ($identifier, array $errors) use ($cli, $rootObjects) {
-        $root = $rootObjects[$identifier];
-        if (!$root instanceof eZContentObject) {
-            return;
-        }
-        $tracker = new \OpenPABootstrapItalia\Anac\ExportErrorTracker($identifier);
-        if (empty($errors)) {
-            $tracker->clear($root);
-
-            return;
-        }
-        $message = implode(' | ', $errors);
-        $cli->warning("anac_export: schema {$identifier}: {$message}");
-        $tracker->recordError($message, $root);
-    };
-
-    try {
-        $atti = $serializer->fetchAtti();
-        $varianti = $serializer->fetchVarianti();
-        $erroriAtti = $serializer->getErrors('atti');
-        $erroriVarianti = $serializer->getErrors('varianti');
-
-        $pianiId = $serializerClass::SCHEMA_IDENTIFIER_PIANI;
-        if (!empty($atti) && $rootObjects[$pianiId] instanceof eZContentObject) {
-            $publisher = new \OpenPABootstrapItalia\Anac\ExportPublisher($pianiId, $rootObjects[$pianiId]->attribute('main_node')->attribute('node_id'));
-            $tracking = $publisher->publishSingle($serializer->toCsvPiani(), 'csv');
-            $cli->notice("anac_export: schema {$pianiId} ok, ultima modifica {$tracking['dataUltimaModifica']}");
-        }
-        $report($pianiId, $erroriAtti);
-
-        $variantiId = $serializerClass::SCHEMA_IDENTIFIER_VARIANTI;
-        if (!empty($varianti) && $rootObjects[$variantiId] instanceof eZContentObject) {
-            $publisher = new \OpenPABootstrapItalia\Anac\ExportPublisher($variantiId, $rootObjects[$variantiId]->attribute('main_node')->attribute('node_id'));
-            $tracking = $publisher->publishSingle($serializer->toCsvVarianti(), 'csv');
-            $cli->notice("anac_export: schema {$variantiId} ok, ultima modifica {$tracking['dataUltimaModifica']}");
-        }
-        $report($variantiId, $erroriVarianti);
-
-        $jsonId = $serializerClass::SCHEMA_IDENTIFIER_JSON;
-        if ((!empty($atti) || !empty($varianti)) && $rootObjects[$jsonId] instanceof eZContentObject) {
-            $publisher = new \OpenPABootstrapItalia\Anac\ExportPublisher($jsonId, $rootObjects[$jsonId]->attribute('main_node')->attribute('node_id'));
-            $tracking = $publisher->publishWithDates(
-                json_encode(['atti' => $atti, 'varianti' => $varianti]),
-                function ($first, $last) use ($serializer) {
-                    return $serializer->toJson($first, $last);
-                },
-                'json'
-            );
-            $cli->notice("anac_export: schema {$jsonId} ok, ultima modifica {$tracking['dataUltimaModifica']}");
-        }
-        $report($jsonId, array_merge($erroriAtti, $erroriVarianti));
-    } catch (\Exception $e) {
-        eZDebug::writeError($e->getMessage(), 'anac_export.php: art.39');
-        $cli->error('anac_export: schema art.39 fallito: ' . $e->getMessage());
-        foreach ($identifiers as $identifier) {
-            recordAnacExportError($cli, $e, $identifier, $rootObjects[$identifier] instanceof eZContentObject ? $rootObjects[$identifier] : null);
-        }
     }
 }
