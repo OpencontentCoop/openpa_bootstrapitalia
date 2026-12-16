@@ -10,6 +10,7 @@ class InvalidDateException extends \Exception
 {
     const VUOTA = 'vuota';
     const FORMATO = 'formato';
+    const FORMATO_ANNO = 'formato_anno';
     const INESISTENTE = 'inesistente';
     const ANNO_MINIMO = 'anno_minimo';
 
@@ -71,6 +72,8 @@ class InvalidDateException extends \Exception
                 return 'non esiste nel calendario';
             case self::ANNO_MINIMO:
                 return 'è anteriore al ' . DateRules::ANNO_MINIMO . ' (minimo previsto dallo schema ANAC)';
+            case self::FORMATO_ANNO:
+                return 'non è un anno valido (servono quattro cifre, per esempio 2024)';
             default:
                 return 'non è scritto nel formato gg/mm/aaaa';
         }

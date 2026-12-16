@@ -6,8 +6,8 @@ namespace OpenPABootstrapItalia\Anac;
  * Righe di un dataset escluse da un export ANAC perche' hanno una data, un anno o un campo obbligatorio non
  * validi, e messaggio unico per il banner dei redattori.
  *
- * La stessa riga si segnala una volta sola anche se la leggono sia il CSV sia il JSON (chiave = ambito + etichetta;
- * tiene il primo motivo). L'ambito serve quando un serializer gestisce piu' dataset (art.32).
+ * La stessa riga si segnala una volta sola anche se la leggono sia il CSV sia il JSON (chiave = ambito + etichetta + motivo;
+ * righe con la stessa etichetta ma motivo diverso restano distinte). L'ambito serve quando un serializer gestisce piu' dataset (art.32).
  */
 class ExcludedRows
 {
@@ -29,7 +29,7 @@ class ExcludedRows
      * @param string $singular sostantivo al singolare, minuscolo (es. 'riga', 'provvedimento')
      * @param string $plural sostantivo al plurale (es. 'righe', 'provvedimenti')
      * @param bool $feminine genere del sostantivo, per concordare "pubblicata/o" e "visibile/i"
-     * @param bool $mergeSameLabel true (default): la stessa etichetta nello stesso ambito e' la stessa riga, serve
+     * @param bool $mergeSameLabel true (default): stessa etichetta, stesso motivo e stesso ambito = stessa riga, serve
      *        quando CSV e JSON rileggono il dataset e segnalano due volte la stessa riga. false: ogni add() e' una
      *        riga, per i serializer che leggono le righe una volta sola e possono avere due righe con la stessa etichetta
      */
@@ -48,7 +48,7 @@ class ExcludedRows
      */
     public function add($label, $reason, $scope = '')
     {
-        $key = $this->mergeSameLabel ? $scope . '|' . $label : count($this->rows);
+        $key = $this->mergeSameLabel ? $scope . '|' . $label . '|' . $reason : count($this->rows);
         if (!isset($this->rows[$key])) {
             $this->rows[$key] = ['scope' => $scope, 'label' => $label, 'reason' => $reason];
         }

@@ -78,7 +78,7 @@ check('anno con spazi', 2025, DateRules::parseAnno(' 2025 '));
 check('anno int', 2025, DateRules::parseAnno(2025));
 check('anno 2000', 2000, DateRules::parseAnno('2000'));
 check('anno 9999', 9999, DateRules::parseAnno('9999'));
-foreach (['' => 'vuota', '1999' => 'anno_minimo', '0' => 'formato', '-3' => 'formato', '20255' => 'formato', 'abc' => 'formato', '2025.0' => 'formato', '202' => 'formato', '2025a' => 'formato'] as $v => $reason) {
+foreach (['' => 'vuota', '1999' => 'anno_minimo', '0' => 'formato_anno', '-3' => 'formato_anno', '20255' => 'formato_anno', 'abc' => 'formato_anno', '2025.0' => 'formato_anno', '202' => 'formato_anno', '2025a' => 'formato_anno'] as $v => $reason) {
     $v = (string)$v;
     check("parseAnno('$v') lancia $reason", $reason, reasonOf(function () use ($v) { DateRules::parseAnno($v); }));
     check("tryParseAnno('$v') null", null, DateRules::tryParseAnno($v));
