@@ -43,9 +43,13 @@ check('dice che resta visibile', true, strpos($m, 'Resta visibile nella pagina.'
 $r->add('Delibera 12/2024', "la data di adozione '31/02/2025' non esiste nel calendario");
 check('duplicato CSV+JSON: count', 1, $r->count());
 
-// stessa etichetta con motivo diverso = stessa riga, tiene il primo motivo
+// stessa etichetta con motivo diverso = righe diverse (es. due atti con lo stesso oggetto e date sbagliate diverse)
 $r->add('Delibera 12/2024', 'altro motivo');
-check('stessa riga, altro motivo: count', 1, $r->count());
+check('stessa etichetta, altro motivo: count', 2, $r->count());
+$r->add('Delibera 12/2024', 'altro motivo');
+check('stessa etichetta e motivo ripetuti: count', 2, $r->count());
+$r = new ExcludedRows();
+$r->add('Delibera 12/2024', "la data di adozione '31/02/2025' non esiste nel calendario");
 
 $r->add('Delibera 13/2024', 'manca la data di adozione');
 $r->add('Delibera 14/2024', "l'anno '1999' è anteriore al 2000");

@@ -74,7 +74,7 @@ class DateRules
             throw new InvalidDateException(InvalidDateException::VUOTA, '');
         }
         if (!preg_match('/^\d{4}$/', $value)) {
-            throw new InvalidDateException(InvalidDateException::FORMATO, $value);
+            throw new InvalidDateException(InvalidDateException::FORMATO_ANNO, $value);
         }
         $anno = (int)$value;
         if ($anno < self::ANNO_MINIMO) {

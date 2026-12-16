@@ -101,7 +101,7 @@ $strano = new class([], [$atto('X1', 'abc'), $atto('X2', '20255'), $atto('X3', '
 check('anno non valido: resta solo la riga con anno 2024', 2, count(array_filter(explode("\n", $strano->toCsvAttiConcessione()))));
 $msgStrano = (string)$strano->messaggioRigheEscluse('atti');
 check('anno non valido: 2 righe escluse', true, strpos($msgStrano, '2 righe') === 0);
-check('anno non valido: motivo formato', true, strpos($msgStrano, "X1 (abc): l'anno 'abc' non è scritto") !== false);
+check('anno non valido: motivo formato', true, strpos($msgStrano, "X1 (abc): l'anno 'abc' non è un anno valido (servono quattro cifre") !== false);
 check('anno non valido: 20255 segnalato', true, strpos($msgStrano, 'X2 (20255)') !== false);
 
 $vuoto = new class([], [$atto('A', '1990')]) extends Art2627Serializer {
