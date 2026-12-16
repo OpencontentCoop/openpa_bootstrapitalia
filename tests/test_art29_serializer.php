@@ -12,6 +12,9 @@
  */
 
 require __DIR__ . '/../classes/anac/CsvLineBuilder.php';
+require __DIR__ . '/../classes/anac/InvalidDateException.php';
+require __DIR__ . '/../classes/anac/DateRules.php';
+require __DIR__ . '/../classes/anac/ExcludedRows.php';
 require __DIR__ . '/../classes/anac/Serializer/Art29Serializer.php';
 
 use OpenPABootstrapItalia\Anac\Serializer\Art29Serializer;
@@ -62,7 +65,7 @@ $mapCons->setAccessible(true);
 // su piu' campi), che non avrebbero rilevato uno scambio tra due colonne
 // con lo stesso valore.
 $datiPrev = [
-    'anno' => 'anno',
+    'anno' => '2025',
     'url_preventivo' => 'url_preventivo',
     'entrate_correnti' => 'entrate_correnti',
     'uscite_correnti' => 'uscite_correnti',
@@ -90,7 +93,7 @@ $rigaPrev = $mapPrev->invoke($serializer, $datiPrev);
 // dataset - coincide qui, ma il confronto e' sui valori attesi per
 // colonna, non un giro dell'array di input).
 check('mapRigaPreventivo() intero array nell\'ordine colonna per colonna', [
-    'anno', 'url_preventivo', 'entrate_correnti', 'uscite_correnti', 'differenza_c_d',
+    '2025', 'url_preventivo', 'entrate_correnti', 'uscite_correnti', 'differenza_c_d',
     'entrate_totali', 'uscite_totali', 'differenza_f_g', 'liq_crediti', 'liq_debiti',
     'differenza_i_j', 'cassa_crediti', 'cassa_debiti', 'differenza_l_m',
     'valore_produzione', 'costi_produzione', 'differenza_o_p', 'comp_positivi_reddito',
@@ -98,7 +101,7 @@ check('mapRigaPreventivo() intero array nell\'ordine colonna per colonna', [
 ], $rigaPrev);
 
 $datiCons = [
-    'anno' => 'anno',
+    'anno' => '2025',
     'url_bilancio' => 'url_bilancio',
     'entrate_correnti' => 'entrate_correnti',
     'uscite_correnti' => 'uscite_correnti',
@@ -128,7 +131,7 @@ $datiCons = [
 ];
 $rigaCons = $mapCons->invoke($serializer, $datiCons);
 check('mapRigaConsuntivo() intero array nell\'ordine colonna per colonna (incluse le 3 eccezioni url_bilancio/differenza_p_q/patrimonio_netto_u_v)', [
-    'anno', 'url_bilancio', 'entrate_correnti', 'uscite_correnti', 'differenza_c_d',
+    '2025', 'url_bilancio', 'entrate_correnti', 'uscite_correnti', 'differenza_c_d',
     'entrate_totali', 'uscite_totali', 'differenza_f_g', 'liq_crediti', 'liq_debiti',
     'differenza_i_j', 'cassa_crediti', 'cassa_debiti', 'differenza_l_m',
     'valore_produzione', 'costi_produzione', 'differenza_p_q', 'comp_positivi_reddito',

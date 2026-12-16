@@ -117,8 +117,67 @@ class Art4BisSerializer
         return $rows;
     }
 
+    /** @var array|null righe mappate (memo: CSV e JSON lavorano sullo stesso insieme) */
+    private $itemsMemo;
+
+    /** @var \OpenPABootstrapItalia\Anac\ExcludedRows|null */
+    private $excluded;
+
+    private function excluded()
+    {
+        if ($this->excluded === null) {
+            $this->excluded = new \OpenPABootstrapItalia\Anac\ExcludedRows();
+        }
+
+        return $this->excluded;
+    }
+
+    /**
+     * Righe mappate. Una riga con l'anno non valido (assente, testo, anteriore al 2000) non entra nei file e si
+     * segnala con messaggioRigheEscluse(); un importo o un valore fuori vocabolario fanno invece fallire lo schema.
+     *
+     * @return array[]
+     */
+    private function items()
+    {
+        if ($this->itemsMemo !== null) {
+            return $this->itemsMemo;
+        }
+
+        $items = [];
+        foreach ($this->fetchRows() as $raw) {
+            try {
+                $items[] = $this->mapItem($raw);
+            } catch (\OpenPABootstrapItalia\Anac\InvalidDateException $e) {
+                $beneficiario = trim((string)(isset($raw['beneficiario']) ? $raw['beneficiario'] : ''));
+                $trimestre = trim((string)(isset($raw['trimestre']) ? $raw['trimestre'] : ''));
+                $this->excluded()->add(
+                    ($beneficiario !== '' ? $beneficiario : 'senza beneficiario') . ($trimestre !== '' ? ", trimestre $trimestre" : ''),
+                    $e->forField("l'anno")
+                );
+            }
+        }
+
+        return $this->itemsMemo = $items;
+    }
+
+    /**
+     * Messaggio per il banner del redattore (righe con l'anno non valido, escluse dai file), null se non ce ne sono.
+     */
+    public function messaggioRigheEscluse()
+    {
+        $this->items();
+
+        return $this->excluded()->message();
+    }
+
+    /**
+     * @throws \OpenPABootstrapItalia\Anac\InvalidDateException anno non valido: la riga si esclude (vedi items())
+     */
     public function mapItem(array $data)
     {
+        // prima l'anno: una riga con l'anno non valido si esclude, anche se ha altri problemi
+        $anno = \OpenPABootstrapItalia\Anac\DateRules::parseAnno(isset($data['anno']) ? $data['anno'] : '');
         $categoria = $this->normalizeCategoria($data['categoria_di_spesa']);
 
         try {
@@ -135,7 +194,7 @@ class Art4BisSerializer
         }
 
         return [
-            'anno' => (int)$data['anno'],
+            'anno' => $anno,
             'trimestre' => (int)$data['trimestre'],
             'categoria' => $categoria,
             'tipologia' => $this->normalizeTipologia($data['tipologia_di_spesa'], $categoria),
@@ -214,8 +273,8 @@ class Art4BisSerializer
     {
         $lines = [\OpenPABootstrapItalia\Anac\CsvLineBuilder::line($this->getCsvHeaders())];
 
-        foreach ($this->fetchRows() as $raw) {
-            $lines[] = \OpenPABootstrapItalia\Anac\CsvLineBuilder::line($this->mapToCsvRow($this->mapItem($raw)));
+        foreach ($this->items() as $item) {
+            $lines[] = \OpenPABootstrapItalia\Anac\CsvLineBuilder::line($this->mapToCsvRow($item));
         }
 
         return implode("\n", $lines) . "\n";
@@ -229,10 +288,10 @@ class Art4BisSerializer
      */
     public function toJson($dataPrimaPubblicazione, $dataUltimaModifica)
     {
-        $rows = $this->fetchRows();
-        if (empty($rows)) {
+        $items = $this->items();
+        if (empty($items)) {
             throw new \OpenPABootstrapItalia\Anac\EmptyExportException(
-                "Il dataset 'Dati sui pagamenti' non ha righe: lo schema ANAC richiede datiSuiPagamenti non vuoto, export art.4-bis bloccato"
+                "Il dataset 'Dati sui pagamenti' non ha righe pubblicabili: lo schema ANAC richiede datiSuiPagamenti non vuoto, export art.4-bis bloccato"
             );
         }
 
@@ -240,9 +299,7 @@ class Art4BisSerializer
             '$schema' => self::SCHEMA_URL,
             'intestazione' => $this->getIntestazione($dataPrimaPubblicazione, $dataUltimaModifica),
             'datiSuiPagamenti' => array_map(
-                function ($raw) {
-                    $item = $this->mapItem($raw);
-
+                function ($item) {
                     return [
                         'anno' => $item['anno'],
                         'trimestre' => $item['trimestre'],
@@ -252,7 +309,7 @@ class Art4BisSerializer
                         'beneficiario' => $item['beneficiario'],
                     ];
                 },
-                $rows
+                $items
             ),
         ];
 

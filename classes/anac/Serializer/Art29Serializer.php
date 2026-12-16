@@ -85,11 +85,12 @@ class Art29Serializer
      * (non derivati per analogia) - vedi il design doc, Appendice.
      *
      * @return string[] 21 colonne, stesso ordine dell'intestazione di toCsvPreventivo()
+     * @throws \OpenPABootstrapItalia\Anac\InvalidDateException anno non valido: la riga si esclude
      */
     private function mapRigaPreventivo(array $data)
     {
         return [
-            trim((string)$data['anno']),
+            (string)\OpenPABootstrapItalia\Anac\DateRules::parseAnno(isset($data['anno']) ? $data['anno'] : ''),
             trim((string)$data['url_preventivo']),
             trim((string)$data['entrate_correnti']),
             trim((string)$data['uscite_correnti']),
@@ -121,11 +122,12 @@ class Art29Serializer
      * `patrimonio_netto_u_v` -> colonna "PATRIMONIO_NETTO (U-V)".
      *
      * @return string[] 27 colonne, stesso ordine dell'intestazione di toCsvConsuntivo()
+     * @throws \OpenPABootstrapItalia\Anac\InvalidDateException anno non valido: la riga si esclude
      */
     private function mapRigaConsuntivo(array $data)
     {
         return [
-            trim((string)$data['anno']),
+            (string)\OpenPABootstrapItalia\Anac\DateRules::parseAnno(isset($data['anno']) ? $data['anno'] : ''),
             trim((string)$data['url_bilancio']),
             trim((string)$data['entrate_correnti']),
             trim((string)$data['uscite_correnti']),
@@ -155,6 +157,43 @@ class Art29Serializer
         ];
     }
 
+    /** @var \OpenPABootstrapItalia\Anac\ExcludedRows|null righe escluse, con ambito = 'preventivo' | 'consuntivo' */
+    private $excluded;
+
+    private function excluded()
+    {
+        if ($this->excluded === null) {
+            $this->excluded = new \OpenPABootstrapItalia\Anac\ExcludedRows();
+        }
+
+        return $this->excluded;
+    }
+
+    /**
+     * Come il redattore riconosce la riga: il link al documento, altrimenti l'anno scritto.
+     */
+    private function etichettaRiga(array $data, $campoUrl)
+    {
+        $url = trim((string)(isset($data[$campoUrl]) ? $data[$campoUrl] : ''));
+        if ($url !== '') {
+            return $url;
+        }
+        $anno = trim((string)(isset($data['anno']) ? $data['anno'] : ''));
+
+        return $anno !== '' ? 'anno ' . $anno : 'riga senza anno';
+    }
+
+    /**
+     * Messaggio per il banner del redattore (righe con l'anno non valido, escluse dal CSV), null se non ce ne sono.
+     * Valorizzato dopo toCsvPreventivo()/toCsvConsuntivo().
+     *
+     * @param string $scope 'preventivo' | 'consuntivo'
+     */
+    public function messaggioRigheEscluse($scope)
+    {
+        return $this->excluded()->message($scope);
+    }
+
     /**
      * @return string sempre valorizzato con la costante di questo profilo
      *         (C1) - non dipende da nessun dataset, una sola riga di dato.
@@ -178,7 +217,11 @@ class Art29Serializer
         ])];
 
         foreach ($this->fetchRighePreventivo() as $data) {
-            $lines[] = \OpenPABootstrapItalia\Anac\CsvLineBuilder::line($this->mapRigaPreventivo($data));
+            try {
+                $lines[] = \OpenPABootstrapItalia\Anac\CsvLineBuilder::line($this->mapRigaPreventivo($data));
+            } catch (\OpenPABootstrapItalia\Anac\InvalidDateException $e) {
+                $this->excluded()->add($this->etichettaRiga($data, 'url_preventivo'), $e->forField("l'anno"), 'preventivo');
+            }
         }
 
         return implode("\n", $lines) . "\n";
@@ -197,7 +240,11 @@ class Art29Serializer
         ])];
 
         foreach ($this->fetchRigheConsuntivo() as $data) {
-            $lines[] = \OpenPABootstrapItalia\Anac\CsvLineBuilder::line($this->mapRigaConsuntivo($data));
+            try {
+                $lines[] = \OpenPABootstrapItalia\Anac\CsvLineBuilder::line($this->mapRigaConsuntivo($data));
+            } catch (\OpenPABootstrapItalia\Anac\InvalidDateException $e) {
+                $this->excluded()->add($this->etichettaRiga($data, 'url_bilancio'), $e->forField("l'anno"), 'consuntivo');
+            }
         }
 
         return implode("\n", $lines) . "\n";

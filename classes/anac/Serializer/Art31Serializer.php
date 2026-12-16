@@ -91,6 +91,12 @@ class Art31Serializer
      * Organi di revisione (es. il rendering live, PageArt31DocumentiProvider)
      * non deve risolvere/passare un attributo che non gli serve.
      */
+    /** @var array|null rilievi mappati (memo per CSV e JSON) */
+    private $rilieviMappati;
+
+    /** @var \OpenPABootstrapItalia\Anac\ExcludedRows|null */
+    private $excluded;
+
     public function __construct(\eZContentObjectAttribute $corteDeiContiAttribute = null, array $amministrazione = null)
     {
         $this->corteDeiContiAttribute = $corteDeiContiAttribute;
@@ -342,24 +348,55 @@ class Art31Serializer
     public function mapRilievo(array $data)
     {
         return [
-            'dataPubblicazione' => $this->normalizeData($data['data_di_pubblicazione']),
+            'dataPubblicazione' => \OpenPABootstrapItalia\Anac\DateRules::parseData(isset($data['data_di_pubblicazione']) ? $data['data_di_pubblicazione'] : ''),
             'oggetto' => $this->normalizeOggetto($data['oggetto']),
             'documento' => trim($data['documento']),
         ];
     }
 
     /**
-     * Il campo dataset e' di tipo "date" (date_format DD/MM/YYYY): accetta
-     * sia una stringa gia' nel formato giusto sia un timestamp numerico, per
-     * non assumere quale delle due forme restituisca getData() in tutti i casi.
+     * Rilievi mappati, calcolati una sola volta (CSV e JSON lavorano sullo stesso insieme). Un rilievo con la data di
+     * pubblicazione non valida (DateRules) non entra nei file e si segnala con messaggioRigheEscluse(); un oggetto
+     * fuori vocabolario fa invece fallire lo schema.
+     *
+     * @return array[]
      */
-    private function normalizeData($raw)
+    private function rilievi()
     {
-        if (is_numeric($raw) && (int)$raw > 0) {
-            return date('d/m/Y', (int)$raw);
+        if ($this->rilieviMappati !== null) {
+            return $this->rilieviMappati;
         }
 
-        return trim((string)$raw);
+        $mappati = [];
+        foreach ($this->fetchRilieviGrezzi() as $raw) {
+            try {
+                $mappati[] = $this->mapRilievo($raw);
+            } catch (\OpenPABootstrapItalia\Anac\InvalidDateException $e) {
+                $oggetto = trim((string)(isset($raw['oggetto']) ? $raw['oggetto'] : ''));
+                $this->excluded()->add($oggetto !== '' ? $oggetto : 'senza oggetto', $e->forField('la data di pubblicazione'));
+            }
+        }
+
+        return $this->rilieviMappati = $mappati;
+    }
+
+    /**
+     * Messaggio per il banner del redattore, null se non ci sono rilievi esclusi.
+     */
+    public function messaggioRigheEscluse()
+    {
+        $this->rilievi();
+
+        return $this->excluded()->message();
+    }
+
+    private function excluded()
+    {
+        if ($this->excluded === null) {
+            $this->excluded = new \OpenPABootstrapItalia\Anac\ExcludedRows('voce', 'voci');
+        }
+
+        return $this->excluded;
     }
 
     /**
@@ -392,8 +429,7 @@ class Art31Serializer
     {
         $lines = [\OpenPABootstrapItalia\Anac\CsvLineBuilder::line(['DATA_PUBBLICAZIONE', 'OGGETTO', 'DOCUMENTO'])];
 
-        foreach ($this->fetchRilieviGrezzi() as $raw) {
-            $item = $this->mapRilievo($raw);
+        foreach ($this->rilievi() as $item) {
             $lines[] = \OpenPABootstrapItalia\Anac\CsvLineBuilder::line([$item['dataPubblicazione'], $item['oggetto'], $item['documento']]);
         }
 
@@ -405,15 +441,13 @@ class Art31Serializer
      */
     public function getRilieviCorteDeiConti()
     {
-        $rilievi = array_map(function ($raw) {
-            $item = $this->mapRilievo($raw);
-
+        $rilievi = array_map(function ($item) {
             return [
                 'dataPubblicazione' => $item['dataPubblicazione'],
                 'oggetto' => $item['oggetto'],
                 'documento' => $item['documento'],
             ];
-        }, $this->fetchRilieviGrezzi());
+        }, $this->rilievi());
 
         return empty($rilievi) ? null : $rilievi;
     }

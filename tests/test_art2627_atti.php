@@ -6,6 +6,9 @@
  */
 
 require __DIR__ . '/../classes/anac/CsvLineBuilder.php';
+require __DIR__ . '/../classes/anac/InvalidDateException.php';
+require __DIR__ . '/../classes/anac/DateRules.php';
+require __DIR__ . '/../classes/anac/ExcludedRows.php';
 require __DIR__ . '/../classes/anac/InvalidImportoException.php';
 require __DIR__ . '/../classes/anac/ImportoNormalizer.php';
 require __DIR__ . '/../classes/anac/InvalidTelefonoException.php';
