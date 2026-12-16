@@ -1,3 +1,17 @@
+<style>
+    @font-face {ldelim}
+        font-family: "Titillium Web";
+        font-style: normal;
+        font-weight: 400;
+        src: url("{'titillium-web-v10-latin-ext_latin-regular.woff2'|to_base64_font_data()}") format("woff2");
+    {rdelim}
+    @font-face {ldelim}
+        font-family: "Titillium Web";
+        font-style: normal;
+        font-weight: 700;
+        src: url("{'titillium-web-v10-latin-ext_latin-700.woff2'|to_base64_font_data()}") format("woff2");
+    {rdelim}
+</style>
 {literal}
   <style>
       @page {
@@ -69,8 +83,17 @@
           background-color: #f2f2f2;
       }
 
-      td {
-          padding:10px
+      td, th {
+          padding:10px;
+          text-align: left;
+          font-weight: normal;
+          vertical-align: top;
+      }
+
+      .site-name {
+          font-size: 13pt;
+          font-weight: bold;
+          margin: 0 0 3pt;
       }
 
       ul, ol, dl {
