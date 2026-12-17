@@ -27,6 +27,7 @@ PolicyOmitList[]=service-worker.js
 PolicyOmitList[]=favicon
 PolicyOmitList[]=image/inefficiency
 PolicyOmitList[]=pagamento
+PolicyOmitList[]=compila
 PolicyOmitList[]=bootstrapitalia/iframe
 PolicyOmitList[]=area_personale
 PolicyOmitList[]=statistiche
