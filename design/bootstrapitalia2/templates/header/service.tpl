@@ -54,6 +54,7 @@
         {/if}
         {set $lang_selector = $lang_selector|append(hash(
             'is_current', cond($siteaccess|eq( $access_type.name ), true(), false()),
+            'siteaccess', $siteaccess,
             'lang', $lang,
             'href', $uri|lang_selector_url( $siteaccess )
         ))}
@@ -150,7 +151,7 @@
                                                         <a href="{if $lang_selector_item.is_current}#{else}{$lang_selector_item.href}{/if}"
                                                            {if $lang_selector_item.is_current|not()}data-switch_locale="{$lang_selector_item.lang.locale}"{/if}
                                                            class="dropdown-item list-item">
-                                                            <span lang="{fetch(content, locale, hash(locale_code, $lang_selector_item.lang.locale)).http_locale_code|explode('-')[0]}">
+                                                            <span lang="{http_locale_code($lang_selector_item.siteaccess)|explode('-')[0]}">
                                                                 {$lang_selector_item.lang.text|wash|upcase}
                                                                 {if $lang_selector_item.is_current}<span class="visually-hidden">{'selected'|i18n('bootstrapitalia/header')}</span>{/if}
                                                             </span>
