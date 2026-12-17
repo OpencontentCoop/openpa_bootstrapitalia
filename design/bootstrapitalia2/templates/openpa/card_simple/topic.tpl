@@ -3,7 +3,7 @@
         <div class="card-body">
             <a href="{$openpa.content_link.full_link}#page-content"
                data-eurovoc="{$node|attribute('eu').data_text|wash()}"
-               data-element="{$openpa.data_element.value|wash()}" class="text-decoration-none">
+               data-element="{$openpa.data_element.value|wash()}" class="d-block text-decoration-none">
                 <h3 class="card-title title-xlarge">
                     {$node.name|wash()}
                     {include uri='design:parts/card_title_suffix.tpl'}

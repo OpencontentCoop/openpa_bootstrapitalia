@@ -70,7 +70,7 @@
                 <a href="{'/feed/list'}"
                   target="_blank"
                   rel="noopener noreferrer">
-                    {display_icon('it-rss', 'svg', 'icon icon-sm align-top', 'RSS')}
+                    {display_icon('it-rss', 'svg', 'icon icon-sm align-top')}
                     <span class="visually-hidden">RSS</span>
                 </a>
             </li>
