@@ -8,14 +8,15 @@
    {if and($only_logo, openpaini('GeneralSettings','tag_line', false()))} class="d-block{if openpaini('GeneralSettings','LogoAlignLeft','disabled')|ne('enabled')} text-center{/if}"{/if}>
     {if $pagedata.header.logo.url}
         <img class="icon{if $colorize_logo} colorize{/if}"
-          alt="Logo {if $placed_in_footer}footer {/if}{if $only_logo}{ezini('SiteSettings','SiteName')}{/if}"
+          alt="{if $only_logo}Logo {if $placed_in_footer}footer {/if}{ezini('SiteSettings','SiteName')}{/if}"
           src="{render_image($pagedata.header.logo.url|ezroot(no,full)).src}"
           style="width: auto !important;" />
     {/if}
     {* logo aggiuntivo opzionale: attributo "sticky_logo" (ezimage) della homepage, mostrato solo nella barra sticky al posto del logo principale *}
     {if $has_sticky_logo}
         <img class="icon sticky-extra-logo"
-          alt="Logo {ezini('SiteSettings','SiteName')}"
+          alt=""
+          role="presentation"
           src="{render_image($pagedata.homepage|attribute('sticky_logo').content['header_logo'].full_path|ezroot(no,full)).src}"
           style="width: auto !important; display: none;" />
     {/if}

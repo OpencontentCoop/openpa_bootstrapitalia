@@ -81,7 +81,7 @@
                                 {foreach $main_contacts as $contact}
                                     <li>
                                         <a class="list-item" href="{$contact.href}" data-element="{$contact.element|wash()}">
-                                            {display_icon($contact.icon, 'svg', 'icon icon-primary icon-sm', $contact.label|wash())}<span>{$contact.label|wash()}</span>
+                                            {display_icon($contact.icon, 'svg', 'icon icon-primary icon-sm')}<span>{$contact.label|wash()}</span>
                                         </a>
                                     </li>
                                 {/foreach}
@@ -93,7 +93,7 @@
                                     {foreach $secondary_contacts as $contact}
                                         <li>
                                             <a class="list-item" href="{$contact.href}" data-element="{$contact.element|wash()}">
-                                                {display_icon($contact.icon, 'svg', 'icon icon-primary icon-sm', $contact.label|wash())}<span>{$contact.label|wash()}</span>
+                                                {display_icon($contact.icon, 'svg', 'icon icon-primary icon-sm')}<span>{$contact.label|wash()}</span>
                                             </a>
                                         </li>
                                     {/foreach}

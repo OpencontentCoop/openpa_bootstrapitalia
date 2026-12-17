@@ -12,7 +12,7 @@
                     </span>
                 </button>
             {else}
-                <a href="{$openpa.content_link.full_link}#page-content" data-element="{$openpa.data_element.value|wash()}" class="text-decoration-none">
+                <a href="{$openpa.content_link.full_link}#page-content" data-element="{$openpa.data_element.value|wash()}" class="d-block text-decoration-none">
                     <h3 class="card-title title-xlarge">
                         {$node.data_map.given_name.content|wash()} {$node.data_map.family_name.content|wash()}
                         {include uri='design:parts/card_title_suffix.tpl'}

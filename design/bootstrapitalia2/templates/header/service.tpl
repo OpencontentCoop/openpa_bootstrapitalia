@@ -105,7 +105,7 @@
                                   aria-expanded="false"
                                   aria-controls="service-menu">
                                     <span>{'Links'|i18n('openpa/footer')}</span>
-                                    {display_icon('it-expand', 'svg', 'icon', 'Expand menu')}
+                                    {display_icon('it-expand', 'svg', 'icon')}
                                 </a>
                                 <div class="link-list-wrapper collapse" id="service-menu">
                                     <ul class="link-list">
@@ -138,7 +138,7 @@
                               aria-haspopup="true">
                                 <span class="visually-hidden">{'Current language'|i18n('bootstrapitalia/header')}:</span>
                                 <span>{$current_language.text|wash|upcase}</span>
-                                {display_icon('it-expand', 'svg', 'icon', 'Expand menu')}
+                                {display_icon('it-expand', 'svg', 'icon')}
                             </button>
                             <div class="dropdown-menu">
                                 <div class="row">
