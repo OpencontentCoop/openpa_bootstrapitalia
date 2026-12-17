@@ -9,8 +9,10 @@
           src="{render_image($pagedata.header.logo.url|ezroot(no,full)).src}"
           style="width: auto !important; {if $logo_is_white}height:50px;{/if}"/>
     {/if}
+    {if $only_logo|not()}
     <div class="it-brand-text">
         <div class="it-brand-title">{ezini('SiteSettings','SiteName')}</div>
     </div>
+    {/if}
 </a>
 {undef $only_logo $colorize_logo $logo_is_white }
