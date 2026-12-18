@@ -1,30 +1,25 @@
-<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN"
-        "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
-<html xmlns="http://www.w3.org/1999/xhtml">
+<!DOCTYPE html>
+<html lang="it">
 <head>
-  <title></title>
-  <link href="https://fonts.googleapis.com/css2?family=Titillium+Web:ital,wght@0,300;0,400;0,600;0,700;1,200;1,400;1,600&display=swap"
-        rel="stylesheet">
+  <meta charset="utf-8">
+  <title>Relata di pubblicazione{if $object|has_attribute('name')} - {$object|attribute('name').content|wash()}{/if}</title>
     {include uri="design:relata/style.tpl"}
 </head>
 <body class="A4">
-<div id="header"></div>
-<div id="footer"></div>
-
 {def $homepage = fetch('openpa', 'homepage')
 $site_name = ezini('SiteSettings','SiteName')
 $contacts = openpapagedata().contacts}
 
 <p class="text-center">
     {if $homepage|has_attribute('stemma')}
-      <img src="{$homepage.data_map.stemma.content.medium.url|to_base64_image_data()}" alt="" width="150px"/>
+      <img src="{$homepage.data_map.stemma.content.medium.url|to_base64_image_data()}" alt="Stemma - {$site_name|wash()}" width="150px"/>
     {else}
-      <img src="{$homepage.data_map.logo.content.medium.url|to_base64_image_data()}" alt=""/>
+      <img src="{$homepage.data_map.logo.content.medium.url|to_base64_image_data()}" alt="Logo - {$site_name|wash()}"/>
     {/if}
 </p>
 
 <div class="text-center m-top">
-  <h3>{$site_name|wash()}</h3>
+  <p class="site-name">{$site_name|wash()}</p>
     {if is_set($contacts.indirizzo)}
       <p>{$contacts.indirizzo|wash()}</p>
     {/if}
@@ -54,50 +49,53 @@ $contacts = openpapagedata().contacts}
 
 <table style="width: 100%">
   <tr>
-    <td width="200px">N. pubblicazione</td>
-    <td>{if $object|has_attribute('has_code')}{$object|attribute('has_code').content|wash()}{/if}</td>
+    <th scope="row" width="200px">N. pubblicazione</th>
+    <td>{if $object|has_attribute('has_code')}{$object|attribute('has_code').content|wash()}{/if}&nbsp;</td>
   </tr>
   <tr>
-    <td>Ente</td>
-    <td>{$site_name|wash()}</td>
+    <th scope="row">Ente</th>
+    <td>{$site_name|wash()}&nbsp;</td>
   </tr>
   <tr>
-    <td>Prot./Repertorio</td>
+    <th scope="row">Prot./Repertorio</th>
     <td>
         {if $object|has_attribute('protocollo')}Prot N {$object|attribute('protocollo').content|wash()}
           {if $object|has_attribute('data_protocollazione')}del {$object|attribute('data_protocollazione').content.timestamp|l10n(shortdate)}{/if}
         {/if}
+        &nbsp;
     </td>
   </tr>
   <tr>
-    <td>Oggetto</td>
-    <td>{if $object|has_attribute('name')}{$object|attribute('name').content|wash()}{/if}</td>
+    <th scope="row">Oggetto</th>
+    <td>{if $object|has_attribute('name')}{$object|attribute('name').content|wash()}{/if}&nbsp;</td>
   </tr>
   <tr>
-    <td>Descrizione</td>
-    <td>{if $object|has_attribute('abstract')}{$object|attribute('abstract').content|wash()|nl2br}{/if}</td>
+    <th scope="row">Descrizione</th>
+    <td>{if $object|has_attribute('abstract')}{$object|attribute('abstract').content|wash()|nl2br}{/if}&nbsp;</td>
   </tr>
   <tr>
-    <td>Data pubblicazione</td>
+    <th scope="row">Data pubblicazione</th>
     <td>
         {if $object|has_attribute('publication_start_time')}Dal {$object|attribute('publication_start_time').content.timestamp|l10n(shortdate)}{/if}
         {if $object|has_attribute('publication_end_time')}al {$object|attribute('publication_end_time').content.timestamp|l10n(shortdate)}{/if}
+        &nbsp;
     </td>
   </tr>
   <tr>
-    <td>Fa parte di</td>
+    <th scope="row">Fa parte di</th>
     <td>
       {if $object|has_attribute('document_type')}
           {foreach $object|attribute('document_type').content.tags as $tag}{$tag.keyword|wash}{delimiter}, {/delimiter}{/foreach}
       {/if}
+      &nbsp;
     </td>
   </tr>
   <tr>
-    <td>Allegati</td>
+    <th scope="row">Allegati</th>
     <td>
       {def $attachments = array()}
       {if $object|has_attribute('file')}
-          {set $attachments = $attachments|append($attribute.content.original_filename|clean_filename()|wash( xhtml ))}
+          {set $attachments = $attachments|append($object|attribute('file').content.original_filename|clean_filename()|wash( xhtml ))}
       {/if}
       {if $object|has_attribute('attachments')}
         {foreach $object|attribute('attachments').content as $file}
@@ -116,7 +114,11 @@ $contacts = openpapagedata().contacts}
           {set $attachments = $attachments|append($row.columns[1]|wash())}
         {/foreach}
       {/if}
-      <ul style="margin:0;padding-left: 0;list-style: none;">{foreach $attachments as $attachment}<li>{$attachment}</li>{/foreach}</ul>
+      {if $attachments|count()}
+        <ul style="margin:0;padding-left: 0;list-style: none;">{foreach $attachments as $attachment}<li>{$attachment}</li>{/foreach}</ul>
+      {else}
+        &nbsp;
+      {/if}
     </td>
   </tr>
 </table>

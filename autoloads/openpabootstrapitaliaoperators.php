@@ -124,6 +124,7 @@ class OpenPABootstrapItaliaOperators
             'decode_html_entities',
             'http_locale_code',
             'to_base64_image_data',
+            'to_base64_font_data',
             'is_object_booking_configured',
             'decode_json',
             'encode_json',
@@ -434,6 +435,18 @@ class OpenPABootstrapItaliaOperators
                             __METHOD__
                         );
                         $operatorValue = [];
+                    }
+                }
+                break;
+
+            case 'to_base64_font_data':
+                // Incorpora nel documento un font Titillium Web dell'estensione (pdf generati senza accesso a internet)
+                $fontFile = (string)$operatorValue;
+                $operatorValue = false;
+                if (preg_match('/^titillium-web-[A-Za-z0-9_.-]+\.woff2$/', $fontFile)) {
+                    $fontPath = __DIR__ . '/../design/bootstrapitalia2/fonts/Titillium_Web/' . $fontFile;
+                    if (is_file($fontPath)) {
+                        $operatorValue = 'data:font/woff2;base64,' . base64_encode(file_get_contents($fontPath));
                     }
                 }
                 break;
