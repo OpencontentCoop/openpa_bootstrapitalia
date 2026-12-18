@@ -14,7 +14,7 @@
                     </span>
                 </button>
             {else}
-                <a href="{$openpa.content_link.full_link}" data-element="{$openpa.data_element.value|wash()}" class="text-decoration-none">
+                <a href="{$openpa.content_link.full_link}" data-element="{$openpa.data_element.value|wash()}" class="d-block text-decoration-none">
                     <h3 class="card-title t-primary">
                         {$node.name|wash()}
                         {include uri='design:parts/card_title_suffix.tpl'}

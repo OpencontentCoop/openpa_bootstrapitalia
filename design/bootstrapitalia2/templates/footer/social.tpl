@@ -69,7 +69,7 @@
         {if openpaini('GeneralSettings','ShowRssInSocialList', 'disabled')|eq('enabled')}
             <li class="list-inline-item mb-3">
                 <a href="{'/feed/list'}">
-                    {display_icon('it-rss', 'svg', 'icon icon-sm icon-white align-top', 'RSS')}
+                    {display_icon('it-rss', 'svg', 'icon icon-sm icon-white align-top')}
                     <span class="visually-hidden">RSS</span>
                 </a>
             </li>

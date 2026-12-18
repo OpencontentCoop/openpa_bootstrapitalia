@@ -105,7 +105,7 @@
                                   aria-expanded="false"
                                   aria-controls="service-menu">
                                     <span>{'Links'|i18n('openpa/footer')}</span>
-                                    {display_icon('it-expand', 'svg', 'icon', 'Expand menu')}
+                                    {display_icon('it-expand', 'svg', 'icon')}
                                 </a>
                                 <div class="link-list-wrapper collapse" id="service-menu">
                                     <ul class="link-list">
@@ -138,7 +138,7 @@
                               aria-haspopup="true">
                                 <span class="visually-hidden">{'Current language'|i18n('bootstrapitalia/header')}:</span>
                                 <span>{$current_language.text|wash|upcase}</span>
-                                {display_icon('it-expand', 'svg', 'icon', 'Expand menu')}
+                                {display_icon('it-expand', 'svg', 'icon')}
                             </button>
                             <div class="dropdown-menu">
                                 <div class="row">
@@ -150,7 +150,7 @@
                                                         <a href="{if $lang_selector_item.is_current}#{else}{$lang_selector_item.href}{/if}"
                                                            {if $lang_selector_item.is_current|not()}data-switch_locale="{$lang_selector_item.lang.locale}"{/if}
                                                            class="dropdown-item list-item">
-                                                            <span lang="{fetch(content, locale, hash(locale_code, $lang_selector_item.lang.locale)).http_locale_code|explode('-')[0]}">
+                                                            <span>
                                                                 {$lang_selector_item.lang.text|wash|upcase}
                                                                 {if $lang_selector_item.is_current}<span class="visually-hidden">{'selected'|i18n('bootstrapitalia/header')}</span>{/if}
                                                             </span>
