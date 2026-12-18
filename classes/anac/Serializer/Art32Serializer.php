@@ -21,9 +21,10 @@ namespace OpenPABootstrapItalia\Anac\Serializer;
  * 2xxx-9xxx), Url con pattern ^https?:// e format uri. Ogni toJson*() valida
  * l'output con JsonSchemaValidator prima di restituirlo.
  *
- * Righe con anno (o data sentenza) mancante o anteriore al 2000: escluse da
- * CSV e JSON e riportate in messaggioRigheEscluse() per il banner del
- * redattore, stesso principio di Art2627Serializer (cms#489).
+ * Righe con anno (o data sentenza) mancante, non valido o anteriore al 2000:
+ * escluse da CSV e JSON e riportate in messaggioRigheEscluse() per il banner
+ * del redattore. Le regole su date e anni sono quelle comuni a tutti gli
+ * schemi: vedi \OpenPABootstrapItalia\Anac\DateRules.
  */
 class Art32Serializer
 {
@@ -33,8 +34,6 @@ class Art32Serializer
     const SCHEMA_IDENTIFIER_CA = 'art.32-ca';
     const SCHEMA_URL = 'https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/art.32-v1.0.schema.json';
     const SCHEMA_FILENAME = 'art.32-v1.0.schema.json';
-
-    const ANNO_MINIMO = 2000;
 
     const DATASET_COSTI = 'costi';
     const DATASET_SERVIZI_IN_RETE = 'servizi_in_rete';
@@ -49,8 +48,8 @@ class Art32Serializer
     /** @var \eZContentObjectAttribute|null */
     private $classActionAttribute;
 
-    /** @var array dataset => [etichetta riga => true] */
-    private $righeEscluse = [];
+    /** @var \OpenPABootstrapItalia\Anac\ExcludedRows righe escluse, con ambito = dataset */
+    private $excluded;
 
     /**
      * Tutti nullable: i tre dataset sono installati indipendentemente,
@@ -65,6 +64,15 @@ class Art32Serializer
         $this->costiAttribute = $costiAttribute;
         $this->serviziInReteAttribute = $serviziInReteAttribute;
         $this->classActionAttribute = $classActionAttribute;
+    }
+
+    private function excluded()
+    {
+        if ($this->excluded === null) {
+            $this->excluded = new \OpenPABootstrapItalia\Anac\ExcludedRows();
+        }
+
+        return $this->excluded;
     }
 
     private function fetchRighe(\eZContentObjectAttribute $attribute = null)
@@ -105,7 +113,7 @@ class Art32Serializer
     }
 
     // ---------------------------------------------------------------
-    // Righe escluse (anno mancante o < 2000)
+    // Righe escluse (anno o data sentenza mancante, non valido o < 2000)
     // ---------------------------------------------------------------
 
     /**
@@ -125,24 +133,11 @@ class Art32Serializer
      */
     public function messaggioRigheEscluse($dataset)
     {
-        $righe = isset($this->righeEscluse[$dataset]) ? array_keys($this->righeEscluse[$dataset]) : [];
-        if (empty($righe)) {
-            return null;
-        }
-        $elenco = implode(', ', $righe);
-
-        return count($righe) === 1
-            ? "Una riga non e' stata pubblicata nell'export ANAC perche' ha un anno mancante o anteriore al " . self::ANNO_MINIMO . " (minimo previsto dallo schema ANAC): $elenco. Resta visibile nella pagina."
-            : count($righe) . " righe non sono state pubblicate nell'export ANAC perche' hanno un anno mancante o anteriore al " . self::ANNO_MINIMO . " (minimo previsto dallo schema ANAC): $elenco. Restano visibili nella pagina.";
-    }
-
-    private function escludi($dataset, $etichetta)
-    {
-        $this->righeEscluse[$dataset][$etichetta] = true;
+        return $this->excluded()->message($dataset);
     }
 
     /**
-     * Righe mappate e pubblicabili (anno presente e >= 2000), nell'ordine
+     * Righe mappate e pubblicabili (anno e date validi secondo DateRules), nell'ordine
      * restituito dal repository - NON ordinate: l'ordinamento serve solo al
      * CSV, mai alla scelta della classAction piu' recente (vedi
      * pickClassActionPiuRecente()).
@@ -175,15 +170,16 @@ class Art32Serializer
     }
 
     /**
-     * @return array|null null se la riga va esclusa (registrata in righeEscluse)
+     * @return array|null null se la riga va esclusa (registrata in excluded())
      */
     private function mapRiga($dataset, array $data)
     {
         if ($dataset === self::DATASET_CLASS_ACTION) {
             $numero = trim((string)($data['numero'] ?? ''));
-            $dataSentenza = self::normalizeData($data['data_sentenza'] ?? '', $numero);
-            if ($dataSentenza === null || (int)substr($dataSentenza, 6, 4) < self::ANNO_MINIMO) {
-                $this->escludi($dataset, $numero . ' (' . ($dataSentenza ?? 'senza data') . ')');
+            try {
+                $dataSentenza = \OpenPABootstrapItalia\Anac\DateRules::parseData($data['data_sentenza'] ?? '');
+            } catch (\OpenPABootstrapItalia\Anac\InvalidDateException $e) {
+                $this->excluded()->add($numero !== '' ? $numero : 'senza numero', $e->forField('la data della sentenza'), $dataset);
 
                 return null;
             }
@@ -205,87 +201,30 @@ class Art32Serializer
                 'dataSentenza' => $dataSentenza,
                 'urlSentenza' => $urlSentenza,
                 'misure' => trim((string)($data['misure'] ?? '')),
-                'ordine' => self::chiaveData($dataSentenza),
+                'ordine' => \OpenPABootstrapItalia\Anac\DateRules::sortKey($dataSentenza),
             ];
         }
 
-        $anno = self::normalizeAnno($data['anno'] ?? '', $dataset);
+        $rawAnno = trim((string)($data['anno'] ?? ''));
+        $campo = $dataset === self::DATASET_COSTI ? 'servizio' : 'oggetto';
+        $descrizione = trim((string)($data[$campo] ?? ''));
+        try {
+            $anno = \OpenPABootstrapItalia\Anac\DateRules::parseAnno($rawAnno);
+        } catch (\OpenPABootstrapItalia\Anac\InvalidDateException $e) {
+            $this->excluded()->add(
+                ($descrizione !== '' ? $descrizione : 'senza ' . $campo) . ' (' . ($rawAnno !== '' ? $rawAnno : 'senza anno') . ')',
+                $e->forField("l'anno"),
+                $dataset
+            );
+
+            return null;
+        }
+
         if ($dataset === self::DATASET_COSTI) {
-            $servizio = trim((string)($data['servizio'] ?? ''));
-            if ($anno === null || $anno < self::ANNO_MINIMO) {
-                $this->escludi($dataset, $servizio . ' (' . ($anno ?? 'senza anno') . ')');
-
-                return null;
-            }
-
-            return ['anno' => $anno, 'servizio' => $servizio, 'costi' => trim((string)($data['costi'] ?? ''))];
+            return ['anno' => $anno, 'servizio' => $descrizione, 'costi' => trim((string)($data['costi'] ?? ''))];
         }
 
-        if ($anno === null || $anno < self::ANNO_MINIMO) {
-            $this->escludi($dataset, $anno === null ? 'senza anno' : (string)$anno);
-
-            return null;
-        }
-
-        return ['anno' => $anno, 'oggetto' => trim((string)($data['oggetto'] ?? ''))];
-    }
-
-    /**
-     * @return int|null null se vuoto
-     */
-    private static function normalizeAnno($raw, $dataset)
-    {
-        $anno = trim((string)$raw);
-        if ($anno === '') {
-            return null;
-        }
-        if (!ctype_digit($anno)) {
-            throw new \OpenPABootstrapItalia\Anac\InvalidVocabolarioException(
-                "Anno '{$anno}' non valido nel dataset art.32 '{$dataset}': attese 4 cifre"
-            );
-        }
-
-        return (int)$anno;
-    }
-
-    /**
-     * Data del dataset (campo "date") in formato ANAC gg/mm/aaaa. Ammessi:
-     * g/m/aaaa o gg/mm/aaaa, aaaa-mm-gg (anche seguita da un orario).
-     * Niente timestamp: il dataset salva la stringa inserita, e un valore
-     * di sole cifre come 20250610 diventerebbe una data del 1970.
-     * Vuota => null; non interpretabile o impossibile (checkdate) =>
-     * eccezione con il numero della sentenza.
-     *
-     * @return string|null
-     */
-    private static function normalizeData($raw, $numero)
-    {
-        $value = trim((string)$raw);
-        if ($value === '') {
-            return null;
-        }
-
-        if (preg_match('#^(\d{1,2})/(\d{1,2})/(\d{4})$#', $value, $m)) {
-            list(, $giorno, $mese, $anno) = $m;
-        } elseif (preg_match('#^(\d{4})-(\d{2})-(\d{2})(?:[T ].*)?$#', $value, $m)) {
-            list(, $anno, $mese, $giorno) = $m;
-        } else {
-            $giorno = $mese = $anno = null;
-        }
-
-        if ($anno === null || !checkdate((int)$mese, (int)$giorno, (int)$anno)) {
-            throw new \OpenPABootstrapItalia\Anac\InvalidVocabolarioException(
-                "Data sentenza '{$value}' non valida per la class action '{$numero}': formato atteso gg/mm/aaaa"
-            );
-        }
-
-        return sprintf('%02d/%02d/%04d', $giorno, $mese, $anno);
-    }
-
-    /** gg/mm/aaaa => aaaammgg, confrontabile come intero */
-    private static function chiaveData($data)
-    {
-        return (int)(substr($data, 6, 4) . substr($data, 3, 2) . substr($data, 0, 2));
+        return ['anno' => $anno, 'oggetto' => $descrizione];
     }
 
     /**

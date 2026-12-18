@@ -91,13 +91,17 @@ class Art12AttiGeneraliSerializer
      * @param array $data riga del dataset: tipo_atto, denominazione, data, link
      * @return array tipoAtto, denominazione, data, link
      * @throws InvalidVocabolarioException
+     * @throws \OpenPABootstrapItalia\Anac\InvalidDateException data non valida: riga da escludere
      */
     public static function mapAttoGenerale(array $data)
     {
+        // prima la data: una riga con la data non valida si esclude, anche se ha altri problemi
+        $dataAtto = self::data($data, 'data');
+
         return [
             'tipoAtto' => self::vocabolario($data, 'tipo_atto', self::TIPI_ATTO_GENERALE, 'atti amministrativi generali'),
             'denominazione' => self::required($data, 'denominazione'),
-            'data' => self::data($data, 'data'),
+            'data' => $dataAtto,
             'link' => self::url($data, 'link'),
         ];
     }
@@ -106,13 +110,17 @@ class Art12AttiGeneraliSerializer
      * @param array $data riga del dataset: tipo_atto, numero, data, link
      * @return array tipoAtto, numero, data, link
      * @throws InvalidVocabolarioException
+     * @throws \OpenPABootstrapItalia\Anac\InvalidDateException data non valida: riga da escludere
      */
     public static function mapStatuto(array $data)
     {
+        // prima la data: una riga con la data non valida si esclude, anche se ha altri problemi
+        $dataStatuto = self::data($data, 'data');
+
         return [
             'tipoAtto' => self::vocabolario($data, 'tipo_atto', self::TIPI_STATUTO, 'statuti'),
             'numero' => self::required($data, 'numero'),
-            'data' => self::data($data, 'data'),
+            'data' => $dataStatuto,
             'link' => self::url($data, 'link'),
         ];
     }
@@ -250,24 +258,14 @@ class Art12AttiGeneraliSerializer
     }
 
     /**
-     * Data in formato gg/mm/aaaa. Il campo dataset "date" arriva come stringa gg/mm/aaaa oppure come timestamp
-     * numerico (stesso criterio di Art12Serializer::normalizeData). Una data inesistente o non leggibile e' un
-     * errore: lo schema ANAC la vuole obbligatoria e valida.
+     * Data in formato gg/mm/aaaa, con le regole comuni di \OpenPABootstrapItalia\Anac\DateRules (g/m/aaaa o
+     * gg/mm/aaaa, data esistente, anno dal 2000). La riga con una data non valida non e' un errore dell'intero
+     * schema: chi chiama la esclude e la segnala al redattore.
+     *
+     * @throws \OpenPABootstrapItalia\Anac\InvalidDateException
      */
     private static function data(array $data, $field)
     {
-        $raw = isset($data[$field]) ? $data[$field] : '';
-        if (is_numeric($raw) && (int)$raw > 0) {
-            return date('d/m/Y', (int)$raw);
-        }
-
-        $value = trim((string)$raw);
-        if (preg_match('/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/', $value, $m) && checkdate((int)$m[2], (int)$m[1], (int)$m[3])) {
-            return sprintf('%02d/%02d/%04d', (int)$m[1], (int)$m[2], (int)$m[3]);
-        }
-
-        throw new InvalidVocabolarioException(
-            "Valore '{$value}' non valido per il campo '{$field}': serve una data esistente nel formato gg/mm/aaaa"
-        );
+        return \OpenPABootstrapItalia\Anac\DateRules::parseData(isset($data[$field]) ? $data[$field] : '');
     }
 }
