@@ -70,6 +70,9 @@
                    value="{'Show the published data'|i18n( 'design/admin/content/edit_draft' )}"
                    title="{'Create a new draft. The contents of the new draft will be copied from the published version.'|i18n( 'design/admin/content/edit_draft' )}"/>
             <input type="hidden" name="PublishAfterConflict" value="1"/>
+            {* Questo modulo non contiene i campi dell'oggetto: senza HasObjectInput=0 eZ li rilegge dal POST vuoto
+               e azzera tutte le checkbox (ezboolean assente = 0) della lingua in modifica. *}
+            <input type="hidden" name="HasObjectInput" value="0"/>
         </div>
 
     </form>
