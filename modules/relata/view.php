@@ -19,6 +19,8 @@ $pdf = new BootstrapItaliaPdf(
     'relata_' . $object->attribute('id') . 'v' . $object->attribute('current_version') . '.pdf'
 );
 
+$pdf->declarePdfUa();
+
 if (isset($_GET['debug'])) {
     echo $pdf->generateHtml();
     eZDisplayDebug();
