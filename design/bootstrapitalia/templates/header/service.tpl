@@ -147,7 +147,7 @@
                                                            title="{$lang_selector_item.lang.text|wash|upcase}"
                                                            {if $lang_selector_item.is_current|not()}data-switch_locale="{$lang_selector_item.lang.locale}"{/if}
                                                            class="list-item text-nowrap">
-                                                            <span lang="{fetch(content, locale, hash(locale_code, $lang_selector_item.lang.locale)).http_locale_code|explode('-')[0]}">{$lang_selector_item.lang.text|wash|upcase}</span>
+                                                            <span>{$lang_selector_item.lang.text|wash|upcase}</span>
                                                         </a>
                                                     </li>
                                                 {/foreach}
