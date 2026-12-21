@@ -223,6 +223,38 @@
     {/if}
     {undef $root_docs}
 
+    {def $root_howto = 'howto'|node_id_from_object_remote_id()}
+    {if $root_howto}
+        {def $howto_count = api_search(concat('classes [howto] and raw[submeta_topics___main_node_id____si] = ', $node.node_id, '  and subtree [', $root_howto, '] limit 1')).totalCount}
+        {if $howto_count|gt(0)}
+            {def $is_first_block = false()}
+            {if $has_first_block|not()}{set $has_first_block = true()}{set $is_first_block = true()}{/if}
+            {set $blocks = $blocks|append(page_block(
+                'Guides'|i18n('bootstrapitalia/menu'),
+                "ListaPaginata",
+                "lista_paginata",
+                hash(
+                    "limite", "9",
+                    "elementi_per_riga", "3",
+                    "includi_classi", "howto",
+                    "escludi_classi", "",
+                    "ordinamento", "pubblicato",
+                    "state_id", "",
+                    "topic_node_id", $node.node_id,
+                    "color_style", cond($is_first_block, 'section section-muted section-inset-shadow pb-5', ''),
+                    "container_style", "",
+                    "node_id", $root_howto,
+                    "show_all_link", "1",
+                    "show_all_text", "All guides"|i18n( 'bootstrapitalia' ),
+                    "loading_count", $howto_count
+                )
+            ))}
+            {undef $is_first_block}
+        {/if}
+        {undef $howto_count}
+    {/if}
+    {undef $root_howto}
+
     {def $root_datasets = 'dataset'|node_id_from_object_remote_id()}
     {if $root_datasets}
         {def $datasets_count = api_search(concat('classes [dataset] and raw[submeta_topics___main_node_id____si] = ', $node.node_id, '  and subtree [', $root_datasets, '] limit 1')).totalCount}

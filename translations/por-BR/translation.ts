@@ -428,6 +428,10 @@
       <translation>Todos os documentos</translation>
     </message>
     <message>
+      <source>All guides</source>
+      <translation>Todos os guias</translation>
+    </message>
+    <message>
       <source>No other results</source>
       <translation>Nenhum outro resultado</translation>
     </message>
@@ -1571,6 +1575,10 @@
     <message>
       <source>Documents</source>
       <translation>Documentos</translation>
+    </message>
+    <message>
+      <source>Guides</source>
+      <translation>Guias</translation>
     </message>
   </context>
   <context>
