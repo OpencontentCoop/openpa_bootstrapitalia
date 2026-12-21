@@ -46,7 +46,6 @@ class SolrQueryReader
         $params['SearchLimit'] = max(0, (int)$limit);
         $params['SearchOffset'] = max(0, (int)$offset);
         $searchResult = (new \eZSolr())->search((string)$searchText, $params);
-        self::assertSearchSucceeded($searchResult, $query);
 
         $objects = [];
         foreach ((array)($searchResult['SearchResult'] ?? []) as $node) {
@@ -93,7 +92,6 @@ class SolrQueryReader
             $pageParams['SearchLimit'] = $pageSize;
             $pageParams['SearchOffset'] = $offset;
             $searchResult = $solr->search('', $pageParams);
-            self::assertSearchSucceeded($searchResult, $query);
 
             $docs = isset($searchResult['SearchResult']) ? (array)$searchResult['SearchResult'] : [];
             $totalCount = isset($searchResult['SearchCount']) ? (int)$searchResult['SearchCount'] : 0;
@@ -135,7 +133,6 @@ class SolrQueryReader
             $pageParams['SearchLimit'] = $pageSize;
             $pageParams['SearchOffset'] = $offset;
             $searchResult = $solr->search('', $pageParams);
-            self::assertSearchSucceeded($searchResult, $query);
 
             $nodes = isset($searchResult['SearchResult']) ? (array)$searchResult['SearchResult'] : [];
             $totalCount = isset($searchResult['SearchCount']) ? (int)$searchResult['SearchCount'] : 0;
@@ -181,7 +178,6 @@ class SolrQueryReader
             $pageParams['SearchLimit'] = $pageSize;
             $pageParams['SearchOffset'] = $offset;
             $searchResult = $solr->search('', $pageParams);
-            self::assertSearchSucceeded($searchResult, $query);
 
             $nodes = isset($searchResult['SearchResult']) ? (array)$searchResult['SearchResult'] : [];
             $totalCount = isset($searchResult['SearchCount']) ? (int)$searchResult['SearchCount'] : 0;
@@ -199,42 +195,5 @@ class SolrQueryReader
         } while (!empty($nodes) && $offset < $totalCount);
 
         return $objects;
-    }
-
-    /**
-     * TEMPORANEO (diagnostica QA, 2026-12-21): da togliere quando e' chiarito
-     * perche' su QA una ricerca dell'export art.13 restituisce `false`.
-     *
-     * eZ Find, quando non riesce a interrogare Solr (timeout, errore HTTP,
-     * risposta non valida), restituisce `SearchResult => false` senza scrivere
-     * nel log. Senza questo controllo i cicli sui risultati vanno in errore
-     * fatale ("Call to a member function attribute() on bool") e non si sa
-     * quale query sia fallita.
-     *
-     * @param array|mixed $searchResult risposta di eZSolr::search()
-     * @param string $query query nel linguaggio di ocopendata, per il messaggio
-     * @throws \RuntimeException se la ricerca non e' riuscita
-     */
-    public static function assertSearchSucceeded($searchResult, $query)
-    {
-        if (is_array($searchResult) && ($searchResult['SearchResult'] ?? null) !== false) {
-            return;
-        }
-
-        $reason = 'motivo non indicato';
-        $extras = is_array($searchResult) ? ($searchResult['SearchExtras'] ?? null) : null;
-        if ($extras instanceof \ezfSearchResultInfo) {
-            $error = $extras->attribute('error');
-            if (is_string($error) && $error !== '') {
-                $reason = $error;
-            }
-        }
-
-        $query = (string)$query;
-        if (strlen($query) > 500) {
-            $query = substr($query, 0, 500) . '...';
-        }
-
-        throw new \RuntimeException("Ricerca Solr non riuscita ($reason). Query: $query");
     }
 }
