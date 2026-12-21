@@ -75,6 +75,9 @@ class DataHandlerBooking implements OpenPADataHandlerInterface
                 $response = StanzaDelCittadinoBooking::factory()->upsertDraftMeeting(
                     StanzaDelCittadinoBookingDTO::fromRequest()
                 );
+            } catch (InvalidArgumentException $e) {
+                header('HTTP/1.1 400 Bad Request');
+                return ['error' => $e->getMessage()];
             } catch (Throwable $e) {
                 eZDebug::writeError($e->getMessage(), __METHOD__);
                 throw new Exception('Error storing meeting draft: ' . $e->getMessage());
@@ -115,6 +118,9 @@ class DataHandlerBooking implements OpenPADataHandlerInterface
                     StanzaDelCittadinoBookingDTO::fromRequest()
                 );
                 $http->removeSessionVariable('booking_user_token');
+            } catch (InvalidArgumentException $e) {
+                header('HTTP/1.1 400 Bad Request');
+                return ['error' => $e->getMessage()];
             } catch (Throwable $e) {
                 eZDebug::writeError($e->getMessage(), __METHOD__);
                 throw new Exception('Error storing meeting: ' . $e->getMessage());

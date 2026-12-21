@@ -187,6 +187,15 @@ var CodiceFiscale=function(A){var O={};function I(E){if(O[E])return O[E].exports
       }
     },
 
+    // Luogo come testo semplice: l'HTML nel corpo della POST fa scattare le regole WAF (es. OWASP XSS)
+    getPlaceText: function () {
+      return ['[data-placeTitle]', '[data-placeAddress]', '[data-placeDetail]']
+        .map(function (selector) { return $(selector).first().text() })
+        .join(' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+    },
+
     tagSentryContext: function (phase, jqXHR) {
       if (!window.Sentry) return
       let code = null
@@ -1496,7 +1505,7 @@ var CodiceFiscale=function(A){var O={};function I(E){if(O[E])return O[E].exports
           user_message: this.summary.detailsText,
           motivation_outcome: $('[data-motivation_outcome]').html(),
           reason: this.summary.subjectText,
-          place: $('[data-placeTitle]').html() + ' ' + $('[data-placeAddress]').html() + ' ' + $('[data-placeDetail]').html(),
+          place: this.getPlaceText(),
           calendar_group_config_id: this.settings.serviceId,
           calendar_group_office_id: this.currentData.office,
           calendar_group_place_id: this.currentData.placeId
@@ -1538,7 +1547,7 @@ var CodiceFiscale=function(A){var O={};function I(E){if(O[E])return O[E].exports
           from_time: start_time,
           ezxform_token: this.settings.xtoken,
           meeting: this.currentData.meeting,
-          place: $('[data-placeTitle]').html() + ' ' + $('[data-placeAddress]').html() + ' ' + $('[data-placeDetail]').html(),
+          place: this.getPlaceText(),
           calendar_group_config_id: this.settings.serviceId,
           calendar_group_office_id: this.currentData.office,
           calendar_group_place_id: this.currentData.placeId
@@ -1559,7 +1568,7 @@ var CodiceFiscale=function(A){var O={};function I(E){if(O[E])return O[E].exports
           error: function (response) {
             self.tagSentryContext('draft_meeting', response)
             self.setCurrentData('meeting', null)
-            self.error('error-save-meeting-draft', response.responseJSON.error || response);
+            self.error('error-save-meeting-draft', (response.responseJSON && response.responseJSON.error) || response);
             if ($.isFunction(errorCallback)) {
               errorCallback.call(context, response)
             }
