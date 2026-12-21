@@ -69,7 +69,7 @@ class PageArt31DocumentiProvider
                 if ($fileUrl === null || $date === null) {
                     continue;
                 }
-                $tipo = $this->translateTipo($key, $object);
+                $tipo = $this->translateTipo($key);
 
                 $rows[] = [
                     'tipo' => $tipo,
@@ -89,30 +89,29 @@ class PageArt31DocumentiProvider
      * (issue #477) per il CSV/JSON, non traducibile li' senza rompere
      * l'export - stesso principio di
      * PageArticolazioneUfficiProvider::translateTipologia() per `tipologia`.
-     * Qui invece il valore finisce solo nella tabella HTML mostrata al
-     * visitatore, quindi si traduce esclusivamente qui. Per
+     * Qui invece il valore finisce solo nella tabella HTML mostrato al
+     * visitatore, quindi si traduce esclusivamente qui. Anche per
      * KEY_ALTRI_ATTI_ORGANISMO (nessuna voce in TIPO_DOCUMENTO_CSV, per
-     * design: issue #477 non prevede una stringa fissa) resta il titolo del
-     * documento, non traducibile da noi.
+     * design: issue #477 non prevede una stringa fissa, nel CSV/JSON resta il
+     * titolo del documento) la colonna Tipo mostra il nome del tipo, non il
+     * titolo, che sta gia' nella colonna Documento (ticket 32609).
      */
-    private function translateTipo($key, \eZContentObject $object)
+    private function translateTipo($key)
     {
         $sources = [
             Serializer\Art31Serializer::KEY_VALIDAZIONE_PERFORMANCE =>
                 'Performance report validation document',
             Serializer\Art31Serializer::KEY_RELAZIONE_SISTEMA_VALUTAZIONE =>
                 'Report on the overall functioning of the evaluation, transparency and internal control integrity system',
+            Serializer\Art31Serializer::KEY_ALTRI_ATTI_ORGANISMO =>
+                'Other acts of the body',
             Serializer\Art31Serializer::KEY_RELAZIONE_BILANCIO_PREVISIONE =>
                 'Administrative and accounting report on the budget estimate or budget and related amendments',
             Serializer\Art31Serializer::KEY_RELAZIONE_CONTO_CONSUNTIVO =>
                 'Administrative and accounting report on the financial statement or annual accounts',
         ];
 
-        if (!isset($sources[$key])) {
-            return trim($object->attribute('name'));
-        }
-
-        return \ezpI18n::tr('bootstrapitalia/anac_export', $sources[$key]);
+        return isset($sources[$key]) ? \ezpI18n::tr('bootstrapitalia/anac_export', $sources[$key]) : (string)$key;
     }
 
     /**
