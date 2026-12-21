@@ -222,6 +222,19 @@ EnableAnacLiveRendering=disabled
 # validita' piu' recente.
 Art12CodiceDisciplinareTagRemoteId=2c19db3c687c55e7a5b08ae9499279d9
 
+# Art. 13 per gli enti locali (due impostazioni indipendenti).
+# Organi di amministrazione e gestione (art.13-oa): remote_id dei tag "tipo di
+# struttura" (tassonomia Organizzazione) che li identificano. Vuoto (default) =
+# nessun organo di gestione: niente tabella e niente export art.13-oa. Un
+# organo e' un `organization` con uno di questi tag; scegliere un tag che
+# identifichi solo i vertici, altrimenti una struttura con lo stesso tag che
+# dipende da un'altra compare due volte (come organo e come ufficio).
+Art13OrganiGestioneTagRemoteId[]
+# Articolazione degli uffici: tabella con tutte le aree e gli uffici e CSV
+# "articolazione-uffici-AAAAMMGG-AAAAMMGG.csv". Non e' uno schema ANAC ma un
+# adattamento agli enti locali. enabled (default) | disabled
+EnableArt13ArticolazioneUffici=enabled
+
 # Schemi ANAC (identificativi LiveRenderingRegistry, es. art.13-op) per cui
 # il blocco di rendering live va omesso quando non ha righe - vedi
 # classes/services/content_trasparenza.php, getLiveRenderingBlocks(). Non
@@ -231,6 +244,7 @@ Art12CodiceDisciplinareTagRemoteId=2c19db3c687c55e7a5b08ae9499279d9
 # significato diverso da quello della tabella - vedi CLAUDE.md).
 HideLiveRenderingBlockIfEmpty[]
 HideLiveRenderingBlockIfEmpty[]=art.13-op
+HideLiveRenderingBlockIfEmpty[]=art.13-oa
 HideLiveRenderingBlockIfEmpty[]=art.35-proc
 HideLiveRenderingBlockIfEmpty[]=art.39-varianti
 HideLiveRenderingBlockIfEmpty[]=art.12-cod

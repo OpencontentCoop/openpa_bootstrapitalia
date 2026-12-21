@@ -178,28 +178,33 @@ class Art4BisSerializer
     {
         // prima l'anno: una riga con l'anno non valido si esclude, anche se ha altri problemi
         $anno = \OpenPABootstrapItalia\Anac\DateRules::parseAnno(isset($data['anno']) ? $data['anno'] : '');
-        $categoria = $this->normalizeCategoria($data['categoria_di_spesa']);
+
+        $riga = " (riga: anno " . (isset($data['anno']) ? $data['anno'] : '?')
+            . ", trimestre " . (isset($data['trimestre']) ? $data['trimestre'] : '?')
+            . ", beneficiario '" . (isset($data['beneficiario']) ? $data['beneficiario'] : '') . "')";
+
+        try {
+            $categoria = $this->normalizeCategoria($data['categoria_di_spesa']);
+            $tipologia = $this->normalizeTipologia($data['tipologia_di_spesa'], $categoria);
+            $beneficiario = $this->normalizeBeneficiario($data['beneficiario']);
+        } catch (\OpenPABootstrapItalia\Anac\InvalidVocabolarioException $e) {
+            // il messaggio indica la riga, cosi' il redattore la trova nel dataset
+            throw new \OpenPABootstrapItalia\Anac\InvalidVocabolarioException($e->getMessage() . $riga, 0, $e);
+        }
 
         try {
             $importo = $this->normalizeImporto($data['importo']);
         } catch (\OpenPABootstrapItalia\Anac\InvalidImportoException $e) {
-            // il messaggio indica la riga, cosi' il redattore la trova nel dataset
-            throw new \OpenPABootstrapItalia\Anac\InvalidImportoException(
-                $e->getMessage() . " (riga: anno " . (isset($data['anno']) ? $data['anno'] : '?')
-                . ", trimestre " . (isset($data['trimestre']) ? $data['trimestre'] : '?')
-                . ", beneficiario '" . (isset($data['beneficiario']) ? $data['beneficiario'] : '') . "')",
-                0,
-                $e
-            );
+            throw new \OpenPABootstrapItalia\Anac\InvalidImportoException($e->getMessage() . $riga, 0, $e);
         }
 
         return [
             'anno' => $anno,
             'trimestre' => (int)$data['trimestre'],
             'categoria' => $categoria,
-            'tipologia' => $this->normalizeTipologia($data['tipologia_di_spesa'], $categoria),
+            'tipologia' => $tipologia,
             'importo' => $importo,
-            'beneficiario' => $this->normalizeBeneficiario($data['beneficiario']),
+            'beneficiario' => $beneficiario,
         ];
     }
 
@@ -227,8 +232,28 @@ class Art4BisSerializer
     public function normalizeTipologia($raw, $categoriaCanonica)
     {
         $ammesse = isset(self::TIPOLOGIE_PER_CATEGORIA[$categoriaCanonica]) ? self::TIPOLOGIE_PER_CATEGORIA[$categoriaCanonica] : [];
+        $trovata = $this->findInVocabolario($raw, $ammesse);
+        if ($trovata !== null) {
+            return $trovata;
+        }
 
-        return $this->matchVocabolario($raw, $ammesse, 'tipologia_di_spesa');
+        // Una tipologia valida ma con la categoria sbagliata e' l'errore piu'
+        // frequente (lo schema ANAC vincola la tipologia alla categoria): si
+        // dice con quale categoria e' ammessa, invece di un generico "non ammesso".
+        $valore = trim(preg_replace('/\s+/', ' ', (string)$raw));
+        foreach (self::TIPOLOGIE_PER_CATEGORIA as $altraCategoria => $tipologie) {
+            if ($altraCategoria !== $categoriaCanonica && $this->findInVocabolario($raw, $tipologie) !== null) {
+                $canonica = $this->findInVocabolario($raw, $tipologie);
+                throw new \OpenPABootstrapItalia\Anac\InvalidVocabolarioException(
+                    "La tipologia «{$canonica}» è ammessa solo con la categoria «{$altraCategoria}», ma la riga ha «{$categoriaCanonica}». "
+                    . "Correggi la categoria oppure scegli una tipologia ammessa per «{$categoriaCanonica}»: " . implode('; ', $ammesse)
+                );
+            }
+        }
+
+        throw new \OpenPABootstrapItalia\Anac\InvalidVocabolarioException(
+            "«{$valore}» non è una tipologia ammessa per la categoria «{$categoriaCanonica}». Valori ammessi: " . implode('; ', $ammesse)
+        );
     }
 
     public function normalizeBeneficiario($raw)
@@ -245,6 +270,22 @@ class Art4BisSerializer
      */
     private function matchVocabolario($raw, array $ammessi, $campo)
     {
+        $trovato = $this->findInVocabolario($raw, $ammessi);
+        if ($trovato !== null) {
+            return $trovato;
+        }
+
+        $valore = trim(preg_replace('/\s+/', ' ', (string)$raw));
+        throw new \OpenPABootstrapItalia\Anac\InvalidVocabolarioException(
+            "«{$valore}» non è un valore ammesso per «{$campo}» (vocabolario ANAC schema art.4-bis). Valori ammessi: " . implode('; ', $ammessi)
+        );
+    }
+
+    /**
+     * @return string|null valore canonico, null se non c'e' corrispondenza
+     */
+    private function findInVocabolario($raw, array $ammessi)
+    {
         $normalized = trim(preg_replace('/\s+/', ' ', (string)$raw));
         foreach ($ammessi as $valoreCanonico) {
             if (mb_strtolower($normalized, 'UTF-8') === mb_strtolower($valoreCanonico, 'UTF-8')) {
@@ -252,9 +293,7 @@ class Art4BisSerializer
             }
         }
 
-        throw new \OpenPABootstrapItalia\Anac\InvalidVocabolarioException(
-            "Valore '{$raw}' non ammesso per il campo '{$campo}' (vocabolario ANAC schema art.4-bis)"
-        );
+        return null;
     }
 
     public function mapToCsvRow(array $item)

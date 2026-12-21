@@ -45,6 +45,7 @@ class LiveRenderingRegistry
         'art.13-op' => [PageArticolazioneUfficiProvider::class, 'getOrganiPoliticiRowsJson'],
         'art.13-oa' => [PageArticolazioneUfficiProvider::class, 'getOrganiAmministrativiRowsJson'],
         'art.13-rif' => [PageRiferimentiContattiProvider::class, 'getRiferimentiContattiRowsJson'],
+        'articolazione-uffici' => [PageArticolazioneUfficiProvider::class, 'getArticolazioneUfficiRowsJson'],
         'art.31-oiv' => [PageArt31DocumentiProvider::class, 'getOivRowsJson'],
         'art.31-or' => [PageArt31DocumentiProvider::class, 'getOrganiDiRevisioneRowsJson'],
         'art.23-org' => [PageProvvedimentiProvider::class, 'getOrganiRowsJson'],
@@ -67,6 +68,7 @@ class LiveRenderingRegistry
     const REPLACES_CLASS_IDENTIFIER = [
         'art.13-op' => 'organization',
         'art.13-oa' => 'organization',
+        'articolazione-uffici' => 'organization',
         'art.13-rif' => 'online_contact_point',
         'art.31-oiv' => 'document',
         'art.31-or' => 'document',

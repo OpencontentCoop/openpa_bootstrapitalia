@@ -509,6 +509,8 @@ valore non conforme — stesso principio già usato per il codice fiscale
 mancante/malformato in `IntestazioneProvider` (`MissingCodiceFiscaleException`,
 11 cifre numeriche richieste).
 
+**Messaggi d'errore (ticket 32569, 2026-12-21)**: `mapItem()` aggiunge sempre la riga (anno, trimestre, beneficiario) e i messaggi dicono cosa scegliere. Una tipologia valida ma con la categoria sbagliata (es. «Acquisto di beni e di servizi» con «uscite in conto capitale») e' segnalata come tale, con le tipologie ammesse per la categoria della riga. Test: `tests/test_art4bis_vocabolario_messages.php`.
+
 L'importo (`normalizeImporto()`, che delega a `ImportoNormalizer`) viene sempre
 riportato al formato ANAC `n.nnn,dd` (punto delle migliaia, virgola decimale,
 sempre due decimali), con calcolo sulle stringhe (niente float). Forme
@@ -545,6 +547,8 @@ Pubbliche Amministrazioni (C1), `art.13-se` per Società ed Enti (C2) - da
 `guida-servizi.anticorruzione.it` (nomi dei file di esempio scaricabili).
 Non dedurlo dal nome dei CSV (`art.13-as`/`art.13-op`) - sono file diversi,
 con la propria pubblicazione/versione/tracking indipendente.
+
+**Avviso al redattore (2026-12-21)**: il cron, a JSON pubblicato, chiama `Art13Serializer::messaggioUfficiEsclusiDalJson()` e mostra nel banner di `art.13-pa`/`art.13-se` quali uffici sono stati scartati e perche' (manca il responsabile / mancano telefono ed email o PEC; max 10 nominati). Stesso criterio del filtro (`motiviEsclusioneDalJson()`), l'export resta riuscito.
 
 **Un ufficio incompleto sparisce dal JSON ma resta nel CSV**: secondo
 `art.13-v1.0.schema.json` (vedi sopra), `Ufficio.nominativo`, `.qualifica` e
@@ -684,12 +688,27 @@ bindato) si concatenano nello stesso array `organi`, sotto l'unica chiave
 scelta da `$isC1` (`orgPubblicheAmministrazioni`/`orgSocietaEdEnti`) - lo
 schema non distingue l'origine.
 
-**Cosa manca perché sia completo**: il binding `art.13-oa` non esiste ancora
+**Cosa manca perché sia completo** (superato: vedi "Adattamento ai comuni" sotto, il binding e' oggi nell'installer ma la pubblicazione dipende dai tag configurati): il binding `art.13-oa` non esiste ancora
 in `installer/modules/trasparenza-c1/installer.yml` (va aggiunto assieme a
 `art.13-op` sulla stessa pagina "Articolazione degli uffici" - richiede una
 modifica al repo `installer`, non solo a `openpa_bootstrapitalia`). Finché
 non viene aggiunto, `art.13-oa` non si attiva su nessun sito C1 reale
 nonostante il codice lo supporti.
+
+#### Adattamento ai comuni (2026-12-18, supera il criterio "Area senza genitore" qui sopra)
+
+I comuni non hanno organi amministrativi. Due impostazioni indipendenti in `openpa.ini`, `[Trasparenza]` (classe `Art13Settings`):
+
+- **`Art13OrganiGestioneTagRemoteId[]`** (default vuoto): remote_id dei tag "tipo di struttura" che identificano gli organi di amministrazione e gestione (`art.13-oa`). Un organo e' un `organization` con uno di quei tag, anche se ha `hold_employment` valorizzato: il criterio fisso "Area senza genitore" e `fetchVerticeAmministrativi()` non esistono piu'. **Elenco vuoto = nessuna tabella e nessun export `art.13-oa`**: il cron salta il file (ripulisce l'eventuale errore) e `SchemaPubblicazioneLookup::schemasForObject()` non espone piu' lo schema. I file gia' pubblicati restano (storico immutabile), sparisce solo il link. Un remote_id che non risolve a nessun tag si scarta con un warning. Il tag va scelto in modo da identificare solo i vertici: una struttura con lo stesso tag che dipende da un'altra compare due volte (come organo e come ufficio). Per un ente C2 senza tag configurati il JSON `art.13-se` non ha organi e non si pubblica (`EmptyExportException`, gia' nascosta da `HideExportErrors`).
+- **`EnableArt13ArticolazioneUffici`** (default `enabled`): tabella e CSV "Articolazione degli uffici", identificativo `articolazione-uffici`. **Non e' uno schema ANAC**, ma un adattamento agli enti locali: nessuna opzione in `schema_pubblicazione` (nessuna modifica all'installer), e' uno schema "virtuale" (`SchemaPubblicazioneLookup::SCHEMA_ARTICOLAZIONE_UFFICI`) che compare su ogni pagina che dichiara `art.13-as` (`filterAndExpandSchemas()`, `fetchAllBindings()`). Nome definitivo confermato da Marco il 2026-12-21: `articolazione-uffici` (nessun suffisso `-non-anac`). In pagina e' la **seconda tabella**, subito dopo `art.13-op` (`filterAndExpandSchemas()`; in coda se `art.13-op` non e' dichiarato). Il cron la pubblica in un blocco autonomo con proprio try/catch, dopo `publishArt13()` e indipendente dal JSON (anche se `art.13-pa`/`se` e' vuoto), ancorata alla pagina di `art.13-op` (o `art.13-oa`); un errore va in `recordAnacExportError`. Un padre non pubblicato (`STATUS_PUBLISHED`) viene scartato; ordine con `strcmp` su (struttura, denominazione, parentId, childId), i vertici (struttura vuota) per primi. Le righe sono una per coppia struttura di appartenenza (padre via `hold_employment`) -> struttura, per tutte le `organization` sotto "Struttura amministrativa" (Area e Ufficio): colonne come `art.13-op` con la struttura di appartenenza al posto dell'organo (`Art13Serializer::fetchStruttureAmministrative()`, `toCsvArticolazioneUffici()`). Una struttura con piu' padri compare una volta per padre; le strutture di vertice hanno padre vuoto. Ordine deterministico (struttura, denominazione, id) per non generare versioni datate spurie.
+
+**Organo cliccabile**: `fetchOrganiConUffici()`/`fetchOrganiAmministrativi()` espongono `url` (`resolveUfficioUrl()`), usato dalla tabella (`organoUrl` in `PageArticolazioneUfficiProvider::flattenRows()`). Nel JSON ANAC l'organo e' filtrato da una allow-list (`denominazione`, `competenze`, `uffici`) perche' lo schema ha `additionalProperties: false`: l'`url` non deve mai finirci (test in `test_art13_organi_senza_uffici.php`).
+
+**Il JSON `art.13-pa`/`art.13-se` resta solo con organi** (politici e, se configurati, di gestione): lo schema ANAC accetta gli uffici solo dentro un organo (`additionalProperties: false`), quindi l'articolazione completa sta solo nella tabella e nel CSV non ANAC.
+
+**Organi senza uffici** (verificato su `art.13-v1.0.schema.json` il 2026-12-18: `Organo.uffici` e' obbligatorio ma con `minItems: 0`): nel JSON compaiono con `"uffici": []`; nel CSV ANAC non hanno righe (una riga per coppia organo-ufficio); nella tabella in pagina hanno una riga con le colonne dell'ufficio vuote. Il titolo della tabella degli organi e' il nome dello schema, non piu' "Uffici degli ...".
+
+**`art.13-rif`** pubblica i contatti di TUTTE le unita' organizzative (`organization` sotto Struttura politica e Struttura amministrativa, query piatta), non piu' solo i discendenti delle radici: non dipende dagli organi di gestione configurati. Test: `tests/test_art13_*.php`, `tests/test_schema_pubblicazione_lookup_art13_virtual.php` (la fixture `classes/anac/schema/art.13-v1.0.schema.json` serve solo ai test).
 
 #### Riferimenti e contatti (`art.13-rif`) — implementato, pubblicato sotto "Articolazione degli uffici"
 
@@ -876,15 +895,17 @@ natura diversa dei dati:
   tag va trovato ovunque sia, non solo sotto la pagina che lo espone -
   `fetchDocumentsByKeys()` ora costruisce sempre internamente
   `subtree [RootNode]`, senza parametro di query esterna. Le pagine
-  OIV/Organi di revisione mantengono comunque il filtro
-  `document_type in [...]` nel proprio campo `fields` (serve ancora alla
-  tabella dichiarativa quando il rendering live e' disattivato), ma quel
-  valore non e' piu' letto da nessun chiamante di `fetchDocumentsByKeys()`.
+  OIV/Organi di revisione hanno `fields` vuoto dall'installer (dal 2026-12-21,
+  C1 e C2, italiano e tedesco): la tabella e' quella del rendering live, quindi
+  con `EnableAnacLiveRendering=disabled` queste due pagine non elencano i
+  documenti. Il valore di `fields` non e' mai letto da `fetchDocumentsByKeys()`.
 - **Corte dei conti**: dataset reale (`opendatadataset`, remote_id
   `corte_dei_conti`), stesso pattern di `Art4BisSerializer` — colonne
   `data_di_pubblicazione`/`oggetto`/`documento` (vedi
   `installer/modules/anac-495-2024/contents/Corte-dei-conti.yml` o
   `trasparenza-c1/contents/Corte-dei-conti-Dataset.yml`).
+
+**Colonna Tipo della tabella OIV (ticket 32609, 2026-12-21)**: per "Altri atti dell'organismo" mostra il nome del tipo (traducibile), non il titolo del documento, che sta gia' nella colonna Documento. Nel CSV/JSON ANAC il tipo resta il titolo (nessuna stringa fissa in `TIPO_DOCUMENTO_CSV`). Test: `tests/test_art31_oiv_tipo_altri_atti.php`.
 
 **"Il documento più recente per chiave" per OIV/Organi di revisione**:
 nello schema JSON ANAC, ciascuna delle 5 chiavi
@@ -1545,11 +1566,6 @@ Conseguenze concrete, non ovvie:
 
 - **Artt. 26-27 — profilo C2**: rimandato al 2027, già tracciato in
   cms#555 — non duplicato qui. `Art2627Serializer` copre oggi solo C1.
-- **Art. 13 — riga CSV per organo senza uffici**: scelto (non verificato al
-  100%) di omettere l'organo dal CSV `art.13-op` se non ha uffici collegati,
-  mantenendolo nel JSON con `uffici: []`. Gli esempi ANAC scaricabili hanno
-  sempre almeno un ufficio per organo, non risolvono il caso in modo
-  definitivo.
 - **Cron/wiring**: copre art. 4-bis, art. 13 (C1 e C2) e art. 31 (C1 e C2)
   (`openpa_bootstrapitalia/cronjobs/anac_export.php`, registrato sotto
   `[CronjobPart-changesection]` in `settings/cronjob.ini.append.php` —
@@ -1788,6 +1804,8 @@ e a 10.000 servono 2-3 GB e oltre un minuto, sia nella pagina sia nel cron.
   una riga semplice (provvedimento/allegati gia' risolti, chiave `riga`),
   scartando l'oggetto: memoria costante (circa 5 KB per riga). Stesso CSV e
   stesso JSON di prima (test `test_art23_export_rows_streaming.php`).
+
+**Etichette come nel CSV ANAC (ticket 32715, 2026-12-21)**: nelle due tabelle art.23 (intestazioni e filtri) "Tipologia" e "Ufficio" sono "Denominazione" e "Struttura responsabile" (`DENOMINAZIONE`/`STRUTTURA_RESPONSABILE` del CSV). I termini `Type`/`Office` restano per le altre tabelle.
 
 **Filtro "Periodo" (Dal/Al)**: filtra su `dataTimestamp` (la stessa data
 mostrata in colonna "Data" - `act_date`/`data_di_firma`, fallback a

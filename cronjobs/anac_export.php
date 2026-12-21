@@ -500,7 +500,14 @@ function publishArt13(eZCLI $cli, array $schemaBindings)
         }
 
         $organiAmministrativi = [];
-        if ($oaObject instanceof eZContentObject) {
+        // Organi di gestione solo se configurati (Art13OrganiGestioneTagRemoteId,
+        // default vuoto: i comuni non li hanno). Senza tag niente file ne'
+        // errore; i file gia' pubblicati restano (storico immutabile), il link
+        // in pagina sparisce (SchemaPubblicazioneLookup::isSchemaEnabled()).
+        if ($oaObject instanceof eZContentObject && !\OpenPABootstrapItalia\Anac\Art13Settings::hasOrganiGestione()) {
+            $cli->notice('anac_export: art.13-oa non pubblicato, nessun tag in Art13OrganiGestioneTagRemoteId');
+            (new \OpenPABootstrapItalia\Anac\ExportErrorTracker(\OpenPABootstrapItalia\Anac\Serializer\Art13Serializer::SCHEMA_IDENTIFIER_OA))->clear($oaObject);
+        } elseif ($oaObject instanceof eZContentObject) {
             $organiAmministrativi = $serializer->fetchOrganiAmministrativi();
             $oaIdentifier = \OpenPABootstrapItalia\Anac\Serializer\Art13Serializer::SCHEMA_IDENTIFIER_OA;
             $ownedIdentifiers[] = $oaIdentifier;
@@ -570,13 +577,48 @@ function publishArt13(eZCLI $cli, array $schemaBindings)
         );
         $cli->notice("anac_export: schema {$jsonSchemaIdentifier} ok, ultima modifica {$jsonTracking['dataUltimaModifica']}");
         $succeeded[] = $jsonSchemaIdentifier;
-        (new \OpenPABootstrapItalia\Anac\ExportErrorTracker($jsonSchemaIdentifier))->clear($asRootObject);
+        // Export riuscito, ma gli uffici senza responsabile o con contatti
+        // incompleti non entrano nel JSON (lo schema li vuole completi):
+        // il redattore lo vede nel banner invece di trovarsi "uffici": [].
+        $jsonTracker = new \OpenPABootstrapItalia\Anac\ExportErrorTracker($jsonSchemaIdentifier);
+        $ufficiEsclusi = $serializer->messaggioUfficiEsclusiDalJson($organi);
+        if ($ufficiEsclusi !== null) {
+            $cli->warning("anac_export: schema {$jsonSchemaIdentifier}: {$ufficiEsclusi}");
+            $jsonTracker->recordError($ufficiEsclusi, $asRootObject);
+        } else {
+            $jsonTracker->clear($asRootObject);
+        }
     } catch (\Exception $e) {
         eZDebug::writeError($e->getMessage(), 'anac_export.php: art.13');
         $cli->error('anac_export: schema art.13 fallito: ' . $e->getMessage());
         foreach (array_diff($ownedIdentifiers, $succeeded) as $failedIdentifier) {
             $relatedObject = isset($identifierObjects[$failedIdentifier]) ? $identifierObjects[$failedIdentifier] : null;
             recordAnacExportError($cli, $e, $failedIdentifier, $relatedObject);
+        }
+    }
+
+    // Articolazione degli uffici: CSV con tutte le aree e gli uffici, NON uno
+    // schema ANAC (adattamento agli enti locali). Blocco a se' stante, con il
+    // proprio try/catch: non dipende dal JSON art.13-pa/art.13-se, che per un
+    // ente C2 senza organi di gestione (o con un passo precedente fallito) non
+    // si pubblica, ne' deve bloccare gli altri file di art.13. Non entra nel JSON
+    // (lo schema ANAC accetta gli uffici solo dentro un organo). Ancorato alla
+    // stessa pagina di art.13-as (op, in mancanza oa).
+    $uffAnchor = $schemaBindings[\OpenPABootstrapItalia\Anac\Serializer\Art13Serializer::SCHEMA_IDENTIFIER_OP]
+        ?? $schemaBindings[\OpenPABootstrapItalia\Anac\Serializer\Art13Serializer::SCHEMA_IDENTIFIER_OA]
+        ?? null;
+    if ($uffAnchor instanceof eZContentObject && \OpenPABootstrapItalia\Anac\Art13Settings::isArticolazioneUfficiEnabled()) {
+        $uffIdentifier = \SchemaPubblicazioneLookup::SCHEMA_ARTICOLAZIONE_UFFICI;
+        try {
+            $uffSerializer = isset($serializer) ? $serializer : new \OpenPABootstrapItalia\Anac\Serializer\Art13Serializer();
+            $uffPublisher = new \OpenPABootstrapItalia\Anac\ExportPublisher($uffIdentifier, $uffAnchor->attribute('main_node')->attribute('node_id'));
+            $uffTracking = $uffPublisher->publishSingle($uffSerializer->toCsvArticolazioneUffici($uffSerializer->fetchStruttureAmministrative()), 'csv');
+            $cli->notice("anac_export: schema {$uffIdentifier} ok, ultima modifica {$uffTracking['dataUltimaModifica']}");
+            (new \OpenPABootstrapItalia\Anac\ExportErrorTracker($uffIdentifier))->clear($uffAnchor);
+        } catch (\Exception $e) {
+            eZDebug::writeError($e->getMessage(), 'anac_export.php: articolazione-uffici');
+            $cli->error("anac_export: schema {$uffIdentifier} fallito: " . $e->getMessage());
+            recordAnacExportError($cli, $e, $uffIdentifier, $uffAnchor);
         }
     }
 }

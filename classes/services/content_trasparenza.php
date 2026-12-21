@@ -522,25 +522,14 @@ class ObjectHandlerServiceContentTrasparenza extends ObjectHandlerServiceBase
     }
 
     /**
-     * Il nome ufficiale dello schema ANAC (es. "Organi di indirizzo
-     * politico") resta invariato per i link di export - vedi
-     * getAnacExports(), che lo riusa cosi' com'e' - ma come titolo della
-     * tabella live e' fuorviante per art.13-op/art.13-oa: la tabella elenca
-     * gli UFFICI raggruppati per organo, non gli organi stessi. Prefisso
-     * "Uffici degli " riusando lo stesso nome (lcfirst() per il raccordo
-     * grammaticale), non una stringa statica separata.
+     * Il titolo della tabella e' il nome dello schema, lo stesso del link di
+     * export (getAnacExports()). Per art.13-op/art.13-oa prima era "Uffici
+     * degli ...": ora la tabella mostra anche gli organi senza uffici, quindi
+     * il titolo e' semplicemente il nome degli organi.
      */
     private function getLiveRenderingBlockTitle($schema)
     {
-        $label = \SchemaPubblicazioneLookup::labelForSchema($schema);
-        if (in_array($schema, [
-            \OpenPABootstrapItalia\Anac\Serializer\Art13Serializer::SCHEMA_IDENTIFIER_OP,
-            \OpenPABootstrapItalia\Anac\Serializer\Art13Serializer::SCHEMA_IDENTIFIER_OA,
-        ], true)) {
-            return ezpI18n::tr('bootstrapitalia/anac_export', 'Offices of %label', null, ['%label' => lcfirst($label)]);
-        }
-
-        return $label;
+        return \SchemaPubblicazioneLookup::labelForSchema($schema);
     }
 
     /**

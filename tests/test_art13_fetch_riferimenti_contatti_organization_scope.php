@@ -234,8 +234,13 @@ $contattoPlaceholderCondiviso = createContactPoint("Contatto Placeholder Condivi
 $areaIndipendente1 = createOrganization("Spike Area Indipendente 1 $uniqueSuffix", TAG_ID_AREA, [], (int)$contattoPlaceholderCondiviso->attribute('id'), $ownerId, $sectionId, $orgParentNodeId, $createdObjectIds);
 $areaIndipendente2 = createOrganization("Spike Area Indipendente 2 $uniqueSuffix", TAG_ID_AREA, [], (int)$contattoPlaceholderCondiviso->attribute('id'), $ownerId, $sectionId, $orgParentNodeId, $createdObjectIds);
 
+// 6. Un ufficio ORFANO (tag "Ufficio", nessun genitore): ora tutte le unita'
+//    organizzative contano, non solo i discendenti delle radici.
+$contattoUfficioOrfano = createContactPoint("Contatto Ufficio Orfano $uniqueSuffix", '0587666666', $ownerId, $sectionId, $contactParentNodeId, $createdObjectIds);
+$ufficioOrfano = createOrganization("Spike Ufficio Orfano $uniqueSuffix", (int)eZTagsObject::fetchByRemoteID('ffa0db96c3ef447ae77164593a07b499')->attribute('id'), [], (int)$contattoUfficioOrfano->attribute('id'), $ownerId, $sectionId, $orgParentNodeId, $createdObjectIds);
+
 $solrIndexer = eZSearch::getEngine();
-foreach ([$contattoOrganoPolitico, $organoPolitico, $contattoAreaVertice, $areaVertice, $contattoUfficioFiglio, $ufficioFiglio, $radiceDup1, $radiceDup2, $contattoCondiviso, $condiviso, $contattoPlaceholderCondiviso, $areaIndipendente1, $areaIndipendente2] as $object) {
+foreach ([$contattoUfficioOrfano, $ufficioOrfano, $contattoOrganoPolitico, $organoPolitico, $contattoAreaVertice, $areaVertice, $contattoUfficioFiglio, $ufficioFiglio, $radiceDup1, $radiceDup2, $contattoCondiviso, $condiviso, $contattoPlaceholderCondiviso, $areaIndipendente1, $areaIndipendente2] as $object) {
     $solrIndexer->addObject(eZContentObject::fetch($object->attribute('id')), false);
 }
 $solrIndexer->commit();
@@ -255,6 +260,8 @@ assert_eq($occorrenzeCondiviso, 1, "Il contatto dell'organo condiviso da due rad
 
 $occorrenzePlaceholder = count(array_filter($telefoni, function ($t) { return $t === '0587555555'; }));
 assert_eq($occorrenzePlaceholder, 1, "Lo stesso contatto condiviso da due organi REALMENTE DIVERSI (non radici duplicate) compare UNA sola volta, non una per organo");
+
+assert_true(in_array('0587666666', $telefoni, true), "Il contatto di un ufficio orfano (nessun genitore) compare: contano tutte le unita' organizzative");
 
 echo "\n$PASSED passed, $FAILED failed\n";
 $script->shutdown($FAILED > 0 ? 1 : 0);

@@ -2578,6 +2578,18 @@ Sono utilizzati essenzialmente per misurare e migliorare la qualità dei siti at
       <translation>Ambito soggettivo</translation>
     </message>
     <message>
+      <source>Office structure</source>
+      <translation>Articolazione degli uffici</translation>
+    </message>
+    <message>
+      <source>Parent structure</source>
+      <translation>Struttura di appartenenza</translation>
+    </message>
+    <message>
+      <source>parent structure</source>
+      <translation>struttura di appartenenza</translation>
+    </message>
+    <message>
       <source>Political governing bodies</source>
       <translation>Organi di indirizzo politico</translation>
     </message>
@@ -2768,6 +2780,18 @@ Sono utilizzati essenzialmente per misurare e migliorare la qualità dei siti at
     <message>
       <source>Administrative and accounting report on the financial statement or annual accounts</source>
       <translation>Relazioni amministrativa e contabile al conto consuntivo o al bilancio di esercizio</translation>
+    </message>
+    <message>
+      <source>Other acts of the body</source>
+      <translation>Altri atti dell'organismo</translation>
+    </message>
+    <message>
+      <source>Denomination</source>
+      <translation>Denominazione</translation>
+    </message>
+    <message>
+      <source>Responsible structure</source>
+      <translation>Struttura responsabile</translation>
     </message>
     <message>
       <source>Executive office</source>
