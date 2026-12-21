@@ -2346,6 +2346,14 @@ Sie werden vor allem dazu verwendet, die Qualität von Websites zu messen und zu
       <source>Choose another period</source>
       <translation>Anderen Zeitraum wählen</translation>
     </message>
+    <message>
+      <source>To protect the service we need to check that the request comes from a person. The appointment has not been booked yet. Reload the page and choose the date and time again.</source>
+      <translation>Zum Schutz des Dienstes müssen wir prüfen, dass die Anfrage von einer Person stammt. Der Termin wurde noch nicht gebucht. Laden Sie die Seite neu und wählen Sie Datum und Uhrzeit erneut.</translation>
+    </message>
+    <message>
+      <source>Reload the page</source>
+      <translation>Seite neu laden</translation>
+    </message>
   </context>
   <context>
     <name>bootstrapitalia/booking/hours</name>

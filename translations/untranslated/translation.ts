@@ -2014,6 +2014,14 @@
       <translation type="unfinished"/>
     </message>
     <message>
+      <source>To protect the service we need to check that the request comes from a person. The appointment has not been booked yet. Reload the page and choose the date and time again.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <source>Reload the page</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
       <source>You have reached the maximum number of bookable appointments for the day.</source>
       <translation type="unfinished"/>
     </message>

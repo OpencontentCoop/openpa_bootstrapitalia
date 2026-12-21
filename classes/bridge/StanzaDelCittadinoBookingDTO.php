@@ -547,6 +547,19 @@ class StanzaDelCittadinoBookingDTO implements JsonSerializable
         ];
     }
 
+    /**
+     * @throws InvalidArgumentException se data o orario mancano o non sono validi
+     */
+    private function formatMeetingDateTime($time): string
+    {
+        $dateTime = DateTime::createFromFormat('Y-m-d H:i', $this->getDate() . ' ' . $time);
+        if (!$dateTime instanceof DateTime) {
+            throw new InvalidArgumentException('Invalid or missing meeting date or time');
+        }
+
+        return $dateTime->format('c');
+    }
+
     public function toMeetingPayload(int $withStatus = 0): array
     {
         if (empty($this->getFromTime()) || empty($this->getToTime())){
@@ -563,8 +576,8 @@ class StanzaDelCittadinoBookingDTO implements JsonSerializable
             'fiscal_code' => $this->getFiscalCode(),
             'name' => $this->getName() . ' ' . $this->getSurname(),
             'phone_number' => $this->getPhoneNumber(),
-            'from_time' => DateTime::createFromFormat('Y-m-d H:i', $this->getDate() . ' ' . $this->getFromTime())->format('c'),
-            'to_time' => DateTime::createFromFormat('Y-m-d H:i', $this->getDate() . ' ' . $this->getToTime())->format('c'),
+            'from_time' => $this->formatMeetingDateTime($this->getFromTime()),
+            'to_time' => $this->formatMeetingDateTime($this->getToTime()),
             'user_message' => $this->getUserMessage(),
             'reason' => $this->getReason(),
             'status' => $withStatus,

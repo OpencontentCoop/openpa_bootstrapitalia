@@ -2358,6 +2358,14 @@ Sono utilizzati essenzialmente per misurare e migliorare la qualità dei siti at
       <source>Choose another period</source>
       <translation>Scegli un altro periodo</translation>
     </message>
+    <message>
+      <source>To protect the service we need to check that the request comes from a person. The appointment has not been booked yet. Reload the page and choose the date and time again.</source>
+      <translation>Per proteggere il servizio dobbiamo verificare che la richiesta arrivi da una persona. L'appuntamento non è ancora stato prenotato. Ricarica la pagina e scegli di nuovo data e orario.</translation>
+    </message>
+    <message>
+      <source>Reload the page</source>
+      <translation>Ricarica la pagina</translation>
+    </message>
   </context>
   <context>
     <name>bootstrapitalia/booking/hours</name>

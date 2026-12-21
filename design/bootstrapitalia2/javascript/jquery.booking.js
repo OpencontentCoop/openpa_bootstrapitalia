@@ -187,6 +187,26 @@ var CodiceFiscale=function(A){var O={};function I(E){if(O[E])return O[E].exports
       }
     },
 
+    // Luogo come testo semplice: l'HTML nel corpo della POST fa scattare le regole WAF (es. OWASP XSS)
+    getPlaceText: function () {
+      return ['[data-placeTitle]', '[data-placeAddress]', '[data-placeDetail]']
+        .map(function (selector) { return $(selector).first().text() })
+        .join(' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+    },
+
+    // Cloudflare risponde con l'header cf-mitigated: challenge quando chiede una verifica anti-bot:
+    // una chiamata in background non può superarla, il cittadino deve ricaricare la pagina
+    isSecurityChallenge: function (jqXHR) {
+      try {
+        return !!(jqXHR && typeof jqXHR.getResponseHeader === 'function'
+          && jqXHR.getResponseHeader('cf-mitigated') === 'challenge')
+      } catch (e) {
+        return false
+      }
+    },
+
     tagSentryContext: function (phase, jqXHR) {
       if (!window.Sentry) return
       let code = null
@@ -205,6 +225,7 @@ var CodiceFiscale=function(A){var O={};function I(E){if(O[E])return O[E].exports
       Sentry.setTag('booking_service_id', this.settings.serviceId)
       Sentry.setTag('booking_calendar_ids', calendarIds.join(','))
       Sentry.setTag('booking_step', this.currentStep().data('step'))
+      Sentry.setTag('booking_security_challenge', this.isSecurityChallenge(jqXHR) ? 'yes' : 'no')
       Sentry.setContext('booking_failed_request', {
         status: jqXHR ? jqXHR.status : null,
         code: code
@@ -213,7 +234,9 @@ var CodiceFiscale=function(A){var O={};function I(E){if(O[E])return O[E].exports
 
     displayError: function (error) {
       let code = null
-      if (typeof error === 'object' && error.responseJSON) {
+      if (this.isSecurityChallenge(error)) {
+        code = 'security_challenge'
+      } else if (typeof error === 'object' && error.responseJSON) {
         if (error.responseJSON.hasOwnProperty('error')) {
           console.log(error.responseJSON.error)
         }
@@ -233,7 +256,10 @@ var CodiceFiscale=function(A){var O={};function I(E){if(O[E])return O[E].exports
       self.errorContainer.find('.error-message-code').hide()
       self.errorContainer.find('.error-message-generic').show()
       self.errorContainer.find('.error-goto-datetime').hide()
-      if (code) {
+      if (code === 'security_challenge') {
+        self.errorContainer.find('.error-message-generic').hide()
+        self.errorContainer.find('[data-code="security_challenge"]').show()
+      } else if (code) {
         let specificMessage = self.errorContainer.find('[data-code="' + code + '"]')
         if (specificMessage.length) {
           self.errorContainer.find('.error-message-generic').hide()
@@ -1535,7 +1561,7 @@ var CodiceFiscale=function(A){var O={};function I(E){if(O[E])return O[E].exports
           user_message: this.summary.detailsText,
           motivation_outcome: $('[data-motivation_outcome]').html(),
           reason: this.summary.subjectText,
-          place: $('[data-placeTitle]').html() + ' ' + $('[data-placeAddress]').html() + ' ' + $('[data-placeDetail]').html(),
+          place: this.getPlaceText(),
           calendar_group_config_id: this.settings.serviceId,
           calendar_group_office_id: this.currentData.office,
           calendar_group_place_id: this.currentData.placeId
@@ -1562,6 +1588,10 @@ var CodiceFiscale=function(A){var O={};function I(E){if(O[E])return O[E].exports
             }
             self.tagSentryContext('meeting', jqXHR)
             self.setCurrentData('meeting', null)
+            if (self.isSecurityChallenge(jqXHR)) {
+              self.displayError(jqXHR)
+              return
+            }
             if ($.isFunction(errorCallback)) {
               errorCallback.call(context, jqXHR)
             }
@@ -1583,7 +1613,7 @@ var CodiceFiscale=function(A){var O={};function I(E){if(O[E])return O[E].exports
           from_time: start_time,
           ezxform_token: this.settings.xtoken,
           meeting: this.currentData.meeting,
-          place: $('[data-placeTitle]').html() + ' ' + $('[data-placeAddress]').html() + ' ' + $('[data-placeDetail]').html(),
+          place: this.getPlaceText(),
           calendar_group_config_id: this.settings.serviceId,
           calendar_group_office_id: this.currentData.office,
           calendar_group_place_id: this.currentData.placeId
@@ -1610,7 +1640,11 @@ var CodiceFiscale=function(A){var O={};function I(E){if(O[E])return O[E].exports
             }
             self.tagSentryContext('draft_meeting', response)
             self.setCurrentData('meeting', null)
-            self.error('error-save-meeting-draft', response.responseJSON.error || response);
+            if (self.isSecurityChallenge(response)) {
+              self.displayError(response)
+              return
+            }
+            self.error('error-save-meeting-draft', (response.responseJSON && response.responseJSON.error) || response);
             if ($.isFunction(errorCallback)) {
               errorCallback.call(context, response)
             }
