@@ -19,6 +19,11 @@ class ServiceCategorySchemaFactory extends SchemaFactory
                 'type' => 'string',
                 'description' => 'Service category name',
             ]),
+            'description' => $this->generateSchemaProperty([
+                'type' => 'string',
+                'nullable' => true,
+                'description' => 'Service category description, in the language of the request (null if not available)',
+            ]),
         ];
 
         return $schema;
