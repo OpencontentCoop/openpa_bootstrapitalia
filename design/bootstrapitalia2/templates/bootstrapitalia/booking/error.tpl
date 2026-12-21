@@ -26,6 +26,16 @@
                             <p class="pt-3 pt-lg-4 error-message-code" data-code="yearly_reservation_limit" style="display:none">
                                 {'You have reached the maximum number of bookable appointments for the year.'|i18n('bootstrapitalia/booking')}
                             </p>
+                            <div class="pt-3 pt-lg-4 error-message-code" data-code="security_challenge" style="display:none">
+                                <p>{'To protect the service we need to check that the request comes from a person. The appointment has not been booked yet. Reload the page and choose the date and time again.'|i18n('bootstrapitalia/booking')}</p>
+                                <p>
+                                    {if $service}
+                                        <a class="btn btn-primary btn-xs" href="{concat('prenota_appuntamento?service_id=', $service.id)|ezurl(no)}"><strong>{'Reload the page'|i18n('bootstrapitalia/booking')}</strong></a>
+                                    {else}
+                                        <a class="btn btn-primary btn-xs" href="{'prenota_appuntamento'|ezurl(no)}"><strong>{'Reload the page'|i18n('bootstrapitalia/booking')}</strong></a>
+                                    {/if}
+                                </p>
+                            </div>
                             <div class="error-message-generic">
                                 <br>
                                 <p>
