@@ -28,24 +28,6 @@ class ServiceCategoryOperationFactory extends GetOperationFactory implements Cac
     {
         $path = $endpointFactory->getBaseUri() . $endpointFactory->getPath();
 
-        if ($this->getCurrentRequestLanguage() !== eZLocale::currentLocaleCode()) {
-            $parts = explode('-', $this->getCurrentRequestLanguage());
-            $locale = $parts[0];
-            $accessName = sprintf(
-                '%s_%s_frontend',
-                OpenPABase::getCurrentSiteaccessIdentifier(),
-                $locale
-            );
-            if (file_exists('settings/siteaccess/' . $accessName)) {
-                eZSiteAccess::change([
-                    'name' => $accessName,
-                    'type' => eZSiteAccess::TYPE_STATIC,
-                ]);
-                eZINI::resetAllInstances(false);
-                unset($GLOBALS['eZDBGlobalInstance']);
-            }
-        }
-
         $result = new \ezpRestMvcResult();
         $result->variables = [
             'items' => [],
@@ -63,15 +45,47 @@ class ServiceCategoryOperationFactory extends GetOperationFactory implements Cac
                 'hide_empty_tag_callback',
                 ['OpenPABootstrapItaliaOperators', 'tagTreeHasContents'],
             ]);
+            $locale = $this->getCurrentRequestLanguage();
             foreach ($tagMenu['children'] as $item) {
-                $result->variables['items'][] = [
-                    'name' => $item['item']['name'],
-                ];
+                $result->variables['items'][] = $this->serializeCategory($item['item'], $locale);
             }
             $result->variables['count'] = count($result->variables['items']);
         }
 
         return $result;
+    }
+
+    /**
+     * Nome e descrizione sono letti nella lingua della richiesta (Accept-Language),
+     * come negli altri endpoint, senza cambiare siteaccess.
+     * La descrizione e' null se non esiste per quella lingua.
+     */
+    private function serializeCategory(array $menuItem, string $locale): array
+    {
+        $name = $menuItem['name'];
+        $description = null;
+
+        $tag = eZTagsObject::fetchByRemoteID($menuItem['remote_id']);
+        if ($tag instanceof eZTagsObject) {
+            $name = $tag->getKeyword($locale) ?: $name;
+            $tagDescription = eZTagsDescription::fetchObject(
+                eZTagsDescription::definition(),
+                null,
+                [
+                    'keyword_id' => $tag->attribute('id'),
+                    'locale' => $locale,
+                ]
+            );
+            if ($tagDescription instanceof eZTagsDescription) {
+                $text = trim((string)$tagDescription->attribute('description_text'));
+                $description = $text !== '' ? $text : null;
+            }
+        }
+
+        return [
+            'name' => $name,
+            'description' => $description,
+        ];
     }
 
     /**
