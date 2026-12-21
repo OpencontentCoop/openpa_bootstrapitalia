@@ -10,7 +10,8 @@ namespace OpenPABootstrapItalia\Anac;
  * solo come renderlo disponibile in una forma pronta per il rendering live
  * (righe appiattite, JSON gia' incorporabile in sicurezza in pagina).
  *
- * Registrata in LiveRenderingRegistry sotto gli schemi art.13-op/art.13-oa -
+ * Registrata in LiveRenderingRegistry sotto gli schemi art.13-op/art.13-oa e
+ * articolazione-uffici -
  * e' quella classe, non questa, a decidere SE una pagina entra in modalita'
  * live (in base a quali schemi_pubblicazione dichiara).
  */
@@ -34,13 +35,13 @@ class PageArticolazioneUfficiProvider
     }
 
     /**
-     * @return string JSON di righe {organo, competenzeOrgano, denominazione,
+     * @return string JSON di righe {organo, competenzeOrgano, organoUrl, denominazione,
      *         url, tipologia, competenze, nominativo, telefono, email} - una
      *         riga per ufficio, stesso appiattimento organo->uffici gia'
      *         fatto da Art13Serializer::toCsvOrganiUffici() ma qui per
      *         DataTables lato client invece che per un file CSV. Un organo
-     *         senza uffici non produce nessuna riga - stesso comportamento
-     *         del CSV. `tipologia` (Ufficio dirigenziale/non dirigenziale) e'
+     *         senza uffici produce una riga con le colonne dell'ufficio
+     *         vuote (a differenza del CSV ANAC, dove non ha righe). `tipologia` (Ufficio dirigenziale/non dirigenziale) e'
      *         calcolata allo stesso modo per qualunque ufficio, politico o
      *         amministrativo (fetchUfficiFigli() non fa differenza) - e il
      *         CSV di questo stesso schema la usa gia' (due colonne
@@ -57,14 +58,61 @@ class PageArticolazioneUfficiProvider
         return $this->toSafeJson($this->flattenRows($this->getOrganiAmministrativi()));
     }
 
+    /**
+     * @return string JSON di righe {struttura, competenzeStruttura,
+     *         denominazione, url, tipologia, competenze, nominativo, telefono,
+     *         email} per la tabella "Articolazione degli uffici": una riga per
+     *         coppia struttura di appartenenza -> struttura (le prime due
+     *         colonne corrispondono a organo/competenzeOrgano della tabella
+     *         degli organi). Stessa fonte del CSV articolazione-uffici.
+     */
+    public function getArticolazioneUfficiRowsJson()
+    {
+        $rows = [];
+        foreach ($this->serializer->fetchStruttureAmministrative() as $struttura) {
+            $rows[] = [
+                'struttura' => $struttura['struttura'],
+                'competenzeStruttura' => $struttura['competenzeStruttura'],
+                'denominazione' => $struttura['denominazione'],
+                'url' => $struttura['url'] ?? null,
+                'tipologia' => $this->translateTipologia($struttura['tipologia']),
+                'competenze' => $struttura['competenze'],
+                'nominativo' => $struttura['nominativo'],
+                'telefono' => $struttura['contatti']['recapitoTelefonico'] ?? '',
+                'email' => $struttura['contatti']['postaElettronicaOrdinaria'] ?? '',
+            ];
+        }
+
+        return $this->toSafeJson($rows);
+    }
+
     private function flattenRows(array $organi)
     {
         $rows = [];
         foreach ($organi as $organo) {
+            // Un organo senza uffici (es. un Consiglio comunale) compare comunque
+            // in tabella, con le colonne dell'ufficio vuote. Nel CSV ANAC no
+            // (una riga per coppia organo-ufficio), nel JSON si' con "uffici": [].
+            if (empty($organo['uffici'])) {
+                $rows[] = [
+                    'organo' => $organo['denominazione'],
+                    'competenzeOrgano' => $organo['competenze'],
+                    'organoUrl' => $organo['url'] ?? null,
+                    'denominazione' => '',
+                    'url' => null,
+                    'tipologia' => '',
+                    'competenze' => '',
+                    'nominativo' => '',
+                    'telefono' => '',
+                    'email' => '',
+                ];
+                continue;
+            }
             foreach ($organo['uffici'] as $ufficio) {
                 $rows[] = [
                     'organo' => $organo['denominazione'],
                     'competenzeOrgano' => $organo['competenze'],
+                    'organoUrl' => $organo['url'] ?? null,
                     'denominazione' => $ufficio['denominazione'],
                     'url' => $ufficio['url'] ?? null,
                     'tipologia' => $this->translateTipologia($ufficio['tipologia']),

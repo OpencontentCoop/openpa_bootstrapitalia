@@ -2558,6 +2558,18 @@ Sie werden vor allem dazu verwendet, die Qualität von Websites zu messen und zu
       <translation>Persönlicher Geltungsbereich</translation>
     </message>
     <message>
+      <source>Office structure</source>
+      <translation>Ämtergliederung</translation>
+    </message>
+    <message>
+      <source>Parent structure</source>
+      <translation>Übergeordnete Struktur</translation>
+    </message>
+    <message>
+      <source>parent structure</source>
+      <translation>übergeordnete Struktur</translation>
+    </message>
+    <message>
       <source>Political governing bodies</source>
       <translation>Politische Führungsorgane</translation>
     </message>
@@ -2756,6 +2768,18 @@ Sie werden vor allem dazu verwendet, die Qualität von Websites zu messen und zu
     <message>
       <source>Administrative and accounting report on the financial statement or annual accounts</source>
       <translation>Verwaltungs- und Rechnungsbericht zum Rechnungsabschluss oder zum Jahresabschluss</translation>
+    </message>
+    <message>
+      <source>Other acts of the body</source>
+      <translation>Sonstige Akte des Gremiums</translation>
+    </message>
+    <message>
+      <source>Denomination</source>
+      <translation>Bezeichnung</translation>
+    </message>
+    <message>
+      <source>Responsible structure</source>
+      <translation>Verantwortliche Struktur</translation>
     </message>
     <message>
       <source>Executive office</source>
