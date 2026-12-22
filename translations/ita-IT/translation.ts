@@ -2993,6 +2993,34 @@ Sono utilizzati essenzialmente per misurare e migliorare la qualità dei siti at
       <source>Preparatory acts</source>
       <translation>Atti istruttori</translation>
     </message>
+    <message>
+      <source>Export errors</source>
+      <translation>Errori export</translation>
+    </message>
+    <message>
+      <source>schemas with errors</source>
+      <translation>schemi con errori</translation>
+    </message>
+    <message>
+      <source>Data export errors in the ANAC schemas</source>
+      <translation>Errori esportazione dati negli schemi ANAC</translation>
+    </message>
+    <message>
+      <source>Loading…</source>
+      <translation>Caricamento in corso…</translation>
+    </message>
+    <message>
+      <source>No errors: all the exports went through.</source>
+      <translation>Nessun errore: tutti gli export sono andati a buon fine.</translation>
+    </message>
+    <message>
+      <source>Unable to load the list. Reload the page and try again.</source>
+      <translation>Non riesco a caricare l'elenco. Ricarica la pagina e riprova.</translation>
+    </message>
+    <message>
+      <source>Not linked to any page</source>
+      <translation>Non collegato a nessuna pagina</translation>
+    </message>
   </context>
   <context>
     <name>bootstrapitalia/csvimport</name>

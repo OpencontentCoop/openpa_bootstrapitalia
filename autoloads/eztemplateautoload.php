@@ -69,6 +69,7 @@ $eZTemplateOperatorArray = [
             'has_child_pending_approval',
             'can_approve_version',
             'is_approval_enabled',
+            'anac_export_errors_count',
             'current_user_needs_approval',
             'pending_approval_count',
             'approval_status_by_version_id',
