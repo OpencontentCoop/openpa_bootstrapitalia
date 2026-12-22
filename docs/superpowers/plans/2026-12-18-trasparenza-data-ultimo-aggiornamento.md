@@ -1,6 +1,6 @@
 # Data "Ultimo aggiornamento" delle pagine di trasparenza: analisi e piano
 
-> **Stato: da validare.** Piano scritto il 2026-12-18, non implementato. Prima di partire va validato (task 0 e inventario), e le tre decisioni in fondo vanno prese da Marco.
+> **Stato (2026-12-22): implementato in locale, da validare su QA.** Task 1, 2, 4 e 5 fatti e provati nel container (vedi «Risultati in locale» in fondo); Task 3 chiuso (limite accettato); restano le misure su QA del Task 0 e la verifica finale del Task 6. Nessun commit ancora.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -42,7 +42,7 @@ Limiti: la seconda strada vede solo i figli diretti (non i nipoti) e non vede le
 
 | Fonte dei dati della pagina | Coperta da `modified_subnode`? | Come si copre |
 |---|---|---|
-| Tabella con campi della pagina | sì (la pagina è il nodo) | nulla da fare |
+| Tabella con campi della pagina (`fields`) | **no, errore del piano** (verificato dalla revisione del 2026-12-22): la tabella interroga Solr su classe e ramo dichiarati, spesso tutto il sito (`parent:1`, 73 casi nell'installer), non i figli della pagina | stessa query della tabella, `sort [modified=>desc]`, `limit` 3 (`getTableFieldsModified()`) |
 | Elenco di figli, anche popolati da integrazione | sì sulle pagine foglia, se l'integrazione pubblica con le API normali di eZ; sulle pagine con sottopagine, solo i figli diretti non-pagina (query) | nulla da fare sulle foglie; da provare con un'integrazione vera |
 | Cancellazione, nascondimento, spostamento di un figlio | sì (`removeThis`, `hideSubTree`, `move`) | nulla da fare; lo spostamento aggiorna il nuovo padre, il vecchio è da verificare |
 | Dataset (righe in `ocopendatadataset`, non sono nodi) | **no**: `data_int` dell'attributo si scrive solo alla creazione di una riga (`OpendataDatasetDefinition.php:220`), non in `updateDataset()` né in `deleteDataset()` | dove c'è l'export, la sua data (modifiche e cancellazioni comprese, con i limiti sotto); task 3 (opzionale) solo per i dataset senza export |
@@ -129,7 +129,9 @@ Limiti: la seconda strada vede solo i figli diretti (non i nipoti) e non vede le
 - [ ] **Step 3: controllare il tedesco** (etichetta e formato).
 - [ ] **Step 4: commit** (solo su richiesta di Marco).
 
-### Task 3 (opzionale): Dataset che spostano la data (repository `occustomfind`)
+### Task 3 (CHIUSO, non si fa): Dataset che spostano la data (repository `occustomfind`)
+
+> **Chiuso il 2026-12-22 da Marco: si accetta il limite.** I dataset senza export non spostano la data; con l'export attivo la sua data li copre. Il testo qui sotto resta come riferimento se un giorno servisse.
 
 **Si fa solo se l'inventario (task 0, step 0) trova enti con dataset in pagina e senza export attivo per quello schema.** Dove l'export c'è, la sua data copre già creazione, modifica e cancellazione delle righe, con i limiti dichiarati sopra.
 
@@ -202,7 +204,51 @@ Limiti: la seconda strada vede solo i figli diretti (non i nipoti) e non vede le
 | Modifica a un altro repository (`occustomfind`) | task 3 opzionale; se serve, PR separata e rilascio coordinato; senza il task 3 un dataset senza export lascia la data della pagina |
 | Data dell'export in ritardo di circa 24 ore o ferma se l'export fallisce | è una fonte tra tante: le altre (figli, Solr) coprono lo stesso evento quando esistono; dichiarato nei limiti |
 
-**Da decidere con Marco (una alla volta):**
-1. Togliere "Data" solo sulle pagine di trasparenza o su tutti i tipi di contenuto? Proposta: solo trasparenza, come nel ticket.
-2. Per le tabelle live accettiamo che la data possa tornare indietro se si cancella l'ultimo oggetto? Proposta: sì, documentato; si rivede solo se il task 0 mostra un caso reale.
-3. Il task 3 (dataset senza export) è in un altro repository: lo facciamo solo se l'inventario trova enti che ne hanno bisogno? Proposta (confermata il 2026-12-18): sì, opzionale; si parte dai task 0, 1, 2 e 4 con l'export come fonte in più.
+**Decisioni di Marco (2026-12-22):**
+1. «Data» tolta solo sulle pagine di trasparenza: **deciso, sì**.
+2. Data che può tornare indietro per le tabelle live: **accettata ma con riserva** («un po' mi preoccupa che non sia salvata»). Provata in locale (vedi sotto): con l'export attivo non scende; senza export sì. Alternativa se serve: salvare un valore che non scende (vedi «Se la data deve poter solo salire»).
+3. Task 3 (dataset senza export): **chiuso, limite accettato**.
+4. La data dell'export **si tiene**, dichiarata come fonte.
+
+## Risultati in locale (2026-12-22, container `sito-comunale-dev`, 230 pagine di trasparenza)
+
+**Eventi che muovono `modified_subnode`** (provati con oggetti veri e le operazioni dei redattori, `tests/test_trasparenza_last_update_service.php`, 24 controlli): nuovo figlio, modifica, cancellazione (anche dell'ultimo figlio rimasto), nascondimento, riesposizione, spostamento dentro **e fuori** (aggiorna anche il vecchio padre). Le sottopagine non spostano il padre; sezione con sole sottopagine = data della propria pagina; `modified_subnode = 0` = data della pagina; contenuto che non è pagina di trasparenza = 0. Provato che il test sa fallire (rotta la regola delle sottopagine: 2 controlli rossi).
+
+**Tabelle live** (`tests/test_live_rendering_last_modified.php`, 29 controlli, Solr vero): ogni schema si muove solo per i contenuti della sua tabella (classe e tag, sinonimi compresi per art.23); un errore di Solr o l'assenza di contenuti dà 0 senza rompere la pagina; cancellando l'ultimo documento la data scende (limite dichiarato).
+
+**Costo** (tutte le 230 pagine, cache oggetti fredda): media 4-6 ms; le sole 10 pagine con tabelle live costano 30-170 ms (query Solr + lettura degli export), rispetto al rendering della tabella stessa. Pagina con più figli (20): 2 ms. **Nessuna cache da 60 secondi sul valore Solr**: finirebbe nell'HTML in cache e lo lascerebbe vecchio, che è l'errore da evitare.
+
+**Giro completo via HTTP** (anonimo, Varnish locale): pubblicando un figlio la data cambia subito; cancellandolo cambia di nuovo. Un contenuto pubblicato sotto un figlio (nipote) sposta `modified_subnode` ma non svuota la cache della pagina: la data compare alla rigenerazione successiva (la pagina non mostra i nipoti: coerente).
+
+**Pagine con export:** la data segue l'export più recente (es. «Articolazione degli uffici» = export del 21/12 09:45, più recente dei contenuti del 18/12): l'export si muove anche per le cancellazioni, quindi tiene ferma la data.
+
+**Test del progetto:** 59 su 66 passano; i 7 che non passano (`art23_fetch_provvedimenti…`, `art23_private_visibility` a volte, `art23_serializer_csv`, `art23_serializer_tag_resolution`, `homepage_lock_edit_banner`, `live_rendering_registry`, `page_provvedimenti_provider`) falliscono **uguali anche senza le modifiche** (verificato con `git stash`): dati locali diversi dal previsto, variabili `EZINI_` che vincono sui test dell'INI, memoria esaurita. Due di questi lasciano oggetti di prova nel database quando vanno in errore (puliti a mano il 2026-12-22).
+
+**Ancora da misurare su QA (Task 0):** rumore di `modified_subnode` per eventi non redazionali (script che chiamano `store()`), costo Solr sull'ente con più documenti, ritardo reale della cache in produzione, sezioni con contenuti a più livelli sotto un contenitore non-pagina.
+
+**Revisione indipendente (2026-12-22, modello Opus, contesto nuovo):** 1 critico, 4 importanti, 6 minori. Corretti con test rossi prima e verdi dopo: tabelle dichiarative non viste (critico); cancellare, nascondere o spostare un figlio diretto di una sezione con sottopagine non spostava la data; il plugin che svuota la cache non conosceva i tag di art.23; la data delle tabelle live dipendeva dai permessi dell'utente e non vedeva i nodi nascosti; art.35 non contava uffici e servizi collegati; `exportTimestamp()` accettava solo stringhe (tracking corrotto = pagina rotta); un risultato Solr non caricabile nascondeva i successivi; un `remote_id` vuoto nella configurazione. Provata anche la mutazione (tabelle dichiarative disattivate: test rosso). Minori non fatti: art.13-op e art.13-oa eseguono due volte la stessa query Solr sulla stessa pagina (due query da pochi ms); i tracking vecchi senza ora mostrano fine giornata; il piano di esecuzione della query «ha sottopagine?» sul tenant più grande va verificato su QA (in locale su 9.151 figli: 2,7 ms); `test_live_rendering_last_modified.php` richiede `EnableAnacLiveRendering=enabled`.
+
+## Punto aperto: pagine con tabella `fields` e senza schema (ritardo di cache)
+
+Una pagina con una tabella dichiarativa (campo `fields`, spesso `parent:1`, quindi tutto il sito) e **senza** `schema_pubblicazione` calcola la data giusta quando viene rigenerata, ma **nessun meccanismo svuota la sua cache** quando cambia un contenuto lontano da lei:
+- il plugin `ezfIndexLiveRenderingCacheBust` agisce solo sulle pagine legate a uno schema con tabella live;
+- il cron di export (due volte al giorno) svuota anch'esso solo le pagine con schema legato.
+
+La data nuova compare quando qualcosa svuota quella pagina: una modifica alla pagina, la pubblicazione di un figlio, una pulizia generale della cache o la scadenza del TTL. Il ritardo **non è limitato da noi**.
+
+Quanto vale in pratica non è noto:
+- ticket 31785 (indagine passata): TTL di Varnish SaaS «decine di secondi, pochi minuti», grace 1 ora; non verificato di nuovo;
+- VCL di riferimento nel repo (`ocfoshttpcache/doc/default.vcl`): 31 giorni per le risposte 200, invalidate solo da ban;
+- in locale gli header dicono `no-cache, private` ma Varnish tiene comunque la pagina: contano la VCL e i ban, non gli header.
+
+**Verificato in locale (2026-12-22):** una pagina senza schema con un documento pubblicato come figlio si aggiorna subito (cache svuotata, data nuova, non scende alla cancellazione). Il ritardo riguarda solo i contenuti pubblicati altrove e mostrati da `fields`.
+
+**Decisione (Marco, da prendere):**
+1. **Misurare su QA** (Task 0): pubblicare un contenuto letto da una tabella `fields` e cronometrare dopo quanto cambia la data. Se il TTL reale è di minuti il ritardo è accettabile e si dichiara.
+2. **Chiuderlo nel codice**, se il TTL è di ore o giorni: il plugin deve svuotare anche le pagine con `fields` che leggono quella classe o quel tag. Le tabelle `fields` sono libere, quindi serve un indice «pagina → classi che legge» (più costoso e delicato: non si può riusare la mappa per schema).
+
+Raccomandazione: prima la 1.
+
+## Se la data deve poter solo salire (non fatto, da decidere)
+
+Oggi la data delle tabelle live è un massimo calcolato, quindi può scendere se si cancella l'ultimo oggetto e non c'è l'export. Per un valore che non scende servirebbe **salvarlo**: scrivere `updateAndStoreModified()` sulle pagine di trasparenza interessate a ogni pubblicazione **e cancellazione** di un oggetto rilevante (plugin Solr `ezfIndexLiveRenderingCacheBust`, già presente per la cache, più un aggancio alla cancellazione). Pro: lettura a costo zero (niente query Solr), mai a ritroso. Contro: codice nuovo su ogni cancellazione di documenti e organizzazioni di tutti gli enti, filtro dei tag da duplicare in due punti, rischio di contesa sulle righe degli antenati durante le importazioni. Raccomandazione: non farlo ora; rivedere se QA mostra un caso reale.

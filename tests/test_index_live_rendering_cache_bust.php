@@ -105,5 +105,22 @@ if (!empty($documents)) {
     echo "\033[33m[SKIP]\033[0m Nessun documento in questo ambiente\n";
 }
 
+// --- tag di art.23 (provvedimenti): la pagina "Provvedimenti" mostra la data nell'HTML in cache, quindi un
+//     provvedimento nuovo deve svuotarla (anche quando e' taggato con un sinonimo)
+$relevant = ezfIndexLiveRenderingCacheBust::relevantDocumentTagRemoteIds();
+$art23Ids = array_keys(\OpenPABootstrapItalia\Anac\Serializer\Art23Serializer::REMOTE_ID_TO_INFO);
+assert_true(count(array_diff($art23Ids, $relevant)) === 0, 'I tag di art.23 sono tra quelli che svuotano la cache');
+$synonymRemoteIds = [];
+foreach ($art23Ids as $remoteId) {
+    $tag = eZTagsObject::fetchByRemoteID($remoteId);
+    if ($tag instanceof eZTagsObject) {
+        foreach ($tag->getSynonyms() as $synonym) {
+            $synonymRemoteIds[] = $synonym->attribute('remote_id');
+        }
+    }
+}
+assert_true(!empty($synonymRemoteIds) && ezfIndexLiveRenderingCacheBust::hasRelevantTag([$synonymRemoteIds[0]]), 'Un sinonimo di un tag di art.23 svuota la cache');
+assert_true(!ezfIndexLiveRenderingCacheBust::hasRelevantTag(['tag-inesistente']), 'Un tag qualunque non svuota la cache');
+
 echo "\n$PASSED passed, $FAILED failed\n";
 $script->shutdown($FAILED > 0 ? 1 : 0);

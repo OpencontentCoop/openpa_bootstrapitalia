@@ -1437,6 +1437,64 @@ Test:
 - `tests/test_art42_serializer.php` e `tests/test_art42_json_schema.php`: logica pura, immagine cms per il vendor;
 - `tests/test_art42_wiring.php`: kernel; il cron non è includibile, quindi `publishArt42()` si verifica end-to-end.
 
+## Data «Ultimo aggiornamento» delle pagine di trasparenza (issue #596)
+
+In fondo a ogni `pagina_trasparenza` si mostra una sola data, «Ultimo aggiornamento»; la «Data» di pubblicazione non c'è più
+su queste pagine (`parts/amministrazione_trasparente/last_update.tpl`, incluso da `pagina_trasparenza.tpl` di
+`bootstrapitalia2` e `bootstrapitalia2110` e da `_custom_trasparenza.tpl`). Gli altri tipi di contenuto non cambiano.
+
+**Non è salvata in nessun posto**: l'attributo `$openpa.content_trasparenza.last_update`
+(`ObjectHandlerServiceContentTrasparenza::getLastUpdate()`) la calcola a ogni generazione della pagina e segue la cache HTML
+(eZ, Varnish). Nessun attributo nuovo, nessun cambio all'installer.
+
+`TrasparenzaLastUpdate::resolve()` (logica pura, `classes/TrasparenzaLastUpdate.php`) prende il **massimo** dei valori positivi
+di queste fonti (0 = non mostrare):
+
+| Fonte | Come si legge | Costo |
+|---|---|---|
+| La pagina stessa | `modified` dell'oggetto | nullo |
+| Contenuti (figli) | `getChildrenModified()`, regola sotto | una riga per chiave primaria |
+| Tabelle dichiarative (campo `fields`) | `getTableFieldsModified()`: la stessa query della tabella (spesso `parent:1`, tutto il sito) con `sort [modified=>desc]`, `limit` 3; esclude le tabelle sostituite dal rendering live e quelle `require_user` | una query Solr per tabella |
+| Tabelle live | `LiveRenderingRegistry::lastModifiedFor($schema)`: una query Solr, `limit 1`, ordinata per `modified` decrescente | 20-40 ms per tabella |
+| Export ANAC già pubblicati | `dataUltimaModifica` e `oraUltimaModifica` del tracking (`TrasparenzaLastUpdate::exportTimestamp()`; senza ora, fine giornata) | una lettura di `eZSiteData` per schema |
+
+**Sottopagine indipendenti.** Una modifica in una sottopagina non sposta la pagina padre. `getChildrenModified()`:
+- pagina **foglia** (nessun figlio diretto `pagina_trasparenza`): `modified_subnode` del nodo principale, che eZ aggiorna su nodo e antenati a
+  ogni pubblicazione, modifica, cancellazione, nascondimento, riesposizione e spostamento (anche sul vecchio padre: verificato);
+- pagina **con sottopagine**: se la sezione è stata toccata dopo l'ultima sottopagina (`modified_subnode` della sezione maggiore di quello di
+  tutte le sue sottopagine) l'ultimo evento non viene da una sottopagina e vale il suo `modified_subnode` (copre cancellazioni, nascondimenti,
+  spostamenti di figli diretti); altrimenti il massimo di `modified` dei figli diretti che non sono pagine di trasparenza, 0 se non ce ne sono.
+Si usa il nodo principale, così una pagina presente in più posizioni mostra la stessa data.
+
+**Tabelle live.** Ogni schema con tabella live usa lo stesso filtro della tabella: i documenti riusano la query dei serializer
+(`Art23Serializer::lastModifiedQuery()`, `Art31Serializer::lastModifiedQuery()`, `Art12DocumentiSerializer::tagsQuery()`);
+gli altri sono classi in `LiveRenderingRegistry::LAST_MODIFIED_CLASSES`. **Un nuovo schema con tabella live deve dichiarare qui la sua
+fonte**, altrimenti la sua data non si muove (resta quella delle altre fonti). Un errore di Solr non rompe la pagina: si registra e vale 0; l'intero calcolo è protetto e ripiega sulla data di modifica della pagina.
+Le query girano senza policy dell'utente e ignorando la visibilità dei nodi (`LiveRenderingRegistry::lastModifiedForQuery()`): la data finisce in una pagina
+in cache servita a tutti, quindi un contenuto non pubblico può spostarla (eccesso), mai il contrario.
+**La cache HTML della pagina si svuota dal plugin `ezfIndexLiveRenderingCacheBust`**: un nuovo schema live o una nuova famiglia di tag va dichiarata anche lì
+(`relevantDocumentTagRemoteIds()`: ora include i tag di art.23, sinonimi compresi), altrimenti la data nuova compare solo alla scadenza della cache.
+Il plugin è **mirato**: `LiveRenderingRegistry::schemasForClass()` e `schemasForDocumentTags()` (stesse fonti della data) dicono quali schemi tocca un contenuto, e `clearCachesForSchemas()` svuota solo le loro pagine (pubblicare una persona svuota gli organi di art.13, non i provvedimenti). Il cron usa invece `clearAllCaches()`, incondizionato.
+`tests/test_live_rendering_registry_consistency.php` lo verifica: ogni schema di `PROVIDERS` ha una query per la data, ogni classe e ogni tag contati svuotano la cache, e ciascuno solo le pagine dei propri schemi.
+Non c'è una cache sul valore: finirebbe nell'HTML in cache e lo lascerebbe vecchio.
+
+**Limiti noti (dichiarati, non difetti):**
+- **Può tornare indietro** per una tabella live senza export, se si cancella l'ultimo oggetto inserito (il massimo scende alla modifica
+  precedente). Con l'export attivo il suo `dataUltimaModifica` (che si muove anche per le cancellazioni, al massimo una volta al giorno) la tiene ferma.
+- **Per eccesso**: `modified_subnode` si muove anche per eventi che il cittadino non vede (cambi di stato, `store()` da script,
+  contenuti sotto un figlio); le tabelle di art.13 contano anche ruoli e persone; art.35 conta solo i procedimenti.
+- **Per difetto, dichiarati**: art.39 non conta i nomi dei documenti collegati alle varianti; ufficio, servizio, titolare, luogo e orari collegati a un procedimento (art.35)
+  non sono contati (rinominare solo un ufficio non sposta la data); in una sezione con sottopagine, una cancellazione di un figlio diretto non si vede più dopo che una sottopagina è stata toccata;
+  le tabelle dichiarative non vedono i campi di oggetti collegati (es. il nome di un ufficio mostrato in una cella).
+- **Dataset senza export** non spostano la data (le righe non sono nodi eZ): decisione di Marco, 2026-12-22.
+- **L'export ha ritardo** fino a circa un giorno e non si muove se fallisce.
+- **Cache**: un contenuto pubblicato sotto un figlio (nipote) sposta `modified_subnode` ma non svuota la cache della pagina: la data
+  compare alla rigenerazione successiva. Coerente: la pagina non mostra i nipoti.
+- Sulle pagine con sottopagine il calcolo costa in proporzione ai figli propri.
+
+Test: `tests/test_trasparenza_last_update.php` (logica pura), `tests/test_trasparenza_last_update_service.php` e
+`tests/test_live_rendering_last_modified.php` (kernel, Solr, oggetti veri nel container).
+
 ## Gestione errori e casi limite
 
 ### Le due eccezioni di dominio, e cosa succede davvero quando scattano

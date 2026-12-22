@@ -115,35 +115,279 @@ class LiveRenderingRegistry
     }
 
     /**
-     * Invalida la cache HTTP di ogni pagina_trasparenza che ha attivo un
-     * fornitore di rendering live qui registrato - chiamato sia dal plugin
-     * di indicizzazione Solr (classes/indexplugins/index_live_rendering_cache_bust.php,
-     * sulla pubblicazione di organization/time_indexed_role/online_contact_point)
-     * sia dal cron di export ANAC (cronjobs/anac_export.php, come rete di
-     * sicurezza incondizionata) - un unico punto che decide quali pagine
-     * invalidare e come, cosi' le due chiamate non possono disallinearsi.
+     * Classi eZ mostrate dalle tabelle live che non filtrano per tag (stessa
+     * idea di REPLACES_CLASS_IDENTIFIER, ma per la data di ultima modifica):
+     * uno schema qui elencato si muove per qualunque oggetto di queste classi.
+     * Per eccesso, mai per difetto: le tabelle di art.13 mostrano anche i
+     * responsabili (ruoli e persone), quindi anche quelle classi contano.
+     */
+    const LAST_MODIFIED_CLASSES = [
+        'art.13-op' => ['organization', 'online_contact_point', 'time_indexed_role', 'public_person'],
+        'art.13-oa' => ['organization', 'online_contact_point', 'time_indexed_role', 'public_person'],
+        'art.13-rif' => ['organization', 'online_contact_point'],
+        'art.35-proc' => ['administrative_procedure'],
+        'art.39-varianti' => ['urban_variant', 'urban_proposal'],
+    ];
+
+    /**
+     * Query Solr (senza ordinamento) con gli stessi filtri della tabella live
+     * dello schema: classe e, per i documenti, tag. I filtri dei documenti
+     * vengono dai serializer che alimentano la tabella (nessuna copia a mano).
      *
-     * Non mira a sapere QUALE pagina specifica e' stata effettivamente
-     * modificata (richiederebbe risalire schema_pubblicazione per ogni
-     * pubblicazione in modo mirato, costoso e fragile) - invalida tutte le
-     * pagine con un fornitore attivo. Il numero di pagina_trasparenza per
-     * tenant e' tipicamente poche unita', quindi il costo resta contenuto.
+     * @return string|null null se lo schema non ha una tabella live, o se i suoi
+     *         tag non esistono su questo sito
+     */
+    public static function lastModifiedQuery($schemaIdentifier)
+    {
+        if (isset(self::LAST_MODIFIED_CLASSES[$schemaIdentifier])) {
+            return 'classes [' . implode(',', self::LAST_MODIFIED_CLASSES[$schemaIdentifier]) . ']';
+        }
+
+        switch ($schemaIdentifier) {
+            case 'art.23-org':
+                return (new Serializer\Art23Serializer())->lastModifiedQuery('organi');
+            case 'art.23-altra-tipologia':
+                return (new Serializer\Art23Serializer())->lastModifiedQuery('dirigenti');
+            case 'art.31-oiv':
+                return (new Serializer\Art31Serializer())->lastModifiedQuery(Serializer\Art31Serializer::OIV_KEYS);
+            case 'art.31-or':
+                return (new Serializer\Art31Serializer())->lastModifiedQuery(Serializer\Art31Serializer::OR_KEYS);
+            case 'art.12-cod':
+                return Serializer\Art12DocumentiSerializer::tagsQuery([Serializer\Art12DocumentiSerializer::codiceTagRemoteId()]);
+            case 'art.12-prog':
+                return Serializer\Art12DocumentiSerializer::tagsQuery(Serializer\Art12DocumentiSerializer::TAG_PROGRAMMAZIONE);
+        }
+
+        return null;
+    }
+
+    /**
+     * Data di ultima modifica (timestamp) dei contenuti mostrati dalla tabella
+     * live dello schema: una query Solr, `limit 1`, ordinata per modifica
+     * decrescente. 0 se lo schema non ha una tabella live attiva, se non ci sono
+     * contenuti o se Solr non risponde: un errore qui non deve rompere la pagina,
+     * si registra e si prosegue (la data resta quella delle altre fonti).
      *
-     * @param array|null $bindings risultato gia' calcolato di
-     *        SchemaPubblicazioneLookup::fetchAllBindings(), per evitare una
-     *        scansione duplicata quando il chiamante lo ha gia' - se omesso,
-     *        viene calcolato qui.
+     * Limite noto: e' un massimo, non un valore salvato. Cancellando l'ultimo
+     * oggetto inserito la data scende alla modifica precedente.
+     *
+     * @param callable|null $reader function(string $query, int $limit, int $offset, array $params): array{objects: \eZContentObject[]};
+     *        di default SolrQueryReader::fetchPage (parametro per i test del caso "Solr non risponde")
+     * @return int
+     */
+    public static function lastModifiedFor($schemaIdentifier, callable $reader = null)
+    {
+        if (!self::hasProvider($schemaIdentifier)) {
+            return 0;
+        }
+
+        try {
+            $query = self::lastModifiedQuery($schemaIdentifier);
+        } catch (\Throwable $e) {
+            \eZDebug::writeError($schemaIdentifier . ': ' . $e->getMessage(), __METHOD__);
+
+            return 0;
+        }
+
+        return $query === null ? 0 : self::lastModifiedForQuery($query, $reader);
+    }
+
+    /**
+     * Data di ultima modifica (timestamp) del primo contenuto, per modifica
+     * decrescente, che una query Solr trova. Parametri di ricerca uguali per tutti:
+     * senza policy dell'utente e ignorando la visibilita' dei nodi, perche' la data
+     * finisce in una pagina in cache servita a tutti (anonimi compresi) e le tabelle
+     * leggono con permessi propri. Puo' sbagliare solo per eccesso (un contenuto
+     * non pubblico sposta la data), mai per difetto.
+     *
+     * Serve sia alle tabelle live sia alle tabelle dichiarative (campo `fields`).
+     *
+     * @param string $query query del linguaggio ocopendata, senza `sort` ne' `limit`
+     * @param callable|null $reader vedi lastModifiedFor()
+     * @return int 0 se non trova nulla o se Solr non risponde (si registra e si prosegue)
+     */
+    public static function lastModifiedForQuery($query, callable $reader = null)
+    {
+        try {
+            $reader = $reader ?: [SolrQueryReader::class, 'fetchPage'];
+            // Piu' di un risultato: se il primo non si carica (documento orfano
+            // nell'indice) si usa il successivo.
+            $result = $reader(
+                $query . ' sort [modified=>desc]',
+                3,
+                0,
+                ['Limitation' => ['accessWord' => 'yes'], 'IgnoreVisibility' => true]
+            );
+            foreach ((array)(isset($result['objects']) ? $result['objects'] : []) as $object) {
+                if ($object instanceof \eZContentObject) {
+                    return (int)$object->attribute('modified');
+                }
+            }
+
+            return 0;
+        } catch (\Throwable $e) {
+            \eZDebug::writeError($query . ': ' . $e->getMessage(), __METHOD__);
+
+            return 0;
+        }
+    }
+
+    /**
+     * Schemi con tabella live che leggono una classe (non `document`: quei contenuti si
+     * distinguono per tag, vedi schemasForDocumentTags()). Stessa fonte della data
+     * "Ultimo aggiornamento" (LAST_MODIFIED_CLASSES): le due non possono divergere.
+     *
+     * @param string $classIdentifier
+     * @return string[]
+     */
+    public static function schemasForClass($classIdentifier)
+    {
+        $schemas = [];
+        foreach (self::LAST_MODIFIED_CLASSES as $schema => $classes) {
+            if (in_array($classIdentifier, $classes, true)) {
+                $schemas[] = $schema;
+            }
+        }
+
+        return $schemas;
+    }
+
+    /**
+     * @return string[] classi lette da almeno una tabella live (escluso `document`)
+     */
+    public static function trackedClasses()
+    {
+        return array_values(array_unique(array_merge(...array_values(self::LAST_MODIFIED_CLASSES))));
+    }
+
+    /**
+     * remote_id dei tag `document_type` che una tabella live di documenti legge, per schema.
+     * Per art.23 sono compresi i sinonimi: un documento taggato col sinonimo ha il remote_id del sinonimo.
+     *
+     * @param string $schemaIdentifier
+     * @return string[] vuoto se lo schema non legge documenti per tag
+     */
+    public static function tagRemoteIdsForSchema($schemaIdentifier)
+    {
+        switch ($schemaIdentifier) {
+            case 'art.12-cod':
+                return array_values(array_filter([trim((string)Serializer\Art12DocumentiSerializer::codiceTagRemoteId())]));
+            case 'art.12-prog':
+                return Serializer\Art12DocumentiSerializer::TAG_PROGRAMMAZIONE;
+            case 'art.31-oiv':
+            case 'art.31-or':
+                $keys = $schemaIdentifier === 'art.31-oiv' ? Serializer\Art31Serializer::OIV_KEYS : Serializer\Art31Serializer::OR_KEYS;
+                $remoteIds = [];
+                foreach (Serializer\Art31Serializer::TAG_REMOTE_ID_TO_KEY as $remoteId => $key) {
+                    if (in_array($key, $keys, true)) {
+                        $remoteIds[] = $remoteId;
+                    }
+                }
+
+                return $remoteIds;
+            case 'art.23-org':
+                return self::art23TagRemoteIds('organi');
+            case 'art.23-altra-tipologia':
+                return self::art23TagRemoteIds('dirigenti');
+        }
+
+        return [];
+    }
+
+    /** @var array gruppo art.23 => remote_id (sinonimi compresi), calcolato una volta per processo */
+    private static $art23TagCache = [];
+
+    private static function art23TagRemoteIds($group)
+    {
+        if (!isset(self::$art23TagCache[$group])) {
+            $remoteIds = [];
+            foreach (Serializer\Art23Serializer::REMOTE_ID_TO_INFO as $remoteId => $info) {
+                if ($info['group'] !== $group) {
+                    continue;
+                }
+                $remoteIds[] = $remoteId;
+                $tag = \eZTagsObject::fetchByRemoteID($remoteId);
+                if ($tag instanceof \eZTagsObject) {
+                    foreach ($tag->getSynonyms() as $synonym) {
+                        if ($synonym instanceof \eZTagsObject) {
+                            $remoteIds[] = $synonym->attribute('remote_id');
+                        }
+                    }
+                }
+            }
+            self::$art23TagCache[$group] = $remoteIds;
+        }
+
+        return self::$art23TagCache[$group];
+    }
+
+    /**
+     * @param string[] $tagRemoteIds remote_id dei tag `document_type` di un documento
+     * @return string[] schemi con tabella live che leggono almeno uno di quei tag
+     */
+    public static function schemasForDocumentTags(array $tagRemoteIds)
+    {
+        $schemas = [];
+        foreach (array_keys(self::PROVIDERS) as $schema) {
+            if (count(array_intersect($tagRemoteIds, self::tagRemoteIdsForSchema($schema))) > 0) {
+                $schemas[] = $schema;
+            }
+        }
+
+        return $schemas;
+    }
+
+    /**
+     * @return string[] unione dei tag letti da tutte le tabelle live di documenti
+     */
+    public static function allDocumentTagRemoteIds()
+    {
+        $remoteIds = [];
+        foreach (array_keys(self::PROVIDERS) as $schema) {
+            $remoteIds = array_merge($remoteIds, self::tagRemoteIdsForSchema($schema));
+        }
+
+        return array_values(array_unique($remoteIds));
+    }
+
+    /**
+     * Invalida la cache HTTP delle sole pagine che mostrano uno degli schemi indicati
+     * (e che hanno un fornitore live registrato). Chiamato dal plugin di indicizzazione
+     * con gli schemi toccati dal contenuto appena pubblicato.
+     *
+     * @param string[] $schemas
+     * @param array|null $bindings risultato gia' calcolato di SchemaPubblicazioneLookup::fetchAllBindings()
+     */
+    public static function clearCachesForSchemas(array $schemas, array $bindings = null)
+    {
+        if (empty($schemas)) {
+            return;
+        }
+        $bindings = $bindings !== null ? $bindings : \SchemaPubblicazioneLookup::fetchAllBindings();
+
+        $done = [];
+        foreach (array_unique($schemas) as $schema) {
+            if (!isset(self::PROVIDERS[$schema]) || !isset($bindings[$schema])) {
+                continue;
+            }
+            $objectId = $bindings[$schema]->attribute('id');
+            if (isset($done[$objectId])) {
+                continue; // piu' schemi sulla stessa pagina: una sola invalidazione
+            }
+            $done[$objectId] = true;
+            \eZContentCacheManager::clearContentCacheIfNeeded($objectId);
+        }
+    }
+
+    /**
+     * Invalida la cache HTTP di ogni pagina_trasparenza con un fornitore live registrato:
+     * rete di sicurezza incondizionata del cron di export ANAC (cronjobs/anac_export.php).
+     * Il plugin di indicizzazione usa invece clearCachesForSchemas(), mirato.
+     *
+     * @param array|null $bindings risultato gia' calcolato di SchemaPubblicazioneLookup::fetchAllBindings()
      */
     public static function clearAllCaches(array $bindings = null)
     {
-        $bindings = $bindings !== null ? $bindings : \SchemaPubblicazioneLookup::fetchAllBindings();
-
-        foreach (array_keys(self::PROVIDERS) as $schema) {
-            if (!isset($bindings[$schema])) {
-                continue;
-            }
-
-            \eZContentCacheManager::clearContentCacheIfNeeded($bindings[$schema]->attribute('id'));
-        }
+        self::clearCachesForSchemas(array_keys(self::PROVIDERS), $bindings);
     }
 }

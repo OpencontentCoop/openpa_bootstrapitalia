@@ -115,6 +115,36 @@ class Art31Serializer
     // ==================== OIV / Organi di revisione (classe document) ====================
 
     /**
+     * Query Solr dei documenti delle chiavi indicate (tag `document_type`, tutto
+     * il sito): la usano la lettura completa e la data di ultima modifica della
+     * tabella live, cosi' i filtri non si possono disallineare.
+     *
+     * @param string[] $keys
+     * @return string|null null se nessun tag delle chiavi esiste su questo sito
+     */
+    public function lastModifiedQuery(array $keys)
+    {
+        $tagIds = [];
+        foreach (self::TAG_REMOTE_ID_TO_KEY as $remoteId => $key) {
+            if (!in_array($key, $keys, true)) {
+                continue;
+            }
+            $tag = \eZTagsObject::fetchByRemoteID($remoteId);
+            if ($tag instanceof \eZTagsObject) {
+                $tagIds[] = (int)$tag->attribute('id');
+            }
+        }
+
+        if (empty($tagIds)) {
+            return null;
+        }
+
+        $rootNodeId = (int)\eZINI::instance('content.ini')->variable('NodeSettings', 'RootNode');
+
+        return 'classes [document] and raw[subattr_document_type___tag_ids____si] in [' . implode(',', $tagIds) . '] and subtree [' . $rootNodeId . ']';
+    }
+
+    /**
      * @param string[] $keys sottoinsieme di OIV_KEYS o OR_KEYS
      * @return \eZContentObject[][] chiave ANAC => lista di document object con quel document_type
      *
@@ -148,23 +178,10 @@ class Art31Serializer
             $result[$key] = [];
         }
 
-        $tagIds = [];
-        foreach (self::TAG_REMOTE_ID_TO_KEY as $remoteId => $key) {
-            if (!in_array($key, $keys, true)) {
-                continue;
-            }
-            $tag = \eZTagsObject::fetchByRemoteID($remoteId);
-            if ($tag instanceof \eZTagsObject) {
-                $tagIds[] = (int)$tag->attribute('id');
-            }
-        }
-
-        if (empty($tagIds)) {
+        $query = $this->lastModifiedQuery($keys);
+        if ($query === null) {
             return $result;
         }
-
-        $rootNodeId = (int)\eZINI::instance('content.ini')->variable('NodeSettings', 'RootNode');
-        $query = 'classes [document] and raw[subattr_document_type___tag_ids____si] in [' . implode(',', $tagIds) . '] and subtree [' . $rootNodeId . ']';
         // Lettura completa a blocchi (senza il limite di 10 risultati di
         // default di eZ Find): vedi SolrQueryReader.
         foreach (\OpenPABootstrapItalia\Anac\SolrQueryReader::fetchObjects($query) as $object) {

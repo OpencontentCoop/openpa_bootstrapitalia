@@ -4,8 +4,8 @@
  * Invalida la cache HTTP delle pagine di trasparenza con rendering live
  * (vedi OpenPABootstrapItalia\Anac\LiveRenderingRegistry) quando viene
  * pubblicato uno degli oggetti che quelle pagine leggono a runtime
- * (organization, time_indexed_role, online_contact_point, e i documenti con i tag
- * letti dalle tabelle di art.12 e art.31: vedi relevantDocumentTagRemoteIds()) - la pagina
+ * (organization, time_indexed_role, online_contact_point, public_person, e i documenti con i tag
+ * letti dalle tabelle di art.12, art.23 e art.31: vedi relevantDocumentTagRemoteIds()) - la pagina
  * aggrega dati di oggetti pubblicati altrove, quindi un publish "normale"
  * di quegli oggetti non tocca mai la cache della pagina stessa.
  *
@@ -30,12 +30,10 @@
  * realmente attiva (quale che sia) a reagire a questo evento standard del
  * kernel, non il contrario.
  *
- * Non enumera quali pagine_trasparenza invalidare in base a quale oggetto
- * specifico e' stato pubblicato (richiederebbe risalire schema_pubblicazione
- * per ogni pubblicazione in modo mirato, costoso e fragile) - banna tutte le
- * pagine con un fornitore di rendering live registrato, ogni volta che una
- * delle classi rilevanti viene pubblicata. Il numero di pagina_trasparenza
- * per tenant e' tipicamente poche unita', quindi il costo resta contenuto.
+ * Mirato: ogni classe o tag svuota solo le pagine dei propri schemi, secondo le stesse tabelle da cui
+ * `LiveRenderingRegistry` legge la data "Ultimo aggiornamento" (schemasForClass(), schemasForDocumentTags()):
+ * pubblicare una persona svuota la pagina degli organi (art.13), non quella dei provvedimenti. Una classe o un
+ * tag nuovi si dichiarano nel registro, non qui.
  *
  * Rete di sicurezza: cronjobs/anac_export.php esegue la stessa invalidazione
  * in modo incondizionato 2 volte al giorno su tutti i tenant SaaS, quindi
@@ -45,45 +43,37 @@
  */
 class ezfIndexLiveRenderingCacheBust implements ezfIndexPlugin
 {
-    const RELEVANT_CLASSES = ['organization', 'time_indexed_role', 'online_contact_point', 'administrative_procedure', 'urban_variant', 'urban_proposal'];
-
-    /** Classe i cui oggetti contano solo se hanno uno dei tag di `relevantDocumentTagRemoteIds()`. */
+    /** Classe i cui oggetti contano solo se hanno uno dei tag letti da una tabella live. */
     const TAGGED_CLASS = 'document';
 
     public function modify(eZContentObject $contentObject, &$docList)
     {
         $class = $contentObject->attribute('class_identifier');
 
-        if (in_array($class, self::RELEVANT_CLASSES, true)
-            || ($class === self::TAGGED_CLASS && self::hasRelevantTag(self::documentTagRemoteIds($contentObject)))
-        ) {
-            \OpenPABootstrapItalia\Anac\LiveRenderingRegistry::clearAllCaches();
+        if ($class === self::TAGGED_CLASS) {
+            $schemas = \OpenPABootstrapItalia\Anac\LiveRenderingRegistry::schemasForDocumentTags(self::documentTagRemoteIds($contentObject));
+        } else {
+            $schemas = \OpenPABootstrapItalia\Anac\LiveRenderingRegistry::schemasForClass($class);
         }
+
+        // Solo le pagine che mostrano quello schema: una persona non svuota la pagina dei provvedimenti.
+        \OpenPABootstrapItalia\Anac\LiveRenderingRegistry::clearCachesForSchemas($schemas);
     }
 
     /**
-     * remote_id dei tag `document_type` che le tabelle live leggono: codice di comportamento (il tag letto dall'INI,
-     * che per un ente puo' essere anche il vecchio "Disciplinare"), cinque tag di programmazione di art.12, documenti OIV e Organi di revisione di
-     * art.31. Un documento con un altro tag non compare in nessuna tabella: non serve svuotare la cache.
-     *
-     * Un documento si pubblica spesso (e' la classe piu' usata): per questo si filtra per tag invece di aggiungere
-     * `document` a RELEVANT_CLASSES, che svuoterebbe le pagine a ogni pubblicazione.
-     *
-     * @return string[]
+     * @return string[] classi che svuotano la cache di almeno una pagina (documenti esclusi: contano per tag)
+     */
+    public static function relevantClasses()
+    {
+        return \OpenPABootstrapItalia\Anac\LiveRenderingRegistry::trackedClasses();
+    }
+
+    /**
+     * @return string[] remote_id dei tag `document_type` letti da almeno una tabella live
      */
     public static function relevantDocumentTagRemoteIds()
     {
-        $codice = trim((string)\OpenPAINI::variable(
-            'Trasparenza',
-            'Art12CodiceDisciplinareTagRemoteId',
-            \OpenPABootstrapItalia\Anac\Serializer\Art12DocumentiSerializer::DEFAULT_CODICE_TAG_REMOTE_ID
-        ));
-
-        return array_values(array_unique(array_filter(array_merge(
-            [$codice],
-            \OpenPABootstrapItalia\Anac\Serializer\Art12DocumentiSerializer::TAG_PROGRAMMAZIONE,
-            array_keys(\OpenPABootstrapItalia\Anac\Serializer\Art31Serializer::TAG_REMOTE_ID_TO_KEY)
-        ))));
+        return \OpenPABootstrapItalia\Anac\LiveRenderingRegistry::allDocumentTagRemoteIds();
     }
 
     /**

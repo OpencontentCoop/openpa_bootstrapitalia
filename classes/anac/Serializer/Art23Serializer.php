@@ -382,6 +382,23 @@ class Art23Serializer
         return $result;
     }
 
+    /**
+     * Stessa query della tabella live di un gruppo ('organi'|'dirigenti'), senza
+     * ordinamento: serve a LiveRenderingRegistry per la data di ultima modifica.
+     * Riusa i filtri della tabella (tag con sinonimi, visibilita'), nessun filtro
+     * scritto a mano altrove.
+     *
+     * @return string|null null se nessun tag del gruppo esiste su questo sito
+     */
+    public function lastModifiedQuery($group)
+    {
+        $groupTagMap = array_filter($this->resolveTagMap(), function ($info) use ($group) {
+            return $info['group'] === $group;
+        });
+
+        return empty($groupTagMap) ? null : $this->buildGroupQuery($groupTagMap);
+    }
+
     private function buildGroupQuery(array $groupTagMap, array $tagIds = null)
     {
         $rootNodeId = (int)\eZINI::instance('content.ini')->variable('NodeSettings', 'RootNode');

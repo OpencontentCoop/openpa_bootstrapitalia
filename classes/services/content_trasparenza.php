@@ -61,6 +61,8 @@ class ObjectHandlerServiceContentTrasparenza extends ObjectHandlerServiceBase
         $this->fnData['anac_exports'] = 'getAnacExports';
 
         $this->fnData['live_rendering_blocks'] = 'getLiveRenderingBlocks';
+
+        $this->fnData['last_update'] = 'getLastUpdate';
     }
 
     /**
@@ -622,6 +624,153 @@ class ObjectHandlerServiceContentTrasparenza extends ObjectHandlerServiceBase
         return array_unique($replaced);
     }
 
+    /**
+     * Data "Ultimo aggiornamento" della pagina (timestamp, 0 = non mostrare):
+     * la piu' recente tra la pagina stessa, i suoi contenuti (figli, vedi
+     * getChildrenModified()), le tabelle live attive e gli export ANAC gia'
+     * pubblicati. Non e' salvata: si calcola a ogni generazione della pagina,
+     * quindi segue la cache HTML della pagina.
+     *
+     * @see TrasparenzaLastUpdate
+     */
+    protected function getLastUpdate()
+    {
+        if (!$this->isPaginaTrasparenza() || !$this->container->hasContentObject()) {
+            return 0;
+        }
+
+        $object = $this->container->getContentObject();
+        $objectModified = (int)$object->attribute('modified');
+
+        // Un errore nel calcolo (Solr, tracking corrotto, ...) non deve rompere la pagina
+        // pubblica: si ricade sulla data di modifica della pagina.
+        try {
+            $schemas = \SchemaPubblicazioneLookup::schemasForObject($object);
+
+            $liveModified = [$this->getTableFieldsModified()];
+            $exportModified = [];
+            foreach ($schemas as $schema) {
+                if (\OpenPABootstrapItalia\Anac\LiveRenderingRegistry::hasProvider($schema)) {
+                    $liveModified[] = \OpenPABootstrapItalia\Anac\LiveRenderingRegistry::lastModifiedFor($schema);
+                }
+
+                if (!\OpenPABootstrapItalia\Anac\DatasetVisibility::isSchemaSourcePublic($schema)) {
+                    continue;
+                }
+                $tracking = (new \OpenPABootstrapItalia\Anac\ExportPublisher($schema))->getTracking();
+                if (is_array($tracking)) {
+                    $exportModified[] = \TrasparenzaLastUpdate::exportTimestamp(
+                        isset($tracking['dataUltimaModifica']) ? $tracking['dataUltimaModifica'] : null,
+                        isset($tracking['oraUltimaModifica']) ? $tracking['oraUltimaModifica'] : null,
+                        time()
+                    );
+                }
+            }
+
+            return \TrasparenzaLastUpdate::resolve(
+                $objectModified,
+                $this->getChildrenModified(),
+                $liveModified,
+                $exportModified
+            );
+        } catch (\Throwable $e) {
+            eZDebug::writeError($e->getMessage(), __METHOD__);
+
+            return $objectModified;
+        }
+    }
+
+    /**
+     * Data di ultima modifica dei contenuti delle tabelle dichiarative della pagina (campo `fields`).
+     * Queste tabelle interrogano Solr con la classe e il ramo dichiarati (spesso tutto il sito,
+     * `parent:1`), quindi i loro contenuti non sono figli della pagina e `modified_subnode` non li
+     * vede. Si usa la stessa query della tabella; le tabelle sostituite dal rendering live e quelle
+     * riservate agli utenti loggati non contano (le prime le copre lastModifiedFor(), le seconde
+     * l'anonimo non le vede).
+     *
+     * @return int massimo tra le tabelle, 0 se la pagina non ne ha
+     */
+    private function getTableFieldsModified()
+    {
+        if (!$this->hasTableFields()) {
+            return 0;
+        }
+
+        $latest = 0;
+        foreach ($this->getTableFieldsParameters() as $table) {
+            if (!is_array($table) || !empty($table['error']) || empty($table['query']) || !empty($table['replaced_by_live_rendering'])) {
+                continue;
+            }
+            $latest = max($latest, \OpenPABootstrapItalia\Anac\LiveRenderingRegistry::lastModifiedForQuery($table['query']));
+        }
+
+        return $latest;
+    }
+
+    /**
+     * Data di modifica dei contenuti della pagina, con la regola delle
+     * sottopagine: le pagine di trasparenza sono indipendenti, una modifica in
+     * una sottopagina non sposta la data del padre.
+     *
+     * - pagina foglia (nessun figlio diretto pagina_trasparenza): modified_subnode
+     *   del nodo principale, che eZ aggiorna su ogni pubblicazione,
+     *   cancellazione, spostamento e (non)visibilita' sotto di lei (una lettura
+     *   per chiave primaria, costo indipendente dal numero di figli);
+     * - pagina con sottopagine: se la sezione e' stata toccata dopo l'ultima sottopagina,
+     *   il suo `modified_subnode` (copre anche cancellazioni, nascondimenti, spostamenti);
+     *   altrimenti il massimo di `modified` dei figli diretti che non sono pagine di
+     *   trasparenza, 0 se non ce ne sono (non vede i nipoti, e dopo un evento di una
+     *   sottopagina non vede piu' le cancellazioni avvenute prima: limiti dichiarati).
+     *
+     * Si usa il nodo principale e non il nodo corrente: sulle pagine presenti in
+     * piu' posizioni la data deve essere la stessa.
+     */
+    protected function getChildrenModified()
+    {
+        if (!$this->container->hasContentObject()) {
+            return 0;
+        }
+        $node = $this->container->getContentObject()->mainNode();
+        if (!$node instanceof eZContentObjectTreeNode) {
+            return 0;
+        }
+
+        $db = eZDB::instance();
+        $nodeId = (int)$node->attribute('node_id');
+        $pageClass = $db->escapeString(self::PAGINA_TRASPARENZA_CLASS);
+        $childrenJoin = 'FROM ezcontentobject_tree t'
+            . ' JOIN ezcontentobject o ON o.id = t.contentobject_id'
+            . ' JOIN ezcontentclass c ON c.id = o.contentclass_id AND c.version = 0'
+            . ' WHERE t.parent_node_id = ' . $nodeId;
+
+        $hasSubpages = $db->arrayQuery(
+            'SELECT t.node_id ' . $childrenJoin . " AND c.identifier = '" . $pageClass . "'",
+            ['limit' => 1]
+        );
+        if (empty($hasSubpages)) {
+            return (int)$node->attribute('modified_subnode');
+        }
+
+        // Cancellazione, nascondimento e spostamento di un figlio diretto non cambiano `modified` di
+        // nessun oggetto, ma muovono `modified_subnode` della sezione. Se la sezione e' stata toccata
+        // dopo l'ultima sottopagina (modified_subnode piu' grande di tutte le sue sottopagine), l'ultimo
+        // evento non viene da una sottopagina: si usa il suo valore. Con valori uguali l'ultimo evento
+        // e' di una sottopagina (eZ scrive lo stesso istante su tutto il percorso) e vale il massimo.
+        $sub = $db->arrayQuery(
+            'SELECT MAX(t.modified_subnode) AS latest ' . $childrenJoin . " AND c.identifier = '" . $pageClass . "'"
+        );
+        $sectionModified = (int)$node->attribute('modified_subnode');
+        if ($sectionModified > (isset($sub[0]['latest']) ? (int)$sub[0]['latest'] : 0)) {
+            return $sectionModified;
+        }
+
+        $rows = $db->arrayQuery(
+            'SELECT MAX(o.modified) AS latest ' . $childrenJoin . " AND c.identifier <> '" . $pageClass . "'"
+        );
+
+        return isset($rows[0]['latest']) ? (int)$rows[0]['latest'] : 0;
+    }
+
     protected function hasAnacExports()
     {
         return count($this->getAnacExports()) > 0;
@@ -995,7 +1144,19 @@ class ObjectHandlerServiceContentTrasparenza extends ObjectHandlerServiceBase
         return false;
     }
 
+    /** @var array|null memoizzazione di getTableFieldsParameters(): contiene ricerche a faccette, la usano anche last_update */
+    private $tableFieldsParametersCache = null;
+
     protected function getTableFieldsParameters()
+    {
+        if ($this->tableFieldsParametersCache === null) {
+            $this->tableFieldsParametersCache = $this->buildTableFieldsParameters();
+        }
+
+        return $this->tableFieldsParametersCache;
+    }
+
+    private function buildTableFieldsParameters()
     {
         if ($this->hasTableFields()) {
             $string = $this->getTableFieldsAttribute()->toString();

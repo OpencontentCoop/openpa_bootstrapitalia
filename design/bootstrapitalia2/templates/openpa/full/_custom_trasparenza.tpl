@@ -100,8 +100,8 @@
             {undef $node_children_count}
 
             <div class="mt-5">
-                {include uri=$openpa['content_show_published'].template}
-                {include uri=$openpa['content_show_modified'].template}
+                {include uri='design:openpa/full/parts/amministrazione_trasparente/last_update.tpl'
+                         last_update=$openpa.content_trasparenza.last_update}
             </div>
         </section>
     </div>

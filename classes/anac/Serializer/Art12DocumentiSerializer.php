@@ -316,6 +316,39 @@ class Art12DocumentiSerializer
     }
 
     /**
+     * Query Solr dei documenti con almeno uno dei tag indicati, ovunque siano nel sito.
+     * Condivisa con la data di ultima modifica della tabella live.
+     *
+     * @param string[] $tagRemoteIds
+     * @return string|null null se nessuno dei tag esiste su questo sito
+     */
+    public static function tagsQuery(array $tagRemoteIds)
+    {
+        $tagIds = [];
+        foreach (array_filter($tagRemoteIds, 'strlen') as $remoteId) {
+            $tag = \eZTagsObject::fetchByRemoteID($remoteId);
+            if ($tag instanceof \eZTagsObject) {
+                $tagIds[] = (int)$tag->attribute('id');
+            }
+        }
+        if (empty($tagIds)) {
+            return null;
+        }
+
+        $rootNodeId = (int)\eZINI::instance('content.ini')->variable('NodeSettings', 'RootNode');
+
+        return 'classes [document] and raw[subattr_document_type___tag_ids____si] in [' . implode(',', $tagIds) . '] and subtree [' . $rootNodeId . ']';
+    }
+
+    /**
+     * @return string remote_id del tag del codice di comportamento (INI, con default)
+     */
+    public static function codiceTagRemoteId()
+    {
+        return trim((string)\OpenPAINI::variable('Trasparenza', 'Art12CodiceDisciplinareTagRemoteId', self::DEFAULT_CODICE_TAG_REMOTE_ID));
+    }
+
+    /**
      * Documenti con almeno uno dei tag indicati, ovunque siano nel sito. Query Solr sul campo eztags indicizzato
      * per `document_type` (stessa convenzione di Art31Serializer::fetchDocumentsByKeys), non uno scan della classe.
      *
@@ -325,19 +358,10 @@ class Art12DocumentiSerializer
      */
     private static function fetchDocumentsByTags(array $tagRemoteIds)
     {
-        $tagIds = [];
-        foreach ($tagRemoteIds as $remoteId) {
-            $tag = \eZTagsObject::fetchByRemoteID($remoteId);
-            if ($tag instanceof \eZTagsObject) {
-                $tagIds[] = (int)$tag->attribute('id');
-            }
-        }
-        if (empty($tagIds)) {
+        $query = self::tagsQuery($tagRemoteIds);
+        if ($query === null) {
             return [];
         }
-
-        $rootNodeId = (int)\eZINI::instance('content.ini')->variable('NodeSettings', 'RootNode');
-        $query = 'classes [document] and raw[subattr_document_type___tag_ids____si] in [' . implode(',', $tagIds) . '] and subtree [' . $rootNodeId . ']';
 
         $docs = [];
         foreach (\OpenPABootstrapItalia\Anac\SolrQueryReader::fetchObjects($query) as $object) {
