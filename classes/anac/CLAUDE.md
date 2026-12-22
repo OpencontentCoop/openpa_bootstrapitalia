@@ -706,7 +706,9 @@ I comuni non hanno organi amministrativi. Due impostazioni indipendenti in `open
 
 **Il JSON `art.13-pa`/`art.13-se` resta solo con organi** (politici e, se configurati, di gestione): lo schema ANAC accetta gli uffici solo dentro un organo (`additionalProperties: false`), quindi l'articolazione completa sta solo nella tabella e nel CSV non ANAC.
 
-**Organi senza uffici** (verificato su `art.13-v1.0.schema.json` il 2026-12-18: `Organo.uffici` e' obbligatorio ma con `minItems: 0`): nel JSON compaiono con `"uffici": []`; nel CSV ANAC non hanno righe (una riga per coppia organo-ufficio); nella tabella in pagina hanno una riga con le colonne dell'ufficio vuote. Il titolo della tabella degli organi e' il nome dello schema, non piu' "Uffici degli ...".
+**Organi senza uffici** (verificato su `art.13-v1.0.schema.json` il 2026-12-18: `Organo.uffici` e' obbligatorio ma con `minItems: 0`): nel JSON compaiono con `"uffici": []`; nel CSV ANAC non hanno righe (una riga per coppia organo-ufficio); nelle tabelle degli organi in pagina compaiono come tutti gli altri (una riga per organo).
+
+**Tabelle degli organi (`art.13-op` e `art.13-oa`, cms#595)**: solo due colonne, Organo e Competenze, una riga per organo (`PageArticolazioneUfficiProvider::getOrganiPoliticiRowsJson()` / `getOrganiAmministrativiRowsJson()`). Gli uffici non si vedono qui: restano nel CSV/JSON ANAC (invariati) e la relazione organo-ufficio si legge nella tabella "Articolazione degli uffici" (struttura di appartenenza = organo). Il titolo della tabella degli organi e' il nome dello schema, non piu' "Uffici degli ...".
 
 **`art.13-rif`** pubblica i contatti di TUTTE le unita' organizzative (`organization` sotto Struttura politica e Struttura amministrativa, query piatta), non piu' solo i discendenti delle radici: non dipende dagli organi di gestione configurati. Test: `tests/test_art13_*.php`, `tests/test_schema_pubblicazione_lookup_art13_virtual.php` (la fixture `classes/anac/schema/art.13-v1.0.schema.json` serve solo ai test).
 

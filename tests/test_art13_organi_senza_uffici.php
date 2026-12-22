@@ -5,7 +5,8 @@
  *  - JSON ANAC (art.13-pa): l'organo compare con "uffici": [] ed e' conforme
  *    allo schema reale (Organo.uffici obbligatorio, minItems 0) - la
  *    validazione e' solo del test, toJson() non la esegue;
- *  - tabella in pagina: una riga per l'organo, con le colonne dell'ufficio vuote;
+ *  - tabella in pagina degli organi politici: una riga per organo (solo organo e competenze);
+ *    organi di gestione: uguale;
  *  - un comune senza organi di gestione: il JSON ha solo gli organi dati, niente
  *    articolazione; senza nessun organo toJson() lancia EmptyExportException.
  * Logica pura su array: nessun contenuto creato.
@@ -84,20 +85,38 @@ check('JSON senza organi (es. C2 senza tag di gestione): EmptyExportException', 
 // Tabella in pagina: una riga anche per l'organo senza uffici
 $stub = new class($amministrazione) extends Art13Serializer {
     public $organi = [];
+    public $organiAmm = [];
 
     public function fetchOrganiConUffici()
     {
         return $this->organi;
     }
-};
-$stub->organi = $organi;
-$rows = json_decode((new PageArticolazioneUfficiProvider($stub))->getOrganiPoliticiRowsJson(), true);
-check('tabella: due righe (una per ufficio, una per l\'organo senza uffici)', 2, count($rows));
-check('tabella: riga dell\'organo senza uffici', ['Giunta comunale', 'Governo del comune', '', null], [$rows[1]['organo'], $rows[1]['competenzeOrgano'], $rows[1]['denominazione'], $rows[1]['url']]);
 
-// L'organo e' cliccabile in tabella (come l'ufficio): l'url dell'organo arriva alla riga
-check('tabella: la riga dell\'ufficio porta l\'url dell\'organo', '/Amministrazione/Organi/Consiglio', $rows[0]['organoUrl'] ?? 'assente');
-check('tabella: organo senza pagina, url nullo', null, array_key_exists('organoUrl', $rows[1]) ? $rows[1]['organoUrl'] : 'assente');
+    public function fetchOrganiAmministrativi()
+    {
+        return $this->organiAmm;
+    }
+};
+// Organi di indirizzo politico in pagina: solo organo e competenze, una riga per organo
+// (gli uffici restano nel CSV e nell'articolazione degli uffici, cms#595)
+$secondoUfficio = array_merge($ufficio, ['denominazione' => 'Ragioneria']);
+$stub->organi = [
+    ['denominazione' => 'Consiglio comunale', 'competenze' => 'Indirizzo politico', 'url' => '/Amministrazione/Organi/Consiglio', 'uffici' => [$ufficio, $secondoUfficio]],
+    ['denominazione' => 'Giunta comunale', 'competenze' => 'Governo del comune', 'url' => null, 'uffici' => []],
+];
+$rows = json_decode((new PageArticolazioneUfficiProvider($stub))->getOrganiPoliticiRowsJson(), true);
+check('tabella organi politici: una riga per organo, anche con piu\' uffici', 2, count($rows));
+check('tabella organi politici: solo organo, competenze e url', ['competenzeOrgano', 'organo', 'organoUrl'], (function ($r) { $k = array_keys($r); sort($k); return $k; })($rows[0]));
+check('tabella organi politici: organo con uffici', ['Consiglio comunale', 'Indirizzo politico', '/Amministrazione/Organi/Consiglio'], [$rows[0]['organo'], $rows[0]['competenzeOrgano'], $rows[0]['organoUrl']]);
+check('tabella organi politici: organo senza uffici', ['Giunta comunale', 'Governo del comune', null], [$rows[1]['organo'], $rows[1]['competenzeOrgano'], $rows[1]['organoUrl']]);
+
+// Organi di amministrazione e gestione: stessa tabella a due colonne, una riga per organo
+$stub->organiAmm = $stub->organi;
+$rowsOa = json_decode((new PageArticolazioneUfficiProvider($stub))->getOrganiAmministrativiRowsJson(), true);
+check('tabella organi di gestione: una riga per organo, anche con piu\' uffici', 2, count($rowsOa));
+check('tabella organi di gestione: solo organo, competenze e url', ['competenzeOrgano', 'organo', 'organoUrl'], (function ($r) { $k = array_keys($r); sort($k); return $k; })($rowsOa[0]));
+check('tabella organi di gestione: organo cliccabile', ['Consiglio comunale', '/Amministrazione/Organi/Consiglio'], [$rowsOa[0]['organo'], $rowsOa[0]['organoUrl']]);
+check('tabella organi di gestione: organo senza uffici', ['Giunta comunale', null], [$rowsOa[1]['organo'], $rowsOa[1]['organoUrl']]);
 check('JSON ANAC: l\'url dell\'organo non compare (solo in tabella)', false, strpos($json, 'Organi/Consiglio') !== false);
 
 // Uffici esclusi dal JSON (manca il responsabile o i contatti): il redattore deve saperlo
