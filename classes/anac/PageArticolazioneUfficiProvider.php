@@ -35,27 +35,41 @@ class PageArticolazioneUfficiProvider
     }
 
     /**
-     * @return string JSON di righe {organo, competenzeOrgano, organoUrl, denominazione,
-     *         url, tipologia, competenze, nominativo, telefono, email} - una
-     *         riga per ufficio, stesso appiattimento organo->uffici gia'
-     *         fatto da Art13Serializer::toCsvOrganiUffici() ma qui per
-     *         DataTables lato client invece che per un file CSV. Un organo
-     *         senza uffici produce una riga con le colonne dell'ufficio
-     *         vuote (a differenza del CSV ANAC, dove non ha righe). `tipologia` (Ufficio dirigenziale/non dirigenziale) e'
-     *         calcolata allo stesso modo per qualunque ufficio, politico o
-     *         amministrativo (fetchUfficiFigli() non fa differenza) - e il
-     *         CSV di questo stesso schema la usa gia' (due colonne
-     *         DENOMINAZIONE_UFFICIO_DIRIGENZIALE/NON_DIRIGENZIALE), quindi va
-     *         mostrata anche qui per restare coerenti con l'export.
+     * Tabella degli organi di indirizzo politico: una riga per organo
+     * {organo, competenzeOrgano, organoUrl}. Gli uffici non si mostrano qui: restano
+     * nell'export ANAC (CSV e JSON, invariati) e la relazione con l'organo si legge
+     * nella tabella "Articolazione degli uffici" (cms#595).
+     *
+     * @return string JSON di righe
      */
     public function getOrganiPoliticiRowsJson()
     {
-        return $this->toSafeJson($this->flattenRows($this->getOrganiPolitici()));
+        return $this->toSafeJson($this->organiRows($this->getOrganiPolitici()));
     }
 
+    /**
+     * Tabella degli organi di amministrazione e gestione: stesse righe di
+     * getOrganiPoliticiRowsJson().
+     *
+     * @return string JSON di righe
+     */
     public function getOrganiAmministrativiRowsJson()
     {
-        return $this->toSafeJson($this->flattenRows($this->getOrganiAmministrativi()));
+        return $this->toSafeJson($this->organiRows($this->getOrganiAmministrativi()));
+    }
+
+    private function organiRows(array $organi)
+    {
+        $rows = [];
+        foreach ($organi as $organo) {
+            $rows[] = [
+                'organo' => $organo['denominazione'],
+                'competenzeOrgano' => $organo['competenze'],
+                'organoUrl' => $organo['url'] ?? null,
+            ];
+        }
+
+        return $rows;
     }
 
     /**
@@ -84,47 +98,6 @@ class PageArticolazioneUfficiProvider
         }
 
         return $this->toSafeJson($rows);
-    }
-
-    private function flattenRows(array $organi)
-    {
-        $rows = [];
-        foreach ($organi as $organo) {
-            // Un organo senza uffici (es. un Consiglio comunale) compare comunque
-            // in tabella, con le colonne dell'ufficio vuote. Nel CSV ANAC no
-            // (una riga per coppia organo-ufficio), nel JSON si' con "uffici": [].
-            if (empty($organo['uffici'])) {
-                $rows[] = [
-                    'organo' => $organo['denominazione'],
-                    'competenzeOrgano' => $organo['competenze'],
-                    'organoUrl' => $organo['url'] ?? null,
-                    'denominazione' => '',
-                    'url' => null,
-                    'tipologia' => '',
-                    'competenze' => '',
-                    'nominativo' => '',
-                    'telefono' => '',
-                    'email' => '',
-                ];
-                continue;
-            }
-            foreach ($organo['uffici'] as $ufficio) {
-                $rows[] = [
-                    'organo' => $organo['denominazione'],
-                    'competenzeOrgano' => $organo['competenze'],
-                    'organoUrl' => $organo['url'] ?? null,
-                    'denominazione' => $ufficio['denominazione'],
-                    'url' => $ufficio['url'] ?? null,
-                    'tipologia' => $this->translateTipologia($ufficio['tipologia']),
-                    'competenze' => $ufficio['competenze'],
-                    'nominativo' => $ufficio['nominativo'],
-                    'telefono' => $ufficio['contatti']['recapitoTelefonico'] ?? '',
-                    'email' => $ufficio['contatti']['postaElettronicaOrdinaria'] ?? '',
-                ];
-            }
-        }
-
-        return $rows;
     }
 
     /**
