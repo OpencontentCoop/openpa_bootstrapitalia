@@ -193,12 +193,12 @@ $script->shutdown();
 
 ### Push via API POEditor (preferito)
 
-Token: `2c1c4091bc25d3d5eb6aa365ceaeb537` — Progetto ID: `740564`
+Token: nella variabile d'ambiente `POEDITOR_OPENPA_TOKEN` (mai scriverlo nel repo) — Progetto ID: `740564`
 
 **Aggiungere un term:**
 ```bash
 curl -s -X POST https://api.poeditor.com/v2/terms/add \
-  -d api_token=2c1c4091bc25d3d5eb6aa365ceaeb537 \
+  -d api_token="$POEDITOR_OPENPA_TOKEN" \
   -d id=740564 \
   --data-urlencode 'data=[{"term":"Nome term","context":"bootstrapitalia","tags":["openpa_bootstrapitalia"]}]'
 ```
@@ -206,7 +206,7 @@ curl -s -X POST https://api.poeditor.com/v2/terms/add \
 **Aggiungere una traduzione (ripetere per ogni lingua):**
 ```bash
 curl -s -X POST https://api.poeditor.com/v2/translations/add \
-  -d api_token=2c1c4091bc25d3d5eb6aa365ceaeb537 \
+  -d api_token="$POEDITOR_OPENPA_TOKEN" \
   -d id=740564 \
   -d language=it \
   --data-urlencode 'data=[{"term":"Nome term","context":"bootstrapitalia","translation":{"content":"Testo tradotto"}}]'
