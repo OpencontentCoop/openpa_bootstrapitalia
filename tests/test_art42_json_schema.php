@@ -13,6 +13,8 @@ require __DIR__ . '/../classes/anac/InvalidVocabolarioException.php';
 require __DIR__ . '/../classes/anac/InvalidAnacSchemaException.php';
 require __DIR__ . '/../classes/anac/JsonSchemaValidator.php';
 require __DIR__ . '/../classes/anac/Serializer/Art42Serializer.php';
+require_once __DIR__ . '/anac_ini_stub.php';
+require_once __DIR__ . '/../classes/anac/AnacSchema.php';
 
 eval('namespace OpenPABootstrapItalia\\Anac; class IntestazioneProvider { public static function getAmministrazione() { return ["codiceFiscale" => "00000000000", "denominazione" => "Test"]; } }');
 
@@ -26,7 +28,7 @@ function valida($label, $json, $atteso)
 {
     global $passed, $failed;
     try {
-        JsonSchemaValidator::validate(Art42Serializer::SCHEMA_FILENAME, $json);
+        JsonSchemaValidator::validate(\OpenPABootstrapItalia\Anac\AnacSchema::file('art.42'), $json);
         $esito = true;
     } catch (InvalidAnacSchemaException $e) {
         $esito = false;
@@ -67,12 +69,12 @@ valida('json con piu\' provvedimenti valido', s([$completa, $obbligatori])->toJs
 $intestazione = ['amministrazione' => ['codiceFiscale' => '00000000000'], 'dataPrimaPubblicazione' => '01/12/2026', 'dataUltimaModifica' => '01/12/2026'];
 $p = json_decode(s([$obbligatori])->toJson('01/12/2026', '01/12/2026'), true)['provvedimenti'][0];
 $doc = function (array $provvedimenti) use ($intestazione) {
-    return json_encode(['$schema' => Art42Serializer::SCHEMA_URL, 'intestazione' => $intestazione, 'provvedimenti' => $provvedimenti]);
+    return json_encode(['$schema' => \OpenPABootstrapItalia\Anac\AnacSchema::url('art.42'), 'intestazione' => $intestazione, 'provvedimenti' => $provvedimenti]);
 };
 
 valida('provvedimenti vuoto rifiutato (minItems)', $doc([]), false);
 valida('chiave estranea nel provvedimento rifiutata', $doc([array_merge($p, ['dataAdozioneBis' => '01/01/2025'])]), false);
-valida('chiave estranea nella root rifiutata', json_encode(['$schema' => Art42Serializer::SCHEMA_URL, 'intestazione' => $intestazione, 'provvedimenti' => [$p], 'altro' => 1]), false);
+valida('chiave estranea nella root rifiutata', json_encode(['$schema' => \OpenPABootstrapItalia\Anac\AnacSchema::url('art.42'), 'intestazione' => $intestazione, 'provvedimenti' => [$p], 'altro' => 1]), false);
 valida('importo con un decimale rifiutato (esempio ANAC 234,5)', $doc([array_merge($p, ['costiPrevisti' => '234,5'])]), false);
 valida('importo senza decimali rifiutato', $doc([array_merge($p, ['costiPrevisti' => '1500'])]), false);
 valida('data anteriore al 2000 rifiutata', $doc([array_merge($p, ['dataAdozione' => '01/01/1999'])]), false);

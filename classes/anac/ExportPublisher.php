@@ -148,6 +148,11 @@ class ExportPublisher
         });
     }
 
+    private static function isHeaderOnlyCsv($csv)
+    {
+        return strpos(rtrim($csv, "\r\n"), "\n") === false;
+    }
+
     /**
      * Nucleo comune a publish()/publishSingle()/publishWithDates(): confronta l'hash, risolve le
      * date (al massimo una pubblicazione al giorno, vedi commento sotto),
@@ -182,6 +187,26 @@ class ExportPublisher
 
         $files = $filesBuilder($dataPrimaPubblicazione, $dataUltimaModifica);
 
+        // Regole uniformi per tutti gli schemi, qui in un solo punto:
+        // 1. un CSV di sola intestazione non si scrive mai: resta pubblicato l'ultimo con dati;
+        // 2. un JSON si scrive solo se valido rispetto allo schema ANAC, verificato PRIMA di scrivere
+        //    qualunque file (CSV e JSON della stessa pubblicazione: tutto o niente).
+        // solo il CSV scartato perche' vuoto resta quello corrente: un formato omesso dal
+        // serializer (JSON senza elementi) non va presentato accanto a dati piu' recenti
+        $retained = [];
+        if (isset($files['csv']) && self::isHeaderOnlyCsv($files['csv'])) {
+            unset($files['csv']);
+            $retained[] = 'Csv';
+        }
+        if (empty($files)) {
+            return $previousTracking !== null
+                ? $this->backfillUrlsIfMissing($previousTracking)
+                : ['dataUltimaModifica' => null];
+        }
+        if (isset($files['json'])) {
+            AnacSchema::validate($this->schemaIdentifier, $files['json']);
+        }
+
         $firstPublishedDate = \DateTime::createFromFormat('d/m/Y', $dataPrimaPubblicazione)->format('Ymd');
         $lastModifiedDate = \DateTime::createFromFormat('d/m/Y', $dataUltimaModifica)->format('Ymd');
 
@@ -210,7 +235,8 @@ class ExportPublisher
         if ($previousTracking !== null) {
             $historyEntry = ['dataUltimaModifica' => $previousTracking['dataUltimaModifica']];
             foreach (['Csv', 'Json'] as $suffix) {
-                if (isset($previousTracking['url' . $suffix])) {
+                // nello storico va solo il file che viene sostituito: quello non riscritto resta il corrente
+                if (!in_array($suffix, $retained, true) && isset($previousTracking['url' . $suffix])) {
                     $historyEntry['url' . $suffix] = $previousTracking['url' . $suffix];
                 }
             }
@@ -227,6 +253,13 @@ class ExportPublisher
             'oraUltimaModifica' => $now->format('H:i'),
             'history' => $history,
         ];
+        foreach ($retained as $suffix) {
+            foreach (['path', 'url', 'urlLatest'] as $prefix) {
+                if (isset($previousTracking[$prefix . $suffix])) {
+                    $tracking[$prefix . $suffix] = $previousTracking[$prefix . $suffix];
+                }
+            }
+        }
         foreach ($files as $extension => $content) {
             $written = $this->writeVersionedFile($content, $extension, $firstPublishedDate, $lastModifiedDate);
             $tracking['path' . ucfirst($extension)] = $written['path'];

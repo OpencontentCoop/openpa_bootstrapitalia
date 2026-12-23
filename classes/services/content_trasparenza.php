@@ -19,12 +19,6 @@ class ObjectHandlerServiceContentTrasparenza extends ObjectHandlerServiceBase
 
     const CLASS_GROUP_NAME = 'Amministrazione trasparente';
 
-    /** @var array|null memoizzazione di fetchAttiDiConcessioneRighe() */
-    private $attiDiConcessioneRigheCache = null;
-
-    /** @var bool[] memoizzazione di isDatasetEmpty(), per remote_id */
-    private $datasetEmptyCache = [];
-
     function run()
     {
         $this->fnData['has_nota_trasparenza'] = 'hasNotaTrasparenza';
@@ -104,6 +98,32 @@ class ObjectHandlerServiceContentTrasparenza extends ObjectHandlerServiceBase
     }
 
     /**
+     * Toglie il file corrente da una voce di export, lasciando le versioni precedenti.
+     *
+     * @param array $export voce di getAnacExports()
+     * @return array|null null se non resta nessuna versione da mostrare
+     */
+    public static function withoutCurrentVersion(array $export)
+    {
+        $versions = [];
+        foreach ($export['versions'] as $version) {
+            if (empty($version['isLatest'])) {
+                $versions[] = $version;
+            }
+        }
+        if (empty($versions)) {
+            return null;
+        }
+
+        return array_merge($export, [
+            'latest_urls' => [],
+            'last_modified' => null,
+            'last_modified_time' => null,
+            'versions' => $versions,
+        ]);
+    }
+
+    /**
      * Export ANAC (#479, discoverability): elenco degli schemi che QUESTA
      * pagina espone (via schema_pubblicazione, vedi SchemaPubblicazioneLookup)
      * gia' pubblicati almeno una volta (con url dell'ultima versione e
@@ -113,16 +133,10 @@ class ObjectHandlerServiceContentTrasparenza extends ObjectHandlerServiceBase
      * pagina_trasparenza, quindi un oggetto di un'altra classe restituisce
      * sempre [] per costruzione (nessun controllo esplicito necessario).
      *
-     * Alcuni schemi possono essere nascosti anche se gia' pubblicati in
-     * passato, quando il loro dato sorgente e' vuoto ADESSO - [Trasparenza]
-     * HideExportIfEmpty[] (ini, array di schema identifier), stesso pattern
-     * di HideLiveRenderingBlockIfEmpty ma applicato all'export invece che al
-     * rendering live (vedi getLiveRenderingBlocks() sotto). A differenza del
-     * rendering live, qui non tocchiamo mai la pubblicazione del cron (che
-     * continua a scrivere un CSV con sola intestazione se vuoto, vedi
-     * publishArt2627() in cronjobs/anac_export.php) - solo la visibilita'
-     * del link in pagina, senza guardare il tracking storico
-     * (ExportPublisher::getLatestUrls() non c'entra con questo controllo).
+     * La pagina mostra l'ultimo file pubblicato con dati: il cron non scrive
+     * mai CSV vuoti, quindi svuotare la sorgente non nasconde nulla. Se invece
+     * il dataset di origine e' nascosto (ticket 32493) si toglie il file
+     * corrente e restano le versioni precedenti.
      *
      * @return array [] se questa pagina non espone nessuno schema ANAC (o li
      *         espone ma nessuno e' mai stato pubblicato ne' fallito),
@@ -142,7 +156,6 @@ class ObjectHandlerServiceContentTrasparenza extends ObjectHandlerServiceBase
         }
 
         $schemas = \SchemaPubblicazioneLookup::schemasForObject($this->container->getContentObject());
-        $schemasToHideIfEmpty = (array)OpenPAINI::variable('Trasparenza', 'HideExportIfEmpty', []);
 
         // L'errore dell'ultimo tentativo di export (vedi
         // ExportErrorTracker/cronjobs/anac_export.php) e' un dettaglio
@@ -153,16 +166,6 @@ class ObjectHandlerServiceContentTrasparenza extends ObjectHandlerServiceBase
 
         $exports = [];
         foreach ($schemas as $schema) {
-            if (in_array($schema, $schemasToHideIfEmpty, true) && $this->isAnacSchemaSourceEmpty($schema)) {
-                continue;
-            }
-
-            // Dati di un dataset nascosto: non si mostra il link all'export
-            // (il cron non lo aggiorna piu', ticket 32493).
-            if (!\OpenPABootstrapItalia\Anac\DatasetVisibility::isSchemaSourcePublic($schema)) {
-                continue;
-            }
-
             $publisher = new \OpenPABootstrapItalia\Anac\ExportPublisher($schema);
             $latestUrls = $publisher->getLatestUrls();
             $error = $isLoggedIn ? (new \OpenPABootstrapItalia\Anac\ExportErrorTracker($schema))->getError() : null;
@@ -224,6 +227,14 @@ class ObjectHandlerServiceContentTrasparenza extends ObjectHandlerServiceBase
                 $export['show_subtitle'] = $export['is_anac'] && \SchemaPubblicazioneLookup::shouldShowExportSubtitle($schema);
             }
 
+            // Dataset nascosto: niente file corrente, solo lo storico
+            if (!\OpenPABootstrapItalia\Anac\DatasetVisibility::isSchemaSourcePublic($schema)) {
+                $export = self::withoutCurrentVersion($export);
+                if ($export === null) {
+                    continue;
+                }
+            }
+
             $exports[] = $export;
         }
 
@@ -243,174 +254,6 @@ class ObjectHandlerServiceContentTrasparenza extends ObjectHandlerServiceBase
         }
 
         return $exports;
-    }
-
-    /**
-     * Righe del dataset "Atti di concessione" (art.26-27-atti-concessione,
-     * art.26-27-atto-revoca, art.26-27-atti) - memoizzate per richiesta,
-     * una sola query anche se la pagina dichiara piu' di uno di questi tre
-     * schemi (caso normale: le tre sottosezioni sono sempre sulla stessa
-     * pagina).
-     *
-     * @return array righe grezze ($searchableObject->getDataset()->getData()),
-     *         [] se il dataset non esiste su questo sito o non ha righe
-     */
-    private function fetchAttiDiConcessioneRighe()
-    {
-        if ($this->attiDiConcessioneRigheCache === null) {
-            $this->attiDiConcessioneRigheCache = [];
-            $attiObject = \eZContentObject::fetchByRemoteID('atti_di_concessione');
-            if ($attiObject instanceof \eZContentObject) {
-                $attiDataMap = $attiObject->fetchDataMap(false, \SchemaPubblicazioneLookup::EXPORT_LANGUAGE);
-                $attiAttribute = $attiDataMap['csv_resource'] ?? null;
-                if ($attiAttribute !== null) {
-                    $serializer = new \OpenPABootstrapItalia\Anac\Serializer\Art2627Serializer(null, $attiAttribute);
-                    $this->attiDiConcessioneRigheCache = $serializer->fetchRigheAtti();
-                }
-            }
-        }
-
-        return $this->attiDiConcessioneRigheCache;
-    }
-
-    /**
-     * Se un dataset di uno schema ANAC (art.29 "Bilancio preventivo"/
-     * "Bilancio consuntivo", cms#556; art.32 costi contabilizzati, servizi in
-     * rete, class action, cms#528; art.42 provvedimenti straordinari, cms#530)
-     * e' vuoto - memoizzato per richiesta e per
-     * remote_id (una cache per dataset: con piu' dataset sulla stessa pagina
-     * il risultato di uno non deve mai valere per un altro). A differenza di
-     * fetchAttiDiConcessioneRighe() sopra (che serve anche a mappare il
-     * singolo stato di revoca), qui l'unico uso e' un controllo di
-     * vuoto/non-vuoto (isAnacSchemaSourceEmpty()): basta
-     * countSearchableObjects(), non serve caricare tutte le righe ad ogni
-     * rendering della pagina "Bilanci" (trovato in revisione, 2026-11-26 -
-     * la prima versione caricava l'intero dataset solo per un empty()).
-     *
-     * @param string $remoteId remote_id del dataset
-     * @return bool true se il dataset non esiste su questo sito o non ha righe
-     */
-    private function isDatasetEmpty($remoteId)
-    {
-        if (!array_key_exists($remoteId, $this->datasetEmptyCache)) {
-            $empty = true;
-            $object = \eZContentObject::fetchByRemoteID($remoteId);
-            if ($object instanceof \eZContentObject) {
-                $dataMap = $object->fetchDataMap(false, \SchemaPubblicazioneLookup::EXPORT_LANGUAGE);
-                $attribute = $dataMap['csv_resource'] ?? null;
-                if ($attribute !== null) {
-                    $repository = new \OpendataDatasetSearchableRepository($attribute);
-                    $empty = $repository->countSearchableObjects() === 0;
-                }
-            }
-            $this->datasetEmptyCache[$remoteId] = $empty;
-        }
-
-        return $this->datasetEmptyCache[$remoteId];
-    }
-
-    /**
-     * @return bool true se il dataset "Atti di governo del territorio" (art.39) non esiste o non ha righe
-     */
-    private function isArt39AttiEmpty()
-    {
-        $object = \eZContentObject::fetchByRemoteID(\OpenPABootstrapItalia\Anac\Serializer\Art39Serializer::DATASET_REMOTE_ID);
-        if (!$object instanceof \eZContentObject) {
-            return true;
-        }
-        $dataMap = $object->fetchDataMap(false, \SchemaPubblicazioneLookup::EXPORT_LANGUAGE);
-        if (!isset($dataMap['csv_resource'])) {
-            return true;
-        }
-        $repository = new \OpendataDatasetSearchableRepository($dataMap['csv_resource']);
-
-        return $repository->countSearchableObjects() === 0;
-    }
-
-    /**
-     * @return bool true se il dato sorgente di $schema e' vuoto ADESSO -
-     *         usato solo da getAnacExports() quando lo schema e' elencato in
-     *         [Trasparenza] HideExportIfEmpty[]. Schema sconosciuto a questo
-     *         controllo: fail-safe, false (non nascondere mai un export gia'
-     *         pubblicato per un criterio che non sappiamo valutare).
-     */
-    private function isAnacSchemaSourceEmpty($schema)
-    {
-        switch ($schema) {
-            case \OpenPABootstrapItalia\Anac\Serializer\Art2627Serializer::SCHEMA_IDENTIFIER_ATTI_CONCESSIONE:
-            case \OpenPABootstrapItalia\Anac\Serializer\Art2627Serializer::SCHEMA_IDENTIFIER_ATTI:
-                return empty($this->fetchAttiDiConcessioneRighe());
-
-            case \OpenPABootstrapItalia\Anac\Serializer\Art2627Serializer::SCHEMA_IDENTIFIER_ATTO_REVOCA:
-                $serializer = new \OpenPABootstrapItalia\Anac\Serializer\Art2627Serializer();
-                foreach ($this->fetchAttiDiConcessioneRighe() as $riga) {
-                    // hasRevoca(), non mapRigaAtti(): quest'ultima valida telefono e
-                    // importo e lancia su un dato sbagliato, mandando in 500
-                    // l'intera pagina pubblica - qui basta sapere se c'e' una revoca.
-                    if ($serializer->hasRevoca($riga)) {
-                        return false;
-                    }
-                }
-
-                return true;
-
-            case \OpenPABootstrapItalia\Anac\Serializer\Art35Serializer::SCHEMA_IDENTIFIER_PROC:
-            case \OpenPABootstrapItalia\Anac\Serializer\Art35Serializer::SCHEMA_IDENTIFIER_UFF:
-            case \OpenPABootstrapItalia\Anac\Serializer\Art35Serializer::SCHEMA_IDENTIFIER_UFF_ISTANZE:
-            case \OpenPABootstrapItalia\Anac\Serializer\Art35Serializer::SCHEMA_IDENTIFIER_UFF_SOST:
-            case \OpenPABootstrapItalia\Anac\Serializer\Art35Serializer::SCHEMA_IDENTIFIER_JSON:
-                // file senza dati: il link non ha senso (un ente che non usa il potere sostitutivo
-                // o non ha procedimenti su istanza di parte non pubblica quei due file)
-                $source = \OpenPABootstrapItalia\Anac\Serializer\Art35Serializer::describeSource(
-                    $this->container->getContentObject()->attribute('main_node_id')
-                );
-                if ($schema === \OpenPABootstrapItalia\Anac\Serializer\Art35Serializer::SCHEMA_IDENTIFIER_UFF_ISTANZE) {
-                    return !$source['istanze'];
-                }
-                if ($schema === \OpenPABootstrapItalia\Anac\Serializer\Art35Serializer::SCHEMA_IDENTIFIER_UFF_SOST) {
-                    return !$source['sostitutivo'];
-                }
-
-                return $source['procedimenti'] === 0;
-            case \OpenPABootstrapItalia\Anac\Serializer\Art42Serializer::SCHEMA_IDENTIFIER:
-                return $this->isDatasetEmpty('provvedimenti_straordinari');
-
-            case \OpenPABootstrapItalia\Anac\Serializer\Art29Serializer::SCHEMA_IDENTIFIER_PA_PREV:
-                return $this->isDatasetEmpty('bilancio_preventivo');
-
-            case \OpenPABootstrapItalia\Anac\Serializer\Art29Serializer::SCHEMA_IDENTIFIER_PA_CONS:
-                return $this->isDatasetEmpty('bilancio_consuntivo');
-
-            case \OpenPABootstrapItalia\Anac\Serializer\Art29Serializer::SCHEMA_IDENTIFIER_AS:
-                // "Ambito soggettivo" da solo non ha senso se NESSUNO dei
-                // due dataset ha righe - nascosto solo in quel caso (se
-                // solo uno dei due e' vuoto, l'altro schema resta
-                // comunque pubblicato e collegato).
-                return $this->isDatasetEmpty('bilancio_preventivo')
-                    && $this->isDatasetEmpty('bilancio_consuntivo');
-
-            case \OpenPABootstrapItalia\Anac\Serializer\Art32Serializer::SCHEMA_IDENTIFIER_CC:
-                return $this->isDatasetEmpty('costi_contabilizzati');
-
-            case \OpenPABootstrapItalia\Anac\Serializer\Art32Serializer::SCHEMA_IDENTIFIER_QS:
-                return $this->isDatasetEmpty('servizi_in_rete');
-
-            case \OpenPABootstrapItalia\Anac\Serializer\Art32Serializer::SCHEMA_IDENTIFIER_CA:
-                return $this->isDatasetEmpty('class_action');
-
-            case \OpenPABootstrapItalia\Anac\Serializer\Art39Serializer::SCHEMA_IDENTIFIER_PIANI:
-                return $this->isArt39AttiEmpty();
-
-            case \OpenPABootstrapItalia\Anac\Serializer\Art39Serializer::SCHEMA_IDENTIFIER_VARIANTI:
-                return \OpenPABootstrapItalia\Anac\Serializer\Art39Serializer::countVariantiPubbliche() === 0;
-
-            case \OpenPABootstrapItalia\Anac\Serializer\Art39Serializer::SCHEMA_IDENTIFIER_JSON:
-                return $this->isArt39AttiEmpty()
-                    && \OpenPABootstrapItalia\Anac\Serializer\Art39Serializer::countVariantiPubbliche() === 0;
-
-            default:
-                return false;
-        }
     }
 
     /**

@@ -25,7 +25,6 @@ class Art36Serializer
 {
     const SCHEMA_IDENTIFIER_AS = 'art.36-as';
     const SCHEMA_IDENTIFIER = 'art.36';
-    const SCHEMA_URL = 'https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/art.36-v1.0.schema.json';
 
     const MODALITA_AMMESSE_C1 = [
         'PagoPA', 'Conto corrente', 'Delega unica F24', 'Sepa Direct Debit (SDD)', 'Per cassa', 'Altro servizio',
@@ -39,6 +38,9 @@ class Art36Serializer
 
     /** @var bool */
     private $isC1;
+
+    /** @var string[] righe escluse dall'export, "modalita' (motivo)" (senza duplicati tra CSV e JSON) */
+    private $righeEscluse = [];
 
     public function __construct(\eZContentObjectAttribute $pagamentiAttribute, $isC1)
     {
@@ -80,9 +82,15 @@ class Art36Serializer
             );
         }
 
+        $informazioni = trim((string)$data['informazioni_pagamento']);
+        if ($modalita === 'Conto corrente') {
+            // l'IBAN si scrive spesso a gruppi: gli spazi non fanno parte del codice
+            $informazioni = preg_replace('/\s+/', '', $informazioni);
+        }
+
         return [
             'modalitaPagamento' => $modalita,
-            'informazioniPagamento' => trim((string)$data['informazioni_pagamento']),
+            'informazioniPagamento' => $informazioni,
             'linkPagoPa' => $linkPagoPa,
         ];
     }
@@ -104,6 +112,50 @@ class Art36Serializer
         );
     }
 
+    /**
+     * Righe del dataset pubblicabili: quelle incomplete o scritte male sono escluse da CSV e JSON.
+     */
+    private function righeMappate()
+    {
+        $righe = [];
+        foreach ($this->fetchRigheGrezze() as $data) {
+            $etichetta = trim((string)$data['modalita_pagamento']);
+            try {
+                $riga = $this->mapPagamento($data);
+            } catch (\OpenPABootstrapItalia\Anac\InvalidVocabolarioException $e) {
+                $this->righeEscluse[$etichetta . ' (' . $e->getMessage() . ')'] = true;
+                continue;
+            }
+            $motivo = null;
+            if ($riga['modalitaPagamento'] === 'PagoPA') {
+                $motivo = \OpenPABootstrapItalia\Anac\AnacSchema::rowProblem(self::SCHEMA_IDENTIFIER, 'PagoPA', $this->buildPagoPA($riga));
+            } elseif ($riga['modalitaPagamento'] === 'Conto corrente') {
+                $motivo = \OpenPABootstrapItalia\Anac\AnacSchema::rowProblem(self::SCHEMA_IDENTIFIER, 'ContoCorrenteBancario', $this->buildContoCorrenteBancario($riga));
+            }
+            if ($motivo !== null) {
+                $this->righeEscluse[$etichetta . ' (' . $motivo . ')'] = true;
+                continue;
+            }
+            $righe[] = $riga;
+        }
+
+        return $righe;
+    }
+
+    /**
+     * Messaggio per il banner del redattore, null se non ci sono righe escluse (valorizzato solo dopo
+     * toCsv()/getPagamenti()).
+     */
+    public function messaggioRigheEscluse()
+    {
+        if (empty($this->righeEscluse)) {
+            return null;
+        }
+
+        return "Righe non pubblicate nell'export ANAC, correggi i dati: " . implode('; ', array_keys($this->righeEscluse))
+            . '. Restano visibili nella pagina.';
+    }
+
     public function toCsvAs()
     {
         $valore = $this->isC1
@@ -122,8 +174,7 @@ class Art36Serializer
     {
         $lines = [\OpenPABootstrapItalia\Anac\CsvLineBuilder::line(['MOD_PAGAMENTO', 'INFO_PAGAMENTO', 'URL_PAGO_PA'])];
 
-        foreach ($this->fetchRigheGrezze() as $raw) {
-            $item = $this->mapPagamento($raw);
+        foreach ($this->righeMappate() as $item) {
             $lines[] = \OpenPABootstrapItalia\Anac\CsvLineBuilder::line([
                 $item['modalitaPagamento'], $item['informazioniPagamento'], $item['linkPagoPa'],
             ]);
@@ -144,7 +195,7 @@ class Art36Serializer
      */
     public function getPagamenti()
     {
-        $pagamenti = array_map([$this, 'mapPagamento'], $this->fetchRigheGrezze());
+        $pagamenti = $this->righeMappate();
 
         return empty($pagamenti) ? null : $pagamenti;
     }
@@ -272,15 +323,24 @@ class Art36Serializer
      */
     public function toJson($dataPrimaPubblicazione, $dataUltimaModifica, array $pagamenti)
     {
+        try {
+            $modalitaDiPagamento = $this->buildModalitaDiPagamento($pagamenti);
+        } catch (\OpenPABootstrapItalia\Anac\InvalidVocabolarioException $e) {
+            // se manca la riga obbligatoria perche' e' stata esclusa, il redattore deve sapere perche'
+            throw new \OpenPABootstrapItalia\Anac\InvalidVocabolarioException(
+                trim($e->getMessage() . ' ' . $this->messaggioRigheEscluse())
+            );
+        }
+
         $data = [
-            '$schema' => self::SCHEMA_URL,
+            '$schema' => \OpenPABootstrapItalia\Anac\AnacSchema::url('art.36'),
             'intestazione' => [
                 'amministrazione' => \OpenPABootstrapItalia\Anac\IntestazioneProvider::getAmministrazione(),
                 'dataPrimaPubblicazione' => $dataPrimaPubblicazione,
                 'dataUltimaModifica' => $dataUltimaModifica,
             ],
             $this->schemaKey() => [
-                'modalitaDiPagamento' => $this->buildModalitaDiPagamento($pagamenti),
+                'modalitaDiPagamento' => $modalitaDiPagamento,
             ],
         ];
 

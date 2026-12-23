@@ -1,0 +1,118 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$id": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/art.20-v1.0.schema.json",
+    "type": "object",
+    "oneOf": [
+        {
+            "type": "object",
+            "title": "Dati relativi all'ammontare complessivo dei premi collegati alla performance stanziati e l'ammontare dei premi effettivamente distribuit (art. 20 co. 1 d.lgs. 33/2013)",
+            "additionalProperties": false,
+            "properties": {
+                "$schema": {
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Url"
+                },
+                "intestazione": {
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Intestazione"
+                },
+                "ammontareComplessivoPremiStanziati": {
+                    "$comment": "Ammontare complessivo dei premi stanziati e distribuiti collegati alla performance",
+                    "$ref": "#/definitions/PremiStanziati"
+                }
+            },
+            "required": [
+                "$schema",
+                "intestazione",
+                "ammontareComplessivoPremiStanziati"
+            ]
+        },
+        {
+            "type": "object",
+            "title": "Criteri definiti nei sistemi di misurazione e valutazione della performance per l'assegnazione del trattamento accessorio e i dati relativi alla sua distribuzione (art. 20 co. 2 d.lgs. 33/2013)",
+            "additionalProperties": false,
+            "properties": {
+                "$schema": {
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Url"
+                },
+                "intestazione": {
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Intestazione"
+                },
+                "trattamentoAccessorioPersonaleDirigenziale": {
+                    "$comment": "Criteri di assegnazione e dati sulla distribuzione – PERSONALE DIRIGENZIALE",
+                    "$ref": "#/definitions/TrattamentoAccessorio"
+                },
+                "trattamentoAccessorioPersonaleNonDirigenziale": {
+                    "$comment": "Criteri di assegnazione e dati sulla distribuzione (ove previsti dai CCNL) – PERSONALE NON DIRIGENZIALE",
+                    "$ref": "#/definitions/TrattamentoAccessorio"
+                }
+            },
+            "required": [
+                "$schema",
+                "intestazione"
+            ]
+        }
+    ],
+    "definitions": {
+        "PremiStanziati": {
+            "type": "object",
+            "description": "Ammontare complessivo dei premi stanziati e distribuiti collegati alla performance",
+            "additionalProperties": false,
+            "properties": {
+                "anno": {
+                    "$comment": "Anno di riferimento",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Anno"
+                },
+                "premiStanziati": {
+                    "$comment": "Ammontare premi stanziati",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Importo"
+                },
+                "premiErogati": {
+                    "$comment": "Ammontare premi erogati",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Importo"
+                }
+            },
+            "required": [
+                "anno",
+                "premiStanziati",
+                "premiErogati"
+            ]
+        },
+        "TrattamentoAccessorio": {
+            "type": "object",
+            "description": "Schema di pubblicazione “Criteri di assegnazione e dati sulla distribuzione”",
+            "additionalProperties": false,
+            "properties": {
+                "anno": {
+                    "$comment": "Anno di riferimento",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Anno"
+                },
+                "criteriUtilizzati": {
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Descrizione"
+                },
+                "premioComplessivoStanziato": {
+                    "$comment": "Ammontare annuale complessivo del premio stanziato",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Importo"
+                },
+                "premioComplessivoErogato": {
+                    "$comment": "Ammontare annuale complessivo del premio erogato",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Importo"
+                },
+                "premioMediamentePercepito": {
+                    "$comment": "Ammontare del premio mediamente percepito",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Importo"
+                },
+                "gradoDifferenziazione": {
+                    "$comment": "Valore percentuale dell’importo erogato ai dirigenti rispetto al totale dell’importo dei premi complessivamente erogati a tutto il personale (dirigenziale e non)",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Percentuale"
+                }
+            },
+            "required": [
+                "anno",
+                "criteriUtilizzati",
+                "premioComplessivoStanziato",
+                "premioComplessivoErogato",
+                "premioMediamentePercepito",
+                "gradoDifferenziazione"
+            ]
+        }
+    }
+}

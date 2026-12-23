@@ -120,7 +120,7 @@ check('json: procedimento completo ha competente, istanze, sostitutivo', [true, 
 check('json: tempi di attivazione al posto del link', ['tempiAttivazione' => 'Entro il 2027'], $data['procedimenti'][1]['servizioOnline']);
 check('json: nessuna chiave interna (id, denominazione nei contatti)', false, strpos($json, '"id"') !== false);
 $bad = $base(); $bad['ufficioResponsabile']['contatti']['recapitoTelefonico'] = 'non un telefono';
-check('json: telefono fuori formato -> eccezione dello schema', true, throwsMessage(function () use ($s, $bad, $amministrazione) { $s->toJson('22/05/2026', '03/12/2026', [$bad], $amministrazione); }) !== null);
+check('json: telefono fuori formato -> eccezione dello schema', true, throwsMessage(function () use ($s, $bad, $amministrazione) { \OpenPABootstrapItalia\Anac\AnacSchema::validate('art.35', $s->toJson('22/05/2026', '03/12/2026', [$bad], $amministrazione)); }) !== null);
 
 echo "\n$PASSED passed, $FAILED failed\n";
 $script->shutdown($FAILED > 0 ? 1 : 0);

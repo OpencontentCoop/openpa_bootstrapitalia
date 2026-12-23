@@ -25,7 +25,6 @@ class Art23Serializer
     const SCHEMA_IDENTIFIER_DIRIGENTI = 'art.23-altra-tipologia';
     const SCHEMA_IDENTIFIER_JSON = 'art.23';
 
-    const SCHEMA_URL = 'https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/art.23-v1.0.schema.json';
 
     /**
      * remote_id del tag document_type (ramo "Tipo di documento -> Documenti
@@ -748,13 +747,12 @@ class Art23Serializer
     /**
      * @param array $organi righe gia' filtrate (getOrgani()), puo' essere []
      * @param array $dirigenti righe gia' filtrate (getDirigenti()), puo' essere []
-     * @return string JSON, gia' validato contro art.23-v1.0.schema.json
-     * @throws \OpenPABootstrapItalia\Anac\InvalidAnacSchemaException se il JSON costruito non e' conforme
+     * @return string JSON, validato da ExportPublisher prima della scrittura
      */
     public function toJson($dataPrimaPubblicazione, $dataUltimaModifica, array $organi, array $dirigenti)
     {
         $data = [
-            '$schema' => self::SCHEMA_URL,
+            '$schema' => \OpenPABootstrapItalia\Anac\AnacSchema::url('art.23'),
             'intestazione' => [
                 'amministrazione' => $this->getAmministrazione(),
                 'dataPrimaPubblicazione' => $dataPrimaPubblicazione,
@@ -773,7 +771,6 @@ class Art23Serializer
         }
 
         $json = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-        \OpenPABootstrapItalia\Anac\JsonSchemaValidator::validate('art.23-v1.0.schema.json', $json);
 
         return $json;
     }

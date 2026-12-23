@@ -8,6 +8,25 @@ opencity-labs/sito-istituzionale/cms#475 (art. 4-bis, "Dati sui pagamenti"),
 in #479. Vedi anche `installer/modules/trasparenza-c1/CLAUDE.md` per la parte
 di content model/binding schema↔pagina.
 
+
+## Regole uniformi di pubblicazione (2026-12-23)
+
+Valgono per tutti gli schemi e prevalgono su quanto scritto nelle sezioni successive, che in parte descrivono
+il comportamento precedente (`HideExportIfEmpty`, CSV di sola intestazione, validazione nei serializer).
+
+- **Mai CSV di sola intestazione** (`ExportPublisher`): resta pubblicato l'ultimo file con dati, `-latest` compreso.
+- **Ogni JSON e' validato** in `ExportPublisher` prima di scrivere qualunque file (`AnacSchema::validate()`);
+  i serializer non validano piu'. Un identificativo senza schema non puo' produrre JSON. Se il JSON non e'
+  valido non si scrive neanche il CSV della stessa pubblicazione.
+- **URL degli schemi** in `openpa.ini [Trasparenza] AnacSchemaUrl[]`; il file con lo stesso nome deve essere in
+  `schema/` (senza BOM, si valida senza rete). La libreria e' draft-04: `const` viene tradotto in `enum`.
+- **`HideExportIfEmpty` non esiste piu'**: la pagina mostra l'ultimo file pubblicato.
+- **Dataset nascosto**: in pagina sparisce il file corrente, restano le versioni precedenti.
+- **Riga incompleta o scritta male** (art.26-27, art.36, uffici di art.13): esclusa da CSV e JSON (art.13: solo dal
+  JSON) e segnalata nel banner. Il controllo e' `AnacSchema::rowProblem()` sulla definizione dello schema ANAC,
+  non regole scritte a mano. Un anno mancante in art.26-27 non e' piu' ammesso. Altrove (es. art.35, art.4-bis)
+  un valore errato blocca ancora il file intero.
+
 ## Fonte di verità: gli schemi JSON sono scaricabili direttamente
 
 La guida online ANAC pubblica i JSON Schema reali, scaricabili direttamente
@@ -1065,7 +1084,7 @@ L. 241/1990 produrrebbe un JSON che ANAC rifiuta (e art.26-27 non è validato
 localmente come art.23). `Art2627Serializer` esclude dall'export (CSV e JSON) le
 righe con un anno < 2000 e le riporta in `messaggioRigheEscluse()`: il cron, a
 export riuscito, le segnala nel banner del redattore invece di fare `clear()`.
-Un anno **mancante** (campo vuoto) è ammesso e non fa escludere la riga: si esclude solo un anno presente e < 2000. L'anno vuoto resta vuoto (`normalizeAnno()` → `null`, mai `0`): cella vuota nel CSV, chiave `anno` omessa nel JSON.
+Un anno **mancante** (campo vuoto) fa escludere la riga (dal 2026-12-23): lo schema ANAC art.26-27 lo richiede in atto, concessione e revoca, e il JSON non valido sarebbe rifiutato per intero. La riga è segnalata (`manca 'anno'`).
 La pagina pubblica non è toccata. Se il dataset resta senza righe pubblicabili il
 JSON "atti" è omesso (`hasRigheAttiPubblicabili()`). Da chiarire con ANAC se per
 le norme pre-2000 esiste una prassi diversa.
@@ -1470,7 +1489,7 @@ Un solo punto di verità: `DateRules`, `InvalidDateException`, `ExcludedRows`. N
 
 - **Ordine dei controlli in una riga**: prima la data/l'anno (se sbagliato la riga si esclude comunque), poi il resto
   (vocabolario, importo, link), che può far fallire lo schema. Art.42 controlla prima i campi obbligatori vuoti.
-- **Anno facoltativo** (art.26-27): vuoto = ammesso (cella vuota, chiave omessa nel JSON); scritto male = riga esclusa.
+- **Anno obbligatorio** (art.26-27): vuoto o scritto male = riga esclusa e segnalata (richiesto dallo schema ANAC).
 - **Non toccata la validazione dei dataset** (`occustomfind`, `OpendataDatasetDateValidator`): le regole sono solo
   sull'export. Un dato storico con data errata esce dai file finché il redattore non lo corregge.
 - **Schemi coperti**: art.4-bis, 12 (scadenzario e atti generali), 20, 26-27, 29, 31 (Corte dei conti), 32, 39, 42.

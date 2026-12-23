@@ -27,7 +27,6 @@ class Art20Serializer
     const SCHEMA_IDENTIFIER_CSV_DIRIG = 'art.20-dirig';
     const SCHEMA_IDENTIFIER_CSV_NON_DIRIG = 'art.20-non-dirig';
     const SCHEMA_IDENTIFIER_JSON_CO2 = 'art.20-c2';
-    const SCHEMA_URL = 'https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/art.20-v1.0.schema.json';
 
     /** @var \eZContentObjectAttribute */
     private $ammontarePremiAttribute;
@@ -228,7 +227,7 @@ class Art20Serializer
     public function toJsonCo1($dataPrimaPubblicazione, $dataUltimaModifica, array $ammontarePremi)
     {
         $data = [
-            '$schema' => self::SCHEMA_URL,
+            '$schema' => \OpenPABootstrapItalia\Anac\AnacSchema::url('art.20'),
             'intestazione' => [
                 'amministrazione' => \OpenPABootstrapItalia\Anac\IntestazioneProvider::getAmministrazione(),
                 'dataPrimaPubblicazione' => $dataPrimaPubblicazione,
@@ -364,7 +363,7 @@ class Art20Serializer
     public function toJsonCo2($dataPrimaPubblicazione, $dataUltimaModifica, array $dirig = null, array $nonDirig = null)
     {
         $data = [
-            '$schema' => self::SCHEMA_URL,
+            '$schema' => \OpenPABootstrapItalia\Anac\AnacSchema::url('art.20'),
             'intestazione' => [
                 'amministrazione' => \OpenPABootstrapItalia\Anac\IntestazioneProvider::getAmministrazione(),
                 'dataPrimaPubblicazione' => $dataPrimaPubblicazione,

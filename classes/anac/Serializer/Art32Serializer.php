@@ -19,7 +19,7 @@ namespace OpenPABootstrapItalia\Anac\Serializer;
  * `costiContabilizzati`/`indaginiServiziInRete` con minItems: 1 (dataset vuoto
  * => JSON omesso), anni da 2000 (commons Anno; anche Data accetta solo anni
  * 2xxx-9xxx), Url con pattern ^https?:// e format uri. Ogni toJson*() valida
- * l'output con JsonSchemaValidator prima di restituirlo.
+ * l'output tramite ExportPublisher, prima di scrivere il file.
  *
  * Righe con anno (o data sentenza) mancante, non valido o anteriore al 2000:
  * escluse da CSV e JSON e riportate in messaggioRigheEscluse() per il banner
@@ -32,8 +32,6 @@ class Art32Serializer
     const SCHEMA_IDENTIFIER_CC = 'art.32-cc';
     const SCHEMA_IDENTIFIER_QS = 'art.32-qs';
     const SCHEMA_IDENTIFIER_CA = 'art.32-ca';
-    const SCHEMA_URL = 'https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/art.32-v1.0.schema.json';
-    const SCHEMA_FILENAME = 'art.32-v1.0.schema.json';
 
     const DATASET_COSTI = 'costi';
     const DATASET_SERVIZI_IN_RETE = 'servizi_in_rete';
@@ -252,7 +250,7 @@ class Art32Serializer
     private function buildJson(array $ramo, $dataPrimaPubblicazione, $dataUltimaModifica)
     {
         $data = array_merge([
-            '$schema' => self::SCHEMA_URL,
+            '$schema' => \OpenPABootstrapItalia\Anac\AnacSchema::url('art.32'),
             'intestazione' => [
                 'amministrazione' => \OpenPABootstrapItalia\Anac\IntestazioneProvider::getAmministrazione(),
                 'dataPrimaPubblicazione' => $dataPrimaPubblicazione,
@@ -261,7 +259,6 @@ class Art32Serializer
         ], $ramo);
 
         $json = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-        \OpenPABootstrapItalia\Anac\JsonSchemaValidator::validate(self::SCHEMA_FILENAME, $json);
 
         return $json;
     }

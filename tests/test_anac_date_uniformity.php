@@ -8,7 +8,8 @@
  *     'OUT=$(php /var/www/html/extension/openpa_bootstrapitalia/tests/test_anac_date_uniformity.php 2>&1); echo "$OUT"'
  */
 
-require_once '/var/www/html/vendor/autoload.php';
+require_once __DIR__ . '/anac_ini_stub.php';
+require_once __DIR__ . '/../classes/anac/AnacSchema.php';
 foreach (['CsvLineBuilder', 'InvalidDateException', 'DateRules', 'ExcludedRows', 'InvalidVocabolarioException', 'InvalidImportoException',
     'InvalidTelefonoException', 'InvalidAnacSchemaException', 'ImportoNormalizer', 'TelefonoNormalizer', 'JsonSchemaValidator', 'EmptyExportException'] as $c) {
     require_once __DIR__ . "/../classes/anac/$c.php";
@@ -251,11 +252,11 @@ foreach ($schemiAnno as $nome => $prova) {
 // art.26-27: l'anno e' FACOLTATIVO (vuoto = ammesso, cella vuota), solo un anno scritto male si esclude
 $atto = function ($anno) {
     return ['numero' => 'A', 'anno' => $anno, 'beneficiario' => 'x', 'importo' => '10', 'identificativo_norma' => 'n', 'nominativo_resp_proc' => 'n',
-        'qualifica_resp_proc' => 'q', 'ufficio_resp_proc' => 'u', 'telefono_resp_proc' => '06 12345678', 'modalita_individuazione' => 'm',
+        'qualifica_resp_proc' => 'q', 'ufficio_resp_proc' => 'u', 'telefono_resp_proc' => '06 12345678', 'modalita_individuazione' => 'm', 'peo' => 'a@ente.it',
         'numero_atto_revoca' => '', 'anno_atto_revoca' => '', 'motivazione_revoca' => ''];
 };
 $anniAtti = $anni;
-$anniAtti[''] = true;
+$anniAtti[''] = false; // lo schema ANAC richiede l'anno
 foreach ($anniAtti as $valore => $pubblicata) {
     $s = new class([$atto((string)$valore)]) extends S\Art2627Serializer {
         private $r;

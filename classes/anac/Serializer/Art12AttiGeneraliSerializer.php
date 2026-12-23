@@ -36,7 +36,6 @@ class Art12AttiGeneraliSerializer
 
     /** Ambito soggettivo: per i Comuni e' sempre "Pubbliche amministrazioni" (nessun dato, file costante). */
     const AMBITO_SOGGETTIVO = 'Pubbliche amministrazioni';
-    const SCHEMA_URL = 'https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/art.12-v1.0.schema.json';
 
     const TIPI_ATTO_GENERALE = [
         'Direttiva', 'Atto di indirizzo', 'Circolare', 'Programma', 'Istruzione',
@@ -184,7 +183,7 @@ class Art12AttiGeneraliSerializer
         }
 
         $data = [
-            '$schema' => self::SCHEMA_URL,
+            '$schema' => \OpenPABootstrapItalia\Anac\AnacSchema::url('art.12'),
             'intestazione' => [
                 'amministrazione' => $amministrazione !== null
                     ? $amministrazione

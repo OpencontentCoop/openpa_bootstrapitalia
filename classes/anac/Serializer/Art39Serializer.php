@@ -31,8 +31,6 @@ class Art39Serializer
     const SCHEMA_IDENTIFIER_PIANI = 'art.39-piani';
     const SCHEMA_IDENTIFIER_VARIANTI = 'art.39-varianti';
     const SCHEMA_IDENTIFIER_JSON = 'art.39';
-    const SCHEMA_URL = 'https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/art.39-v1.0.schema.json';
-    const SCHEMA_FILE = 'art.39-v1.0.schema.json';
 
     const DATASET_REMOTE_ID = 'atti_governo_territorio';
     const CLASS_VARIANT = 'urban_variant';
@@ -311,7 +309,7 @@ class Art39Serializer
         }
 
         $data = [
-            '$schema' => self::SCHEMA_URL,
+            '$schema' => \OpenPABootstrapItalia\Anac\AnacSchema::url('art.39'),
             'intestazione' => [
                 'amministrazione' => $amministrazione,
                 'dataPrimaPubblicazione' => $dataPrimaPubblicazione,
@@ -326,7 +324,6 @@ class Art39Serializer
         }
 
         $json = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-        \OpenPABootstrapItalia\Anac\JsonSchemaValidator::validate(self::SCHEMA_FILE, $json);
 
         return $json;
     }

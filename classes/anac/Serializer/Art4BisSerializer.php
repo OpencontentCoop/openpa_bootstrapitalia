@@ -6,7 +6,6 @@ class Art4BisSerializer
 {
     const SCHEMA_IDENTIFIER = 'art.4-bis';
 
-    const SCHEMA_URL = 'https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/art.4-bis-v1.0.schema.json';
 
     /**
      * Vocabolario controllato dallo schema JSON ufficiale scaricabile
@@ -335,7 +334,7 @@ class Art4BisSerializer
         }
 
         $data = [
-            '$schema' => self::SCHEMA_URL,
+            '$schema' => \OpenPABootstrapItalia\Anac\AnacSchema::url('art.4-bis'),
             'intestazione' => $this->getIntestazione($dataPrimaPubblicazione, $dataUltimaModifica),
             'datiSuiPagamenti' => array_map(
                 function ($item) {

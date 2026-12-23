@@ -10,6 +10,8 @@ require __DIR__ . '/../classes/anac/InvalidVocabolarioException.php';
 require __DIR__ . '/../classes/anac/InvalidAnacSchemaException.php';
 require __DIR__ . '/../classes/anac/JsonSchemaValidator.php';
 require __DIR__ . '/../classes/anac/Serializer/Art12AttiGeneraliSerializer.php';
+require_once __DIR__ . '/anac_ini_stub.php';
+require_once __DIR__ . '/../classes/anac/AnacSchema.php';
 
 use OpenPABootstrapItalia\Anac\JsonSchemaValidator;
 use OpenPABootstrapItalia\Anac\InvalidAnacSchemaException;
