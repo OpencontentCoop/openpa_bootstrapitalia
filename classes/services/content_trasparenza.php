@@ -187,6 +187,7 @@ class ObjectHandlerServiceContentTrasparenza extends ObjectHandlerServiceBase
                 'versions' => [],
                 'versions_truncated' => false,
                 'show_subtitle' => false,
+                'is_anac' => \SchemaPubblicazioneLookup::isAnacSchema($schema),
             ];
 
             if (!empty($latestUrls)) {
@@ -220,7 +221,7 @@ class ObjectHandlerServiceContentTrasparenza extends ObjectHandlerServiceBase
                 $limited = self::limitPreviousVersions($versions, self::MAX_PREVIOUS_VERSIONS);
                 $export['versions'] = $limited['versions'];
                 $export['versions_truncated'] = $limited['truncated'];
-                $export['show_subtitle'] = \SchemaPubblicazioneLookup::shouldShowExportSubtitle($schema);
+                $export['show_subtitle'] = $export['is_anac'] && \SchemaPubblicazioneLookup::shouldShowExportSubtitle($schema);
             }
 
             $exports[] = $export;

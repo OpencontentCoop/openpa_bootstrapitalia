@@ -2554,6 +2554,14 @@ Sono utilizzati essenzialmente per misurare e migliorare la qualità dei siti at
       <translation>Open Data</translation>
     </message>
     <message>
+      <source>Additional formats</source>
+      <translation>Formati aggiuntivi</translation>
+    </message>
+    <message>
+      <source>Export of data in formats not provided by the ANAC publication schema.</source>
+      <translation>Esportazione dei dati in formati non previsti dallo schema di pubblicazione ANAC.</translation>
+    </message>
+    <message>
       <source>Export of files according to the ANAC publication schema.</source>
       <translation>Esportazione dei dati secondo lo schema di pubblicazione ANAC.</translation>
     </message>

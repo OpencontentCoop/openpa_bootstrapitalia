@@ -2542,6 +2542,14 @@ Sie werden vor allem dazu verwendet, die Qualität von Websites zu messen und zu
       <translation>Open Data</translation>
     </message>
     <message>
+      <source>Additional formats</source>
+      <translation>Zusätzliche Formate</translation>
+    </message>
+    <message>
+      <source>Export of data in formats not provided by the ANAC publication schema.</source>
+      <translation>Export der Daten in Formaten, die im ANAC-Veröffentlichungsschema nicht vorgesehen sind.</translation>
+    </message>
+    <message>
       <source>Some ANAC exports are not up to date</source>
       <translation>Einige ANAC-Exporte sind nicht aktuell</translation>
     </message>
