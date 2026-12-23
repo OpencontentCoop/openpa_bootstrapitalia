@@ -557,8 +557,8 @@ class Art13Serializer
         }
 
         return (count($esclusi) === 1
-            ? "Un ufficio non e' stato inserito nel file JSON dell'export ANAC perche' lo schema richiede responsabile e contatti completi: "
-            : count($esclusi) . " uffici non sono stati inseriti nel file JSON dell'export ANAC perche' lo schema richiede responsabile e contatti completi: ")
+            ? "Un ufficio non è stato inserito nel file JSON dell'export ANAC perché lo schema richiede responsabile e contatti completi: "
+            : count($esclusi) . " uffici non sono stati inseriti nel file JSON dell'export ANAC perché lo schema richiede responsabile e contatti completi: ")
             . $elenco . ". Restano visibili nella pagina e nel CSV.";
     }
 

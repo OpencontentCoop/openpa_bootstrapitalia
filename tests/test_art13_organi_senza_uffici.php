@@ -129,6 +129,7 @@ $organiIncompleti = [
 ];
 $msg = (new Art13Serializer())->messaggioUfficiEsclusiDalJson($organiIncompleti);
 check('uffici esclusi: messaggio presente', true, is_string($msg));
+check('uffici esclusi: accenti corretti', true, strpos((string)$msg, 'perché') !== false && strpos((string)$msg, "perche'") === false);
 check('uffici esclusi: conta 3 uffici', true, strpos((string)$msg, '3 uffici') !== false);
 check('uffici esclusi: Anagrafe manca il responsabile', true, strpos((string)$msg, 'Consiglio comunale > Anagrafe (manca il responsabile)') !== false);
 check('uffici esclusi: Tributi mancano i contatti', true, strpos((string)$msg, 'Consiglio comunale > Tributi (mancano telefono ed email o PEC)') !== false);

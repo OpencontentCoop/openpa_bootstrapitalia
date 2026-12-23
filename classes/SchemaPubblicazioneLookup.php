@@ -187,6 +187,21 @@ class SchemaPubblicazioneLookup
     const HIDE_EXPORT_SUBTITLE = [
     ];
 
+    /**
+     * Schemi che NON sono schemi di pubblicazione ANAC: nella pagina vanno
+     * nel gruppo "Formati aggiuntivi", separati dai file Open Data. Decisione
+     * hardcoded, uguale per tutti i tenant; si aggiunge qui un identificatore
+     * se in futuro ne nasce un altro.
+     */
+    const NON_ANAC_SCHEMAS = [
+        'articolazione-uffici',
+    ];
+
+    public static function isAnacSchema($schema)
+    {
+        return !in_array($schema, self::NON_ANAC_SCHEMAS, true);
+    }
+
     public static function shouldShowExportSubtitle($schema)
     {
         return !in_array($schema, self::HIDE_EXPORT_SUBTITLE, true);
