@@ -17,6 +17,8 @@ require __DIR__ . '/../classes/anac/InvalidVocabolarioException.php';
 require __DIR__ . '/../classes/anac/InvalidAnacSchemaException.php';
 require __DIR__ . '/../classes/anac/JsonSchemaValidator.php';
 require __DIR__ . '/../classes/anac/Serializer/Art32Serializer.php';
+require_once __DIR__ . '/anac_ini_stub.php';
+require_once __DIR__ . '/../classes/anac/AnacSchema.php';
 
 // stub: l'intestazione reale richiede il kernel eZ, qui non interessa
 eval('namespace OpenPABootstrapItalia\\Anac; class IntestazioneProvider { public static function getAmministrazione() { return ["codiceFiscale" => "00000000000", "denominazione" => "Test"]; } }');
@@ -97,7 +99,7 @@ $costi = s([
 ]);
 check('cc CSV ordinato per anno', "ANNO;SERVIZIO;COSTI\n2025;Trasporto pubblico locale;2.650.449,88\n2026;Asili nido;120.000,55\n", $costi->toCsvCosti());
 $j = json_decode($costi->toJsonCosti('01/12/2026', '02/12/2026'), true);
-check('cc JSON $schema', Art32Serializer::SCHEMA_URL, $j['$schema']);
+check('cc JSON $schema', \OpenPABootstrapItalia\Anac\AnacSchema::url('art.32'), $j['$schema']);
 check('cc JSON anno intero', 2025, $j['costiContabilizzati'][0]['anno']);
 check('cc JSON costi stringa', '2.650.449,88', $j['costiContabilizzati'][0]['costi']);
 check('cc JSON date intestazione', ['01/12/2026', '02/12/2026'], [$j['intestazione']['dataPrimaPubblicazione'], $j['intestazione']['dataUltimaModifica']]);
@@ -236,7 +238,7 @@ $jcs = json_decode(s()->toJsonCarta('https://h.it/f.pdf', '01/12/2026', '02/12/2
 check('cs JSON solo il proprio ramo', ['$schema', 'intestazione', 'urlCartaServiziStandardQualita'], array_keys($jcs));
 check('cs JSON url', 'https://h.it/f.pdf', $jcs['urlCartaServiziStandardQualita']);
 throws('cs url non valido rifiutato dal JSON', function () {
-    s()->toJsonCarta('www.esempio.it/carta.pdf', '01/12/2026', '01/12/2026');
+    \OpenPABootstrapItalia\Anac\AnacSchema::validate('art.32-cs', s()->toJsonCarta('www.esempio.it/carta.pdf', '01/12/2026', '01/12/2026'));
 }, \OpenPABootstrapItalia\Anac\InvalidAnacSchemaException::class);
 
 echo "PASSED $passed, FAILED $failed\n";

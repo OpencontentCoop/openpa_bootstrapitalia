@@ -31,7 +31,6 @@ class Art31Serializer
     const SCHEMA_IDENTIFIER_OR = 'art.31-or';
     const SCHEMA_IDENTIFIER_CC = 'art.31-cc';
 
-    const SCHEMA_URL = 'https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/art.31-v1.0.schema.json';
 
     const KEY_VALIDAZIONE_PERFORMANCE = 'validazioneRelazioneSullaPerformance';
     const KEY_RELAZIONE_SISTEMA_VALUTAZIONE = 'relazioneSistemaDiValutazione';
@@ -281,6 +280,23 @@ class Art31Serializer
         return $this->buildDatiIdentificativiBlock(self::OIV_KEYS, $documentsByKey);
     }
 
+    /**
+     * Lo schema ANAC richiede la relazione al bilancio di previsione: senza, il JSON non si puo' scrivere
+     * (il CSV si pubblica con quello che c'e').
+     *
+     * @param array $attiOr risultato di getAttiOrganiDiRevisione()
+     * @return string|null avviso per il redattore
+     */
+    public function messaggioOrSenzaJson(array $attiOr)
+    {
+        if (empty($attiOr) || isset($attiOr[self::KEY_RELAZIONE_BILANCIO_PREVISIONE])) {
+            return null;
+        }
+
+        return "Il file JSON degli organi di revisione non e' stato pubblicato: manca la relazione al bilancio di previsione"
+            . " (o il suo file o la data di pubblicazione), richiesta dallo schema ANAC. Il CSV e' pubblicato.";
+    }
+
     public function getAttiOrganiDiRevisione(array $documentsByKey = null)
     {
         return $this->buildDatiIdentificativiBlock(self::OR_KEYS, $documentsByKey);
@@ -450,7 +466,7 @@ class Art31Serializer
     private function buildJson($dataPrimaPubblicazione, $dataUltimaModifica, $key, array $value)
     {
         $data = [
-            '$schema' => self::SCHEMA_URL,
+            '$schema' => \OpenPABootstrapItalia\Anac\AnacSchema::url('art.31'),
             'intestazione' => [
                 'amministrazione' => $this->getAmministrazione(),
                 'dataPrimaPubblicazione' => $dataPrimaPubblicazione,

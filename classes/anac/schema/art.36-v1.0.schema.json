@@ -1,0 +1,378 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$id": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/art.36-v1.0.schema.json",
+    "type": "object",
+    "additionalProperties": false,
+    "title": "Pubblicazione delle informazioni necessarie per l'effettuazione di pagamenti informatici (art. 36 d.lgs. 33/2013)",
+    "properties": {
+        "$schema": {
+            "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Url"
+        },
+        "intestazione": {
+            "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Intestazione"
+        },
+        "schemaPubblicheAmministrazioni": {
+            "$comment": "Pubbliche amministrazioni di cui all’art. 1, co. 2, del d.lgs. n. 165/2001 e le Autorità amministrative indipendenti",
+            "$ref": "#/definitions/SchemaPubblicheAmministrazioni"
+        },
+        "schemaOrdiniProfessionali": {
+            "$comment": "Ordini professionali in quanto enti pubblici non economici (e quindi riconducibili nell’ambito della pubblica amministrazione ai sensi dell’art. 1, co. 2, del d.lgs. 165/2001)",
+            "$ref": "#/definitions/SchemaOrdiniProfessionali"
+        },
+        "schemaEntiPubbliciInElencoISTAT": {
+            "$comment": "Enti pubblici economici solo se inseriti nel conto economico consolidato pubblicato annualmente dall’ISTAT",
+            "$ref": "#/definitions/SchemaEntiPubbliciInElencoISTAT"
+        },
+        "schemaSocietaInControlloPubblico": {
+            "$comment": "Società in controllo pubblico di cui al d.lgs. n. 19 agosto 2016, n. 175 (TUSP), escluse le società quotate di cui all'art. 2, co. 1, lett. p) del medesimo decreto",
+            "$ref": "#/definitions/SchemaSocietaInControlloPubblico"
+        },
+        "schemaEntiDirittoPrivato": {
+            "$comment": "Enti di diritto privato di cui all’art. 2bis, co. 2, lett. c), d.lgs. 33/2013; che sono gestori di servizi pubblici",
+            "$ref": "#/definitions/SchemaEntiDirittoPrivato"
+        },
+        "schemaSocietaPartecipazionePubblicaCo3": {
+            "$comment": "Società in partecipazione pubblica e altri enti di diritto privato di cui all'art. 2bis, co. 3, d.lgs. 33/2013 che sono gestori di servizi pubblici",
+            "$ref": "#/definitions/SchemaSocietaPartecipazionePubblicaCo3"
+        },
+        "schemaEntiPubbliciNonInElencoISTAT": {
+            "$comment": "Enti pubblici economici di cui alla lett. a) del comma 2 dell’art. 2-bis del d.lgs. n. 33/2013 non inclusi nell’elenco ISTAT",
+            "$ref": "#/definitions/SchemaEntiPubbliciNonInElencoISTAT"
+        },
+        "schemaSocietaPartecipazionePubblicaCo2": {
+            "$comment": "Società a partecipazione pubblica e gli altri enti di diritto privato di cui all’art. 2bis, co. 2 lett. c) e 3, d.lgs. n. 33/2013 che non sono gestori di servizi pubblici",
+            "$ref": "#/definitions/SchemaSocietaPartecipazionePubblicaCo2"
+        }
+    },
+    "oneOf": [
+        {
+            "required": [
+                "$schema",
+                "intestazione",
+                "schemaPubblicheAmministrazioni"
+            ]
+        },
+        {
+            "required": [
+                "$schema",
+                "intestazione",
+                "schemaOrdiniProfessionali"
+            ]
+        },
+        {
+            "required": [
+                "$schema",
+                "intestazione",
+                "schemaEntiPubbliciInElencoISTAT"
+            ]
+        },
+        {
+            "required": [
+                "$schema",
+                "intestazione",
+                "schemaSocietaInControlloPubblico"
+            ]
+        },
+        {
+            "required": [
+                "$schema",
+                "intestazione",
+                "schemaEntiDirittoPrivato"
+            ]
+        },
+        {
+            "required": [
+                "$schema",
+                "intestazione",
+                "schemaSocietaPartecipazionePubblicaCo3"
+            ]
+        },
+        {
+            "required": [
+                "$schema",
+                "intestazione",
+                "schemaEntiPubbliciNonInElencoISTAT"
+            ]
+        },
+        {
+            "required": [
+                "$schema",
+                "intestazione",
+                "schemaSocietaPartecipazionePubblicaCo2"
+            ]
+        }
+    ],
+    "definitions": {
+        "SchemaPubblicheAmministrazioni": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "modalitaDiPagamento": {
+                    "$ref": "#/definitions/SchemaUtilizzoEsclusivoPagoPA"
+                }
+            },
+            "required": [
+                "modalitaDiPagamento"
+            ]
+        },
+        "SchemaOrdiniProfessionali": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "modalitaDiPagamento": {
+                    "$ref": "#/definitions/SchemaUtilizzoEsclusivoPagoPA"
+                }
+            },
+            "required": [
+                "modalitaDiPagamento"
+            ]
+        },
+        "SchemaEntiPubbliciInElencoISTAT": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "modalitaDiPagamento": {
+                    "$ref": "#/definitions/SchemaUtilizzoEsclusivoPagoPA"
+                }
+            },
+            "required": [
+                "modalitaDiPagamento"
+            ]
+        },
+        "SchemaSocietaInControlloPubblico": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "modalitaDiPagamento": {
+                    "$ref": "#/definitions/SchemaUtilizzoNonEsclusivoPagoPA"
+                }
+            },
+            "required": [
+                "modalitaDiPagamento"
+            ]
+        },
+        "SchemaEntiDirittoPrivato": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "modalitaDiPagamento": {
+                    "$ref": "#/definitions/SchemaUtilizzoNonEsclusivoPagoPA"
+                }
+            },
+            "required": [
+                "modalitaDiPagamento"
+            ]
+        },
+        "SchemaSocietaPartecipazionePubblicaCo3": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "modalitaDiPagamento": {
+                    "$ref": "#/definitions/SchemaUtilizzoNonEsclusivoPagoPA"
+                }
+            },
+            "required": [
+                "modalitaDiPagamento"
+            ]
+        },
+        "SchemaEntiPubbliciNonInElencoISTAT": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "modalitaDiPagamento": {
+                    "$ref": "#/definitions/SchemaNonUtilizzoPagoPA"
+                }
+            },
+            "required": [
+                "modalitaDiPagamento"
+            ]
+        },
+        "SchemaSocietaPartecipazionePubblicaCo2": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "modalitaDiPagamento": {
+                    "$ref": "#/definitions/SchemaNonUtilizzoPagoPA"
+                }
+            },
+            "required": [
+                "modalitaDiPagamento"
+            ]
+        },
+        "SchemaUtilizzoEsclusivoPagoPA": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Schema per utilizzo esclusivo del sistema PagoPA",
+            "properties": {
+                "pagoPA": {
+                    "$comment": "Adesione alla piattaforma PagoPA",
+                    "$ref": "#/definitions/PagoPA"
+                },
+                "contoCorrenteBancario": {
+                    "$comment": "IN ALTERNATIVA e SOLO TEMPORANEAMENTE (Laddove non sia ancora avvenuta la completa integrazione centralizzata con il sistema PagoPA e fino alla completa integrazione centralizzata con il sistema PagoPA)",
+                    "$ref": "#/definitions/ContoCorrenteBancario"
+                },
+                "altriMetodi": {
+                    "type": "array",
+                    "description": "Altri metodi di pagamento NON integrati con la piattaforma PagoPA (laddove utilizzati)",
+                    "minItems": 1,
+                    "items": {
+                        "$ref": "#/definitions/MetodoAlternativo"
+                    }
+                }
+            },
+            "oneOf": [
+                {
+                    "required": [
+                        "pagoPA"
+                    ]
+                },
+                {
+                    "required": [
+                        "contoCorrenteBancario"
+                    ]
+                }
+            ]
+        },
+        "SchemaUtilizzoNonEsclusivoPagoPA": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Schema per utilizzo NON esclusivo del sistema PagoPA",
+            "properties": {
+                "pagoPA": {
+                    "$comment": "Adesione alla piattaforma PagoPA",
+                    "$ref": "#/definitions/PagoPA"
+                },
+                "altriMetodi": {
+                    "type": "array",
+                    "description": "Altri metodi di pagamento NON integrati con la piattaforma PagoPA (laddove utilizzati)",
+                    "minItems": 1,
+                    "items": {
+                        "$ref": "#/definitions/MetodoAlternativo"
+                    }
+                }
+            },
+            "required": [
+                "pagoPA"
+            ]
+        },
+        "SchemaNonUtilizzoPagoPA": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Schema per soggetti NON tenuti all’utilizzo di PagoPA",
+            "properties": {
+                "contoCorrenteBancario": {
+                    "$ref": "#/definitions/ContoCorrenteBancario"
+                },
+                "contoCorrentePostale": {
+                    "$ref": "#/definitions/ContoCorrentePostale"
+                }
+            },
+            "oneOf": [
+                {
+                    "required": [
+                        "contoCorrenteBancario"
+                    ]
+                },
+                {
+                    "required": [
+                        "contoCorrentePostale"
+                    ]
+                }
+            ]
+        },
+        "PagoPA": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "adesionePagoPA": {
+                    "$comment": "Va indicata la data di adesione alla piattaforma PagoPA secondo la seguente dicitura “Aderente alla piattaforma PagoPA dal XX.XX.XXXX”",
+                    "type": "string",
+                    "pattern": "^Aderente alla piattaforma PagoPA dal[ ](0[1-9]|[12][0-9]|3[01])[.](0[1-9]|1[0-2])[.]([2-9]\\d{3})$"
+                },
+                "sezioneWebPagoPA": {
+                    "$comment": "Link alla sezione “Dove pagare” del sito web di PagoPa",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Url"
+                }
+            },
+            "required": [
+                "adesionePagoPA",
+                "sezioneWebPagoPA"
+            ]
+        },
+        "ContoCorrenteBancario": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "iban": {
+                    "description": "Codice IBAN del conto corrente per la gestione delle entrate",
+                    "type": "string",
+                    "pattern": "^[A-Za-z]{2}[ ]?[0-9]{2}[ ]?[A-Za-z]{1}[ ]?[0-9]{5}[ ]?[0-9]{5}[ ]?[0-9]{12}$"
+                }
+            },
+            "required": [
+                "iban"
+            ]
+        },
+        "ContoCorrentePostale": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "codiceIdentificativo": {
+                    "description": "Codici identificativi del conto corrente postale",
+                    "type": "string",
+                    "pattern": "^[0-9]{8,12}$"
+                }
+            },
+            "required": [
+                "codiceIdentificativo"
+            ]
+        },
+        "MetodoAlternativo": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "denominazione": {
+                    "$comment": "Denominazione del metodo di pagamento alternativo",
+                    "$ref": "#/definitions/MetodiAlternativiEnum"
+                },
+                "altroServizio": {
+                    "$comment": "Denominazione del metodo di pagamento alternativo",
+                    "$ref": "#/definitions/AltroServizio"
+                }
+            },
+            "oneOf": [
+                {
+                    "required": [
+                        "denominazione"
+                    ]
+                },
+                {
+                    "required": [
+                        "altroServizio"
+                    ]
+                }
+            ]
+        },
+        "AltroServizio": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "denominazione": {
+                    "$comment": "Denominazione del metodo di pagamento alternativo",
+                    "$ref": "https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/commons-v1.0.schema.json#/definitions/Denominazione"
+                }
+            },
+            "required": [
+                "denominazione"
+            ]
+        },
+        "MetodiAlternativiEnum": {
+            "enum": [
+                "Delega unica F24",
+                "Sepa Direct Debit (SDD)",
+                "Per cassa"
+            ]
+        }
+    }
+}

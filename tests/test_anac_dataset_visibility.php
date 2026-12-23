@@ -30,15 +30,8 @@ if (!$object instanceof eZContentObject) {
     $script->shutdown(1);
 }
 $states = OpenPABase::initStateGroup('privacy', ['public', 'private', 'scheduled', 'expired']);
-$initial = $object->attribute('state_id_array');
+$initial = array_map('intval', $object->attribute('state_id_array'));
 
-register_shutdown_function(function () use ($object, $initial, $states) {
-    foreach ($states as $state) {
-        if (in_array((int)$state->attribute('id'), $initial, true)) {
-            $object->assignState($state);
-        }
-    }
-});
 
 foreach (['public' => true, 'private' => false, 'scheduled' => false, 'expired' => false] as $identifier => $expected) {
     $object->assignState($states['privacy.' . $identifier]);
@@ -46,15 +39,28 @@ foreach (['public' => true, 'private' => false, 'scheduled' => false, 'expired' 
     assert_eq(\OpenPABootstrapItalia\Anac\DatasetVisibility::isPublic($fresh), $expected, "stato $identifier: isPublic()");
 }
 
+$restore = function (eZContentObject $o, array $ids) use ($states) {
+    foreach ($states as $state) {
+        if (in_array((int)$state->attribute('id'), $ids, true)) {
+            $o->assignState($state);
+        }
+    }
+};
+$restore($object, $initial);
+eZContentObject::clearCache();
+assert_eq(\OpenPABootstrapItalia\Anac\DatasetVisibility::isPublic(eZContentObject::fetch((int)$object->attribute('id'))), in_array((int)$states['privacy.public']->attribute('id'), $initial, true), 'corte_dei_conti: stato iniziale ripristinato');
+
 // Mappa schema -> dataset: art.29 (bilanci) e' coperto, art.29-as e un
 // schema senza dataset (ambito soggettivo) resta sempre pubblico.
-foreach (['bilancio_preventivo' => 'art.29-PA-prev', 'bilancio_consuntivo' => 'art.29-PA-cons'] as $remoteId => $schema) {
+foreach (['bilancio_preventivo' => 'art.29-PA-prev', 'bilancio_consuntivo' => 'art.29-PA-cons',
+    'riferimenti_normativi' => 'art.12-rif', 'atti_amministrativi_generali' => 'art.12-atti-gen',
+    'statuti_leggi_regionali' => 'art.12-statuti'] as $remoteId => $schema) {
     $bilancio = eZContentObject::fetchByRemoteID($remoteId);
     if (!$bilancio instanceof eZContentObject) {
         echo "Salto $schema: dataset $remoteId assente\n";
         continue;
     }
-    $initialBilancio = $bilancio->attribute('state_id_array');
+    $initialBilancio = array_map('intval', $bilancio->attribute('state_id_array'));
     $bilancio->assignState($states['privacy.private']);
     assert_eq(\OpenPABootstrapItalia\Anac\DatasetVisibility::isSchemaSourcePublic($schema), false, "$schema: dataset privato -> sorgente non pubblica");
     $bilancio->assignState($states['privacy.public']);

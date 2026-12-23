@@ -8,6 +8,25 @@ opencity-labs/sito-istituzionale/cms#475 (art. 4-bis, "Dati sui pagamenti"),
 in #479. Vedi anche `installer/modules/trasparenza-c1/CLAUDE.md` per la parte
 di content model/binding schema↔pagina.
 
+
+## Regole uniformi di pubblicazione (2026-12-23)
+
+Valgono per tutti gli schemi e prevalgono su quanto scritto nelle sezioni successive, che in parte descrivono
+il comportamento precedente (`HideExportIfEmpty`, CSV di sola intestazione, validazione nei serializer).
+
+- **Mai CSV di sola intestazione** (`ExportPublisher`): resta pubblicato l'ultimo file con dati, `-latest` compreso.
+- **Ogni JSON e' validato** in `ExportPublisher` prima di scrivere qualunque file (`AnacSchema::validate()`);
+  i serializer non validano piu'. Un identificativo senza schema non puo' produrre JSON. Se il JSON non e'
+  valido non si scrive neanche il CSV della stessa pubblicazione.
+- **URL degli schemi** in `openpa.ini [Trasparenza] AnacSchemaUrl[]`; il file con lo stesso nome deve essere in
+  `schema/` (senza BOM, si valida senza rete). La libreria e' draft-04: `const` viene tradotto in `enum`.
+- **`HideExportIfEmpty` non esiste piu'**: la pagina mostra l'ultimo file pubblicato.
+- **Dataset nascosto**: in pagina sparisce il file corrente, restano le versioni precedenti.
+- **Riga incompleta o scritta male** (art.26-27, art.36, uffici di art.13): esclusa da CSV e JSON (art.13: solo dal
+  JSON) e segnalata nel banner. Il controllo e' `AnacSchema::rowProblem()` sulla definizione dello schema ANAC,
+  non regole scritte a mano. Un anno mancante in art.26-27 non e' piu' ammesso. Altrove (es. art.35, art.4-bis)
+  un valore errato blocca ancora il file intero.
+
 ## Fonte di verità: gli schemi JSON sono scaricabili direttamente
 
 La guida online ANAC pubblica i JSON Schema reali, scaricabili direttamente

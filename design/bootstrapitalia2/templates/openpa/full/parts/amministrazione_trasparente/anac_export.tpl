@@ -43,9 +43,11 @@
         {def $has_history = false()
              $history_truncated = false()}
         {foreach $exports as $export}
-            {if count($export.versions)|gt(1)}
-                {set $has_history = true()}
-            {/if}
+            {foreach $export.versions as $version}
+                {if not($version.isLatest)}
+                    {set $has_history = true()}
+                {/if}
+            {/foreach}
             {if $export.versions_truncated}
                 {set $history_truncated = true()}
             {/if}

@@ -17,6 +17,8 @@ require __DIR__ . '/../classes/anac/InvalidVocabolarioException.php';
 require __DIR__ . '/../classes/anac/InvalidAnacSchemaException.php';
 require __DIR__ . '/../classes/anac/JsonSchemaValidator.php';
 require __DIR__ . '/../classes/anac/Serializer/Art42Serializer.php';
+require_once __DIR__ . '/anac_ini_stub.php';
+require_once __DIR__ . '/../classes/anac/AnacSchema.php';
 
 // stub: l'intestazione reale richiede il kernel eZ, qui non interessa
 eval('namespace OpenPABootstrapItalia\\Anac; class IntestazioneProvider { public static function getAmministrazione() { return ["codiceFiscale" => "00000000000", "denominazione" => "Test"]; } }');
@@ -104,7 +106,7 @@ $intestazione = 'NORMATIVA;SOGGETTO_PROPONENTE;SOGGETTO_CHE_ADOTTA;TIPOLOGIA;OGG
 
 // --- costanti ---
 check('identificativo', 'art.42', Art42Serializer::SCHEMA_IDENTIFIER);
-check('schema url', 'https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/art.42-v1.0.schema.json', Art42Serializer::SCHEMA_URL);
+check('schema url', 'https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/art.42-v1.0.schema.json', \OpenPABootstrapItalia\Anac\AnacSchema::url('art.42'));
 
 // --- riga completa: ogni colonna al suo posto (valori distinti per campo) ---
 $completa = [
@@ -135,7 +137,7 @@ check('riga completa: colonne nell\'ordine ANAC', [
 ], $righeCsv[1]);
 check('csv: una riga dati', 2, count($righeCsv));
 $json = json_decode($s->toJson('01/01/2026', '02/01/2026'), true);
-check('json $schema', Art42Serializer::SCHEMA_URL, $json['$schema']);
+check('json $schema', \OpenPABootstrapItalia\Anac\AnacSchema::url('art.42'), $json['$schema']);
 check('json chiavi root', ['$schema', 'intestazione', 'provvedimenti'], array_keys($json));
 check('json intestazione date', ['01/01/2026', '02/01/2026'], [$json['intestazione']['dataPrimaPubblicazione'], $json['intestazione']['dataUltimaModifica']]);
 check('json provvedimento completo, chiavi e valori nell\'ordine', [

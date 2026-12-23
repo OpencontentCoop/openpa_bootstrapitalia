@@ -14,7 +14,7 @@ namespace OpenPABootstrapItalia\Anac\Serializer;
  * publishArt42()), additionalProperties: false su root e provvedimento,
  * date commons Data (gg/mm/aaaa, anni 2xxx-9xxx), importi commons Importo,
  * provvedimento commons Url (^https?:// + format uri). toJson() valida
- * l'output con JsonSchemaValidator prima di restituirlo.
+ * l'output tramite ExportPublisher, prima di scrivere il file.
  *
  * Ordine dei campi: quello ANAC (non quello del dataset, dove la data di
  * adozione e' la prima colonna per la tabella). Righe ordinate per data di
@@ -31,8 +31,6 @@ namespace OpenPABootstrapItalia\Anac\Serializer;
 class Art42Serializer
 {
     const SCHEMA_IDENTIFIER = 'art.42';
-    const SCHEMA_URL = 'https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/art.42-v1.0.schema.json';
-    const SCHEMA_FILENAME = 'art.42-v1.0.schema.json';
 
     const ANNO_MINIMO = 2000;
 
@@ -294,7 +292,7 @@ class Art42Serializer
         }
 
         $json = json_encode([
-            '$schema' => self::SCHEMA_URL,
+            '$schema' => \OpenPABootstrapItalia\Anac\AnacSchema::url('art.42'),
             'intestazione' => [
                 'amministrazione' => \OpenPABootstrapItalia\Anac\IntestazioneProvider::getAmministrazione(),
                 'dataPrimaPubblicazione' => $dataPrimaPubblicazione,
@@ -302,7 +300,6 @@ class Art42Serializer
             ],
             'provvedimenti' => $provvedimenti,
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-        \OpenPABootstrapItalia\Anac\JsonSchemaValidator::validate(self::SCHEMA_FILENAME, $json);
 
         return $json;
     }

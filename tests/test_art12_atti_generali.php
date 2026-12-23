@@ -10,6 +10,10 @@ require __DIR__ . '/../classes/anac/CsvLineBuilder.php';
 require __DIR__ . '/../classes/anac/InvalidVocabolarioException.php';
 require __DIR__ . '/../classes/anac/Serializer/Art12AttiGeneraliSerializer.php';
 require __DIR__ . '/../classes/anac/Serializer/Art12DocumentiSerializer.php';
+require_once __DIR__ . '/anac_ini_stub.php';
+require_once __DIR__ . '/../classes/anac/InvalidAnacSchemaException.php';
+require_once __DIR__ . '/../classes/anac/JsonSchemaValidator.php';
+require_once __DIR__ . '/../classes/anac/AnacSchema.php';
 
 use OpenPABootstrapItalia\Anac\InvalidVocabolarioException;
 use OpenPABootstrapItalia\Anac\Serializer\Art12AttiGeneraliSerializer as S;
@@ -251,7 +255,7 @@ $cod1 = ['dataAdozione' => '15/06/2024', 'link' => 'https://a.it/c.pdf'];
 $vuoto = json_decode(S::toJsonPa('01/01/2025', '02/01/2025', [], $amm));
 check('json: nessun blocco = oggetto vuoto, non array', true, $vuoto->attiPubblicheAmministrazioni instanceof stdClass && count((array)$vuoto->attiPubblicheAmministrazioni) === 0);
 check('json: nessun blocco, il testo contiene {} e non []', true, strpos(S::toJsonPa('01/01/2025', '02/01/2025', [], $amm), '"attiPubblicheAmministrazioni": {}') !== false);
-check('json: $schema e intestazione', [S::SCHEMA_URL, 'Ente di prova', '01/01/2025', '02/01/2025'], [$vuoto->{'$schema'}, $vuoto->intestazione->amministrazione->denominazione, $vuoto->intestazione->dataPrimaPubblicazione, $vuoto->intestazione->dataUltimaModifica]);
+check('json: $schema e intestazione', [\OpenPABootstrapItalia\Anac\AnacSchema::url('art.12'), 'Ente di prova', '01/01/2025', '02/01/2025'], [$vuoto->{'$schema'}, $vuoto->intestazione->amministrazione->denominazione, $vuoto->intestazione->dataPrimaPubblicazione, $vuoto->intestazione->dataUltimaModifica]);
 
 $parziale = json_decode(S::toJsonPa('01/01/2025', '02/01/2025', [
     'riferimentiNormativi' => [$rif1],

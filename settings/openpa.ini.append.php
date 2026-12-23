@@ -214,6 +214,22 @@ ShowBandoFaseSelect=enabled
 EnableAnacExport=disabled
 EnableAnacLiveRendering=disabled
 
+# URL dello schema JSON ANAC di ogni export. Il file con lo stesso nome deve esistere in
+# classes/anac/schema/ (si valida in locale, senza richieste di rete).
+AnacSchemaUrl[]
+AnacSchemaUrl[art.4-bis]=https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/art.4-bis-v1.0.schema.json
+AnacSchemaUrl[art.12]=https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/art.12-v1.0.schema.json
+AnacSchemaUrl[art.13]=https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/art.13-v1.0.schema.json
+AnacSchemaUrl[art.20]=https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/art.20-v1.0.schema.json
+AnacSchemaUrl[art.23]=https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/art.23-v1.0.schema.json
+AnacSchemaUrl[art.26-27]=https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/art.26-27-v1.0.schema.json
+AnacSchemaUrl[art.31]=https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/art.31-v1.0.schema.json
+AnacSchemaUrl[art.32]=https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/art.32-v1.0.schema.json
+AnacSchemaUrl[art.35]=https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/art.35-v1.0.schema.json
+AnacSchemaUrl[art.36]=https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/art.36-v1.0.schema.json
+AnacSchemaUrl[art.39]=https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/art.39-v1.0.schema.json
+AnacSchemaUrl[art.42]=https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/art.42-v1.0.schema.json
+
 # art.12 co.1-2 (cms#484): remote_id del tag document_type che identifica il
 # codice di comportamento. Default: il tag "Codice di comportamento"; chi ha
 # gia' documenti col vecchio tag "Disciplinare" puo' usare
@@ -249,37 +265,6 @@ HideLiveRenderingBlockIfEmpty[]=art.35-proc
 HideLiveRenderingBlockIfEmpty[]=art.39-varianti
 HideLiveRenderingBlockIfEmpty[]=art.12-cod
 HideLiveRenderingBlockIfEmpty[]=art.12-prog
-
-# Schemi ANAC per cui il blocco "Schemi pubblicazione ANAC" va nascosto in
-# pagina quando il dato sorgente e' vuoto ADESSO (cms#527) - indipendente da
-# cosa e' stato gia' pubblicato in passato: uno schema gia' pubblicato (es.
-# un CSV con sola intestazione, scritto dal cron anche a dataset vuoto, vedi
-# cronjobs/anac_export.php) resta comunque nascosto qui se il dato attuale e'
-# vuoto. Non tocca mai la pubblicazione del cron, solo la visibilita' del
-# link - vedi classes/services/content_trasparenza.php, getAnacExports().
-# Stesso principio di HideLiveRenderingBlockIfEmpty sopra, ma applicato
-# all'export invece che al rendering live - abilitato schema per schema, non
-# un comportamento automatico per tutti.
-HideExportIfEmpty[]
-HideExportIfEmpty[]=art.26-27-atti-concessione
-HideExportIfEmpty[]=art.26-27-atto-revoca
-HideExportIfEmpty[]=art.26-27-atti
-HideExportIfEmpty[]=art.29-as
-HideExportIfEmpty[]=art.29-PA-prev
-HideExportIfEmpty[]=art.29-PA-cons
-HideExportIfEmpty[]=art.32-cc
-HideExportIfEmpty[]=art.32-qs
-HideExportIfEmpty[]=art.32-ca
-# art.35: senza procedimenti (o senza procedimenti su istanza di parte / con potere sostitutivo) niente link ai file vuoti
-HideExportIfEmpty[]=art.35-proc
-HideExportIfEmpty[]=art.35-uff
-HideExportIfEmpty[]=art.35-uff-istanze
-HideExportIfEmpty[]=art.35-uff-sost
-HideExportIfEmpty[]=art.35
-HideExportIfEmpty[]=art.39-piani
-HideExportIfEmpty[]=art.39-varianti
-HideExportIfEmpty[]=art.39
-HideExportIfEmpty[]=art.42
 
 # Schemi ANAC (identificativi ExportErrorTracker, es. art.13-pa) per cui un
 # EmptyExportException (nessun dato trovato, non un errore di validazione)

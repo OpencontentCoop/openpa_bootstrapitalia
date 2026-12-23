@@ -2,9 +2,7 @@
 /**
  * Wiring di art.42 (cms#530):
  * - SchemaPubblicazioneLookup: id ezselection 41 ed etichetta.
- * - HideExportIfEmpty contiene art.42.
- * - Dataset `provvedimenti_straordinari` vuoto => sorgente vuota (link
- *   nascosto), una riga => sorgente piena; dataset privato => sorgente non
+ * - Dataset `provvedimenti_straordinari`: dataset privato => sorgente non
  *   pubblica.
  * - Art42Serializer sul dataset reale (kernel, nessun override): vuoto =>
  *   nessuna riga pubblicabile; una riga => CSV con intestazione ANAC.
@@ -50,9 +48,6 @@ check('id univoci', count(SchemaPubblicazioneLookup::OPTION_IDS), count(array_un
 check('etichetta art.42', 'Extraordinary and emergency interventions', SchemaPubblicazioneLookup::LABELS[$schema] ?? null);
 check('identificativo del serializer', $schema, \OpenPABootstrapItalia\Anac\Serializer\Art42Serializer::SCHEMA_IDENTIFIER);
 
-// --- HideExportIfEmpty ---
-check('HideExportIfEmpty contiene art.42', true, in_array($schema, (array)OpenPAINI::variable('Trasparenza', 'HideExportIfEmpty', []), true));
-
 // --- Dataset di prova con il remote_id reale ---
 $states = OpenPABase::initStateGroup('privacy', ['public', 'private', 'scheduled', 'expired']);
 $parent = eZContentObject::fetchByRemoteID('dataset');
@@ -87,14 +82,6 @@ foreach (\OpenPABootstrapItalia\Anac\Serializer\Art42Serializer::CAMPI as list($
     $campi[] = ['identifier' => $campo, 'label' => $campo, 'type' => 'string', 'required' => 'false', 'enum' => null];
 }
 $definizione = json_encode(['itemName' => 'Provvedimento straordinario', 'fields' => $campi]);
-$nuovoServizio = function () {
-    return (new ReflectionClass('ObjectHandlerServiceContentTrasparenza'))->newInstanceWithoutConstructor();
-};
-$sorgenteVuota = function ($service) use ($schema) {
-    $metodo = new ReflectionMethod($service, 'isAnacSchemaSourceEmpty');
-    $metodo->setAccessible(true);
-    return $metodo->invoke($service, $schema);
-};
 $serializer = function () use (&$temporaneo) {
     eZContentObject::clearCache();
     $dataMap = eZContentObject::fetch((int)$temporaneo->attribute('id'))->dataMap();
@@ -116,7 +103,6 @@ try {
     ]);
     check('dataset di prova creato', true, $temporaneo instanceof eZContentObject);
 
-    check('dataset vuoto => sorgente vuota', true, $sorgenteVuota($nuovoServizio()));
     check('dataset vuoto => nessuna riga pubblicabile', false, $serializer()->hasRighePubblicabili());
 
     $dataMap = $temporaneo->dataMap();
@@ -134,7 +120,6 @@ try {
         'costi_previsti' => '1.500,00',
     ], $dataMap['csv_resource']));
 
-    check('una riga => sorgente piena', false, $sorgenteVuota($nuovoServizio()));
     $s = $serializer();
     check('una riga => pubblicabile', true, $s->hasRighePubblicabili());
     $righe = explode("\n", trim($s->toCsv()));

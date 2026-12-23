@@ -12,6 +12,10 @@ require __DIR__ . '/../classes/anac/TelefonoNormalizer.php';
 require __DIR__ . '/../classes/anac/InvalidImportoException.php';
 require __DIR__ . '/../classes/anac/InvalidTelefonoException.php';
 require __DIR__ . '/../classes/anac/Serializer/Art2627Serializer.php';
+require_once __DIR__ . '/anac_ini_stub.php';
+require_once __DIR__ . '/../classes/anac/InvalidAnacSchemaException.php';
+require_once __DIR__ . '/../classes/anac/JsonSchemaValidator.php';
+require_once __DIR__ . '/../classes/anac/AnacSchema.php';
 
 // stub: l'intestazione reale richiede il kernel eZ, qui non interessa
 eval('namespace OpenPABootstrapItalia\\Anac; class IntestazioneProvider { public static function getAmministrazione() { return ["codiceFiscale" => "00000000000", "denominazione" => "Test"]; } }');
@@ -34,7 +38,7 @@ $criteri = [
 ];
 $atto = function ($numero, $anno, $annoRevoca = '') {
     return ['numero' => $numero, 'anno' => $anno, 'beneficiario' => 'x', 'importo' => '10', 'identificativo_norma' => 'n',
-        'nominativo_resp_proc' => 'n', 'qualifica_resp_proc' => 'q', 'ufficio_resp_proc' => 'u', 'telefono_resp_proc' => '06 12345678',
+        'nominativo_resp_proc' => 'n', 'qualifica_resp_proc' => 'q', 'ufficio_resp_proc' => 'u', 'telefono_resp_proc' => '06 12345678', 'peo' => 'a@ente.it',
         'modalita_individuazione' => 'm', 'numero_atto_revoca' => $annoRevoca !== '' ? 'R1' : '', 'anno_atto_revoca' => $annoRevoca, 'motivazione_revoca' => $annoRevoca !== '' ? 'm' : ''];
 };
 $atti = [$atto('A', '1999'), $atto('B', '2024'), $atto('C', '2024', '1998'), $atto('D', '2025', '2026')];
@@ -46,27 +50,17 @@ $s = new class($criteri, $atti) extends Art2627Serializer {
     public function fetchRigheAtti() { return $this->a; }
 };
 
-// anno mancante: ammesso, la riga non va esclusa (solo un anno presente e < 2000 e' un errore)
+// anno mancante: lo schema ANAC lo richiede, la riga esce da CSV e JSON ed e' segnalata
 $conAnnoMancante = new class([['numero_atto_normativo' => 'N. 9', 'anno_atto_normativo' => '', 'link_atto_normativo' => 'https://x.it', 'numero_atto_attuativo' => 'B 1', 'anno_atto_attuativo' => '', 'link_atto_attuativo' => 'https://y.it']], [$atto('M', '', '')]) extends Art2627Serializer {
     private $c; private $a;
     public function __construct($c, $a) { $this->c = $c; $this->a = $a; }
     public function fetchRigheCriteri() { return $this->c; }
     public function fetchRigheAtti() { return $this->a; }
 };
-$csvCriteriVuoto = $conAnnoMancante->toCsvCriteri();
-$csvAttiVuoto = $conAnnoMancante->toCsvAttiConcessione();
-// CSV: la cella dell'anno resta vuota (non 0)
-check('anno mancante: CSV criteri con celle anno vuote', "N. 9;;https://x.it;B 1;;https://y.it", explode("\n", trim($csvCriteriVuoto))[1]);
-check('anno mancante: CSV atti con anno vuoto (non 0)', 'M;;', substr(explode("\n", trim($csvAttiVuoto))[1], 0, 3));
-// JSON: la chiave anno e' omessa (non null, non 0)
-$jsonCriteriVuoto = json_decode($conAnnoMancante->toJsonCriteri('01/01/2026', '01/01/2026'), true);
-check('anno mancante: JSON atto normativo senza chiave anno', false, array_key_exists('anno', $jsonCriteriVuoto['criteriModalita'][0]['attoNormativo']));
-check('anno mancante: JSON atto attuativo senza chiave anno', false, array_key_exists('anno', $jsonCriteriVuoto['criteriModalita'][0]['attiAmministrativi'][0]));
-$jsonAttiVuoto = json_decode($conAnnoMancante->toJsonAtti('01/01/2026', '01/01/2026'), true);
-check('anno mancante: JSON atto di concessione senza chiave anno', false, array_key_exists('anno', $jsonAttiVuoto['attiDiConcessione'][0]));
-check('anno mancante: nessuna riga criteri esclusa', null, $conAnnoMancante->messaggioRigheEscluse('criteri'));
-check('anno mancante: nessuna riga atti esclusa', null, $conAnnoMancante->messaggioRigheEscluse('atti'));
-check('anno mancante: la riga degli atti e\' pubblicata', true, $conAnnoMancante->hasRigheAttiPubblicabili());
+check('anno mancante: criteri CSV senza la riga', 1, count(array_filter(explode("\n", $conAnnoMancante->toCsvCriteri()))));
+check('anno mancante: nessun atto pubblicabile', false, $conAnnoMancante->hasRigheAttiPubblicabili());
+check('anno mancante: segnalata la riga criteri', true, strpos((string)$conAnnoMancante->messaggioRigheEscluse('criteri'), "N. 9 (manca 'anno')") !== false);
+check('anno mancante: segnalata la riga atti', true, strpos((string)$conAnnoMancante->messaggioRigheEscluse('atti'), "M (manca 'anno')") !== false);
 
 check('nessuna esclusione prima di generare', null, $s->messaggioRigheEscluse('criteri'));
 
@@ -77,7 +71,7 @@ check('criteri CSV: riga con attuativo 1991 esclusa', false, strpos($csv, 'N. 5'
 $json = json_decode($s->toJsonCriteri('01/01/2026', '01/01/2026') ?? 'null', true);
 check('criteri JSON: un solo atto normativo (N. 6)', ['N. 6'], array_column(array_column($json['criteriModalita'], 'attoNormativo'), 'numero'));
 check('criteri: 2 righe escluse (senza duplicati tra CSV e JSON)', 2, count($s->getRigheEscluse('criteri')));
-check('criteri: il messaggio nomina la norma', true, strpos((string)$s->messaggioRigheEscluse('criteri'), 'L. 241 (1990)') !== false);
+check('criteri: il messaggio nomina la norma', true, strpos((string)$s->messaggioRigheEscluse('criteri'), 'L. 241 (anno 1990 anteriore al 2000)') !== false);
 
 $csvAtti = $s->toCsvAttiConcessione();
 check('atti CSV: restano solo B e D (A anno 1999, C revoca 1998 esclusi)', 3, count(array_filter(explode("\n", $csvAtti))));

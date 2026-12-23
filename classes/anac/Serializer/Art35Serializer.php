@@ -5,7 +5,6 @@ namespace OpenPABootstrapItalia\Anac\Serializer;
 use OpenPABootstrapItalia\Anac\CsvLineBuilder;
 use OpenPABootstrapItalia\Anac\EmptyExportException;
 use OpenPABootstrapItalia\Anac\InvalidAnacSchemaException;
-use OpenPABootstrapItalia\Anac\JsonSchemaValidator;
 use OpenPABootstrapItalia\Anac\OfficeDirectory;
 
 /**
@@ -44,8 +43,6 @@ class Art35Serializer
     const SCHEMA_IDENTIFIER_UFF_SOST = 'art.35-uff-sost';
     const SCHEMA_IDENTIFIER_JSON = 'art.35';
 
-    const SCHEMA_URL = 'https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/art.35-v1.0.schema.json';
-    const SCHEMA_FILE = 'art.35-v1.0.schema.json';
 
     /** remote_id della pagina Modulistica (link alla modulistica delle istanze di parte) */
     const MODULISTICA_REMOTE_ID = 'cfd0a916ca48eb7d4a78bb6beb7821f9';
@@ -686,7 +683,7 @@ class Art35Serializer
     public function toJson($dataPrimaPubblicazione, $dataUltimaModifica, array $procedimenti, array $amministrazione = null)
     {
         $data = [
-            '$schema' => self::SCHEMA_URL,
+            '$schema' => \OpenPABootstrapItalia\Anac\AnacSchema::url('art.35'),
             'intestazione' => [
                 'amministrazione' => $amministrazione !== null ? $amministrazione : \OpenPABootstrapItalia\Anac\IntestazioneProvider::getAmministrazione(),
                 'dataPrimaPubblicazione' => $dataPrimaPubblicazione,
@@ -696,7 +693,6 @@ class Art35Serializer
         ];
 
         $json = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-        JsonSchemaValidator::validate(self::SCHEMA_FILE, $json);
 
         return $json;
     }

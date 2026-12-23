@@ -15,6 +15,8 @@ require __DIR__ . '/../classes/anac/InvalidVocabolarioException.php';
 require __DIR__ . '/../classes/anac/InvalidAnacSchemaException.php';
 require __DIR__ . '/../classes/anac/JsonSchemaValidator.php';
 require __DIR__ . '/../classes/anac/Serializer/Art32Serializer.php';
+require_once __DIR__ . '/anac_ini_stub.php';
+require_once __DIR__ . '/../classes/anac/AnacSchema.php';
 
 eval('namespace OpenPABootstrapItalia\\Anac; class IntestazioneProvider { public static function getAmministrazione() { return ["codiceFiscale" => "00000000000", "denominazione" => "Test"]; } }');
 
@@ -28,7 +30,7 @@ function valida($label, $json, $atteso)
 {
     global $passed, $failed;
     try {
-        JsonSchemaValidator::validate(Art32Serializer::SCHEMA_FILENAME, $json);
+        JsonSchemaValidator::validate(\OpenPABootstrapItalia\Anac\AnacSchema::file('art.32'), $json);
         $esito = true;
     } catch (InvalidAnacSchemaException $e) {
         $esito = false;
@@ -56,11 +58,11 @@ $intestazione = ['amministrazione' => ['codiceFiscale' => '00000000000'], 'dataP
 $classAction = ['oggetto' => 'R', 'numero' => 'N. 1', 'dataSentenza' => '10/06/2025', 'urlSentenza' => 'https://h.it/s.pdf'];
 $costi = [['anno' => 2026, 'servizio' => 'Musei', 'costi' => '1,00']];
 
-valida('due rami nello stesso file rifiutati (oneOf)', json_encode(['$schema' => Art32Serializer::SCHEMA_URL, 'intestazione' => $intestazione, 'costiContabilizzati' => $costi, 'classAction' => $classAction]), false);
+valida('due rami nello stesso file rifiutati (oneOf)', json_encode(['$schema' => \OpenPABootstrapItalia\Anac\AnacSchema::url('art.32'), 'intestazione' => $intestazione, 'costiContabilizzati' => $costi, 'classAction' => $classAction]), false);
 valida('$schema mancante rifiutato', json_encode(['intestazione' => $intestazione, 'classAction' => $classAction]), false);
-valida('classAction come lista rifiutata', json_encode(['$schema' => Art32Serializer::SCHEMA_URL, 'intestazione' => $intestazione, 'classAction' => [$classAction]]), false);
-valida('costiContabilizzati vuoto rifiutato (minItems)', json_encode(['$schema' => Art32Serializer::SCHEMA_URL, 'intestazione' => $intestazione, 'costiContabilizzati' => []]), false);
-valida('anno stringa rifiutato', json_encode(['$schema' => Art32Serializer::SCHEMA_URL, 'intestazione' => $intestazione, 'costiContabilizzati' => [['anno' => '2026', 'servizio' => 'Musei', 'costi' => '1,00']]]), false);
+valida('classAction come lista rifiutata', json_encode(['$schema' => \OpenPABootstrapItalia\Anac\AnacSchema::url('art.32'), 'intestazione' => $intestazione, 'classAction' => [$classAction]]), false);
+valida('costiContabilizzati vuoto rifiutato (minItems)', json_encode(['$schema' => \OpenPABootstrapItalia\Anac\AnacSchema::url('art.32'), 'intestazione' => $intestazione, 'costiContabilizzati' => []]), false);
+valida('anno stringa rifiutato', json_encode(['$schema' => \OpenPABootstrapItalia\Anac\AnacSchema::url('art.32'), 'intestazione' => $intestazione, 'costiContabilizzati' => [['anno' => '2026', 'servizio' => 'Musei', 'costi' => '1,00']]]), false);
 
 echo "PASSED $passed, FAILED $failed\n";
 exit($failed > 0 ? 1 : 0);

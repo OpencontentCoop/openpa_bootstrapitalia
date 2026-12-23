@@ -11,6 +11,10 @@ require __DIR__ . '/../classes/anac/ImportoNormalizer.php';
 require __DIR__ . '/../classes/anac/InvalidTelefonoException.php';
 require __DIR__ . '/../classes/anac/TelefonoNormalizer.php';
 require __DIR__ . '/../classes/anac/Serializer/Art2627Serializer.php';
+require_once __DIR__ . '/anac_ini_stub.php';
+require_once __DIR__ . '/../classes/anac/InvalidAnacSchemaException.php';
+require_once __DIR__ . '/../classes/anac/JsonSchemaValidator.php';
+require_once __DIR__ . '/../classes/anac/AnacSchema.php';
 
 use OpenPABootstrapItalia\Anac\Serializer\Art2627Serializer;
 use OpenPABootstrapItalia\Anac\InvalidTelefonoException;

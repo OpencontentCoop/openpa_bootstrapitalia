@@ -23,7 +23,6 @@ class Art2627Serializer
     const SCHEMA_IDENTIFIER_ATTI_CONCESSIONE = 'art.26-27-atti-concessione';
     const SCHEMA_IDENTIFIER_ATTO_REVOCA = 'art.26-27-atto-revoca';
     const SCHEMA_IDENTIFIER_ATTI = 'art.26-27-atti';
-    const SCHEMA_URL = 'https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/art.26-27-v1.0.schema.json';
 
     /** @var \eZContentObjectAttribute|null */
     private $criteriAttribute;
@@ -82,31 +81,30 @@ class Art2627Serializer
     private $righeEscluse = [];
 
     /**
-     * Le righe con un anno inferiore a ANNO_MINIMO (es. una norma del 1990 come
-     * atto normativo) non possono stare nell'export ANAC: vengono escluse (il
-     * resto del dataset si pubblica) e tracciate in getRigheEscluse() perche' il
-     * cron le segnali al redattore. La pagina pubblica non e' toccata.
+     * Una riga incompleta, scritta male o con un anno inferiore a ANNO_MINIMO non puo' stare nell'export
+     * ANAC: viene esclusa da CSV e JSON (il resto del dataset si pubblica) e tracciata in getRigheEscluse()
+     * perche' il cron la segnali al redattore. La pagina pubblica non e' toccata.
      *
      * @param string $dataset 'criteri' | 'atti'
-     * @param array $anni anni della riga: null = anno mancante (campo vuoto, vedi
-     *        normalizeAnno()). Un anno mancante e' ammesso, non e' un errore: si
-     *        esclude solo un anno presente e < ANNO_MINIMO.
      */
-    private function annoValido($dataset, $numero, array $anni)
+    private function escludi($dataset, $numero, $motivo)
+    {
+        $this->righeEscluse[$dataset . '|' . $numero . '|' . $motivo] = [
+            'dataset' => $dataset,
+            'numero' => $numero,
+            'motivo' => $motivo,
+        ];
+    }
+
+    private static function annoTroppoVecchio(array $anni)
     {
         foreach ($anni as $anno) {
             if ($anno !== null && $anno < self::ANNO_MINIMO) {
-                $this->righeEscluse[$dataset . '|' . $numero . '|' . $anno] = [
-                    'dataset' => $dataset,
-                    'numero' => $numero,
-                    'anno' => $anno,
-                ];
-
-                return false;
+                return "anno {$anno} anteriore al " . self::ANNO_MINIMO;
             }
         }
 
-        return true;
+        return null;
     }
 
     /**
@@ -138,22 +136,62 @@ class Art2627Serializer
 
     private function righeCriteriMappate()
     {
-        return array_values(array_filter(
-            array_map([$this, 'mapRigaCriteri'], $this->fetchRigheCriteri()),
-            function ($riga) {
-                return $this->annoValido('criteri', $riga['numeroAttoNormativo'], [$riga['annoAttoNormativo'], $riga['annoAttoAttuativo']]);
+        $righe = [];
+        foreach ($this->fetchRigheCriteri() as $data) {
+            $riga = $this->mapRigaCriteri($data);
+            $motivo = self::annoTroppoVecchio([$riga['annoAttoNormativo'], $riga['annoAttoAttuativo']]);
+            if ($motivo === null) {
+                $motivo = \OpenPABootstrapItalia\Anac\AnacSchema::rowProblem(self::SCHEMA_IDENTIFIER_CRITERI, 'Atto', self::senzaAnnoVuoto([
+                    'numero' => $riga['numeroAttoNormativo'],
+                    'anno' => $riga['annoAttoNormativo'],
+                    'link' => $riga['linkAttoNormativo'],
+                ]));
             }
-        ));
+            if ($motivo === null && $riga['numeroAttoAttuativo'] !== null) {
+                $motivo = \OpenPABootstrapItalia\Anac\AnacSchema::rowProblem(self::SCHEMA_IDENTIFIER_CRITERI, 'Atto', self::senzaAnnoVuoto([
+                    'numero' => $riga['numeroAttoAttuativo'],
+                    'anno' => $riga['annoAttoAttuativo'],
+                    'link' => $riga['linkAttoAttuativo'],
+                ]));
+                if ($motivo !== null) {
+                    $motivo = 'atto attuativo: ' . $motivo;
+                }
+            }
+            if ($motivo !== null) {
+                $this->escludi('criteri', $riga['numeroAttoNormativo'], $motivo);
+                continue;
+            }
+            $righe[] = $riga;
+        }
+
+        return $righe;
     }
 
     private function righeAttiMappate()
     {
-        return array_values(array_filter(
-            array_map([$this, 'mapRigaAtti'], $this->fetchRigheAtti()),
-            function ($riga) {
-                return $this->annoValido('atti', $riga['numero'], [$riga['anno'], $riga['revoca'] !== null ? $riga['revoca']['anno'] : null]);
+        $righe = [];
+        foreach ($this->fetchRigheAtti() as $data) {
+            try {
+                $riga = $this->mapRigaAtti($data);
+            } catch (\OpenPABootstrapItalia\Anac\InvalidTelefonoException $e) {
+                $this->escludi('atti', trim((string)$data['numero']), $e->getMessage());
+                continue;
+            } catch (\OpenPABootstrapItalia\Anac\InvalidImportoException $e) {
+                $this->escludi('atti', trim((string)$data['numero']), $e->getMessage());
+                continue;
             }
-        ));
+            $motivo = self::annoTroppoVecchio([$riga['anno'], $riga['revoca'] !== null ? $riga['revoca']['anno'] : null]);
+            if ($motivo === null) {
+                $motivo = \OpenPABootstrapItalia\Anac\AnacSchema::rowProblem(self::SCHEMA_IDENTIFIER_ATTI, 'AttoDiConcessione', self::attoJson($riga));
+            }
+            if ($motivo !== null) {
+                $this->escludi('atti', $riga['numero'], $motivo);
+                continue;
+            }
+            $righe[] = $riga;
+        }
+
+        return $righe;
     }
 
     /**
@@ -186,13 +224,13 @@ class Art2627Serializer
         if (empty($righe)) {
             return null;
         }
-        $elenco = implode(', ', array_map(function ($r) {
-            return $r['numero'] . ' (' . $r['anno'] . ')';
+        $elenco = implode('; ', array_map(function ($r) {
+            return $r['numero'] . ' (' . $r['motivo'] . ')';
         }, $righe));
 
         return count($righe) === 1
-            ? "Una riga non e' stata pubblicata nell'export ANAC perche' ha un anno anteriore al " . self::ANNO_MINIMO . " (minimo previsto dallo schema ANAC): $elenco. Resta visibile nella pagina."
-            : count($righe) . " righe non sono state pubblicate nell'export ANAC perche' hanno un anno anteriore al " . self::ANNO_MINIMO . " (minimo previsto dallo schema ANAC): $elenco. Restano visibili nella pagina.";
+            ? "Una riga non e' stata pubblicata nell'export ANAC, correggi il dato: $elenco. Resta visibile nella pagina."
+            : count($righe) . " righe non sono state pubblicate nell'export ANAC, correggi i dati: $elenco. Restano visibili nella pagina.";
     }
 
     // ---------------------------------------------------------------
@@ -325,7 +363,7 @@ class Art2627Serializer
         }, $gruppi);
 
         $data = [
-            '$schema' => self::SCHEMA_URL,
+            '$schema' => \OpenPABootstrapItalia\Anac\AnacSchema::url('art.26-27'),
             'intestazione' => [
                 'amministrazione' => \OpenPABootstrapItalia\Anac\IntestazioneProvider::getAmministrazione(),
                 'dataPrimaPubblicazione' => $dataPrimaPubblicazione,
@@ -461,41 +499,10 @@ class Art2627Serializer
             return null;
         }
 
-        $attiDiConcessione = array_map(function ($riga) {
-            $atto = self::senzaAnnoVuoto([
-                'numero' => $riga['numero'],
-                'anno' => $riga['anno'],
-                'beneficiario' => $riga['beneficiario'],
-                'importo' => $riga['importo'],
-                'norma' => $riga['norma'],
-                'responsabile' => array_filter([
-                    'nominativo' => $riga['responsabile']['nominativo'],
-                    'qualifica' => $riga['responsabile']['qualifica'],
-                    'ufficio' => $riga['responsabile']['ufficio'],
-                    'contatti' => array_filter([
-                        'recapitoTelefonico' => $riga['responsabile']['telefono'],
-                        'postaElettronicaOrdinaria' => $riga['responsabile']['peo'],
-                        'postaElettronicaCertificata' => $riga['responsabile']['pec'],
-                    ], function ($v) {
-                        return $v !== null;
-                    }),
-                ], function ($v) {
-                    return $v !== null;
-                }),
-                'modalita' => $riga['modalita'],
-            ]);
-            if ($riga['linkProgetto'] !== null) {
-                $atto['linkProgetto'] = $riga['linkProgetto'];
-            }
-            if ($riga['revoca'] !== null) {
-                $atto['attoDiRevoca'] = self::senzaAnnoVuoto($riga['revoca']);
-            }
-
-            return $atto;
-        }, $righe);
+        $attiDiConcessione = array_map([self::class, 'attoJson'], $righe);
 
         $data = [
-            '$schema' => self::SCHEMA_URL,
+            '$schema' => \OpenPABootstrapItalia\Anac\AnacSchema::url('art.26-27'),
             'intestazione' => [
                 'amministrazione' => \OpenPABootstrapItalia\Anac\IntestazioneProvider::getAmministrazione(),
                 'dataPrimaPubblicazione' => $dataPrimaPubblicazione,
@@ -505,5 +512,42 @@ class Art2627Serializer
         ];
 
         return json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    }
+
+    /**
+     * Un atto di concessione nella forma del JSON ANAC (usato anche per controllare la singola riga).
+     */
+    private static function attoJson(array $riga)
+    {
+        $atto = self::senzaAnnoVuoto([
+            'numero' => $riga['numero'],
+            'anno' => $riga['anno'],
+            'beneficiario' => $riga['beneficiario'],
+            'importo' => $riga['importo'],
+            'norma' => $riga['norma'],
+            'responsabile' => array_filter([
+                'nominativo' => $riga['responsabile']['nominativo'],
+                'qualifica' => $riga['responsabile']['qualifica'],
+                'ufficio' => $riga['responsabile']['ufficio'],
+                'contatti' => array_filter([
+                    'recapitoTelefonico' => $riga['responsabile']['telefono'],
+                    'postaElettronicaOrdinaria' => $riga['responsabile']['peo'],
+                    'postaElettronicaCertificata' => $riga['responsabile']['pec'],
+                ], function ($v) {
+                    return $v !== null;
+                }),
+            ], function ($v) {
+                return $v !== null;
+            }),
+            'modalita' => $riga['modalita'],
+        ]);
+        if ($riga['linkProgetto'] !== null) {
+            $atto['linkProgetto'] = $riga['linkProgetto'];
+        }
+        if ($riga['revoca'] !== null) {
+            $atto['attoDiRevoca'] = self::senzaAnnoVuoto($riga['revoca']);
+        }
+
+        return $atto;
     }
 }

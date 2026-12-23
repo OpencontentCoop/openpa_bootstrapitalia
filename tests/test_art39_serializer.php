@@ -13,6 +13,8 @@ require __DIR__ . '/../classes/anac/CsvLineBuilder.php';
 require __DIR__ . '/../classes/anac/InvalidAnacSchemaException.php';
 require __DIR__ . '/../classes/anac/JsonSchemaValidator.php';
 require __DIR__ . '/../classes/anac/Serializer/Art39Serializer.php';
+require_once __DIR__ . '/anac_ini_stub.php';
+require_once __DIR__ . '/../classes/anac/AnacSchema.php';
 
 use OpenPABootstrapItalia\Anac\Serializer\Art39Serializer as S;
 use OpenPABootstrapItalia\Anac\InvalidAnacSchemaException;
@@ -148,7 +150,7 @@ check('csv varianti: minima, proposta e atto vuoti', ['', '', '', '', ''], [$r4[
 $json = S::buildJson(S::sortAtti([$a1, $a2]), [$v, $vMin], $amm, '22/05/2026', '04/12/2026');
 check('json: prodotto', true, is_string($json));
 $decoded = json_decode($json, true);
-check('json: $schema', S::SCHEMA_URL, $decoded['$schema']);
+check('json: $schema', \OpenPABootstrapItalia\Anac\AnacSchema::url('art.39'), $decoded['$schema']);
 check('json: attiDiGoverno ordinati', ['nuovo', 'vecchio'], array_column($decoded['attiDiGoverno'], 'oggetto'));
 check('json: due varianti', 2, count($decoded['variantiUrbanistiche']));
 check('json: minima senza chiave proposte', false, array_key_exists('proposte', $decoded['variantiUrbanistiche'][1]));
@@ -158,33 +160,33 @@ check('json: nessun dato = null (omesso)', null, S::buildJson([], [], $amm, '01/
 
 // l'esempio ufficiale ANAC valida contro lo stesso schema (verifica del fixture)
 $esempio = [
-    '$schema' => S::SCHEMA_URL,
+    '$schema' => \OpenPABootstrapItalia\Anac\AnacSchema::url('art.39'),
     'intestazione' => ['amministrazione' => $amm, 'dataPrimaPubblicazione' => '22/05/2026', 'dataUltimaModifica' => '22/05/2026'],
     'attiDiGoverno' => [['tipoAtto' => 'Delibera', 'oggetto' => 'Approvazione del PGT', 'dataApprovazione' => '01/03/2025', 'urlDocumento' => 'https://www.dominio/delibera_n.xyz.pdf']],
 ];
-\OpenPABootstrapItalia\Anac\JsonSchemaValidator::validate(S::SCHEMA_FILE, json_encode($esempio));
+\OpenPABootstrapItalia\Anac\JsonSchemaValidator::validate(\OpenPABootstrapItalia\Anac\AnacSchema::file('art.39'), json_encode($esempio));
 check('esempio ANAC valida', true, true);
 
 // dati non conformi vengono respinti dallo schema (rete di sicurezza oltre ai controlli del serializer)
 $cattivo = $esempio;
 $cattivo['attiDiGoverno'][0]['urlDocumento'] = 'www.dominio/senza-protocollo';
 check('schema respinge url senza protocollo', true, throwsInvalid(function () use ($cattivo) {
-    \OpenPABootstrapItalia\Anac\JsonSchemaValidator::validate(S::SCHEMA_FILE, json_encode($cattivo));
+    \OpenPABootstrapItalia\Anac\JsonSchemaValidator::validate(\OpenPABootstrapItalia\Anac\AnacSchema::file('art.39'), json_encode($cattivo));
 }));
 $cattivo = $esempio;
 $cattivo['attiDiGoverno'][0]['dataApprovazione'] = '2025-03-01';
 check('schema respinge data iso', true, throwsInvalid(function () use ($cattivo) {
-    \OpenPABootstrapItalia\Anac\JsonSchemaValidator::validate(S::SCHEMA_FILE, json_encode($cattivo));
+    \OpenPABootstrapItalia\Anac\JsonSchemaValidator::validate(\OpenPABootstrapItalia\Anac\AnacSchema::file('art.39'), json_encode($cattivo));
 }));
 $cattivo = $esempio;
 $cattivo['attiDiGoverno'][0]['extra'] = 'x';
 check('schema respinge attributi estranei', true, throwsInvalid(function () use ($cattivo) {
-    \OpenPABootstrapItalia\Anac\JsonSchemaValidator::validate(S::SCHEMA_FILE, json_encode($cattivo));
+    \OpenPABootstrapItalia\Anac\JsonSchemaValidator::validate(\OpenPABootstrapItalia\Anac\AnacSchema::file('art.39'), json_encode($cattivo));
 }));
 $cattivo = json_decode($json, true);
 $cattivo['variantiUrbanistiche'][0]['proposte'][0]['proponente'] = 'Società';
 check('schema respinge "Società" con accento', true, throwsInvalid(function () use ($cattivo) {
-    \OpenPABootstrapItalia\Anac\JsonSchemaValidator::validate(S::SCHEMA_FILE, json_encode($cattivo, JSON_UNESCAPED_UNICODE));
+    \OpenPABootstrapItalia\Anac\JsonSchemaValidator::validate(\OpenPABootstrapItalia\Anac\AnacSchema::file('art.39'), json_encode($cattivo, JSON_UNESCAPED_UNICODE));
 }));
 
 echo "\n$PASSED passati, $FAILED falliti\n";

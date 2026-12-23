@@ -5,11 +5,8 @@
  *   l'hash si calcola su quello invece che sul CSV; omesso = comportamento
  *   precedente (hash sul CSV).
  * - SchemaPubblicazioneLookup: id ezselection 32-35 ed etichette.
- * - HideExportIfEmpty attivo per art.32-cc/qs/ca.
- * - Per costi_contabilizzati, servizi_in_rete e class_action: dataset vuoto
- *   => sorgente vuota (link nascosto), una riga => sorgente piena, senza
- *   incroci tra i tre; dataset privato => sorgente non pubblica, solo per il
- *   proprio schema.
+ * - Per costi_contabilizzati, servizi_in_rete e class_action: dataset privato
+ *   => sorgente non pubblica, solo per il proprio schema.
  * Usa dataset di prova con i remote_id reali; i dataset reali, se presenti,
  * vengono solo rinominati per la durata del test e mai modificati.
  *
@@ -50,13 +47,6 @@ check('etichetta art.32-cs', 'Service charter and quality standards', SchemaPubb
 check('etichetta art.32-cc', 'Accounted costs', SchemaPubblicazioneLookup::LABELS['art.32-cc'] ?? null);
 check('etichetta art.32-qs', 'Online services', SchemaPubblicazioneLookup::LABELS['art.32-qs'] ?? null);
 check('etichetta art.32-ca', 'Class action', SchemaPubblicazioneLookup::LABELS['art.32-ca'] ?? null);
-
-// --- HideExportIfEmpty ---
-$hide = (array)OpenPAINI::variable('Trasparenza', 'HideExportIfEmpty', []);
-foreach (['art.32-cc', 'art.32-qs', 'art.32-ca'] as $schema) {
-    check("HideExportIfEmpty contiene $schema", true, in_array($schema, $hide, true));
-}
-check('HideExportIfEmpty non contiene art.32-cs (nessun dataset)', false, in_array('art.32-cs', $hide, true));
 
 // --- ExportPublisher: terzo parametro $dataHashSource ---
 $schema = 'test.hash-source-' . uniqid();
@@ -141,19 +131,6 @@ register_shutdown_function($ripristina);
 $definizioneMinima = json_encode(['itemName' => 'riga', 'fields' => [
     ['identifier' => 'anno', 'label' => 'Anno', 'type' => 'string', 'required' => 'false', 'enum' => null],
 ]]);
-$nuovoServizio = function () {
-    return (new ReflectionClass('ObjectHandlerServiceContentTrasparenza'))->newInstanceWithoutConstructor();
-};
-$sorgenteVuota = function ($service, $schema) {
-    $metodo = new ReflectionMethod($service, 'isAnacSchemaSourceEmpty');
-    $metodo->setAccessible(true);
-    return $metodo->invoke($service, $schema);
-};
-$aggiungiRiga = function (eZContentObject $dataset) {
-    $dataMap = $dataset->dataMap();
-    $definition = $dataMap['csv_resource']->content();
-    $definition->createDataset($definition->create(['anno' => '2025'], $dataMap['csv_resource']));
-};
 
 try {
     foreach ($datasetArt32 as $schema => $remoteId) {
@@ -170,25 +147,6 @@ try {
             'attributes' => ['title' => "Test art.32 $remoteId", 'csv_resource' => $definizioneMinima],
         ]);
         check("$schema: dataset di prova creato", true, $temporanei[$remoteId] instanceof eZContentObject);
-    }
-
-    // Tutti vuoti => tutte le sorgenti vuote; art.32-cs non dipende da un dataset.
-    $service = $nuovoServizio();
-    foreach ($datasetArt32 as $schema => $remoteId) {
-        check("$schema: dataset senza righe => sorgente vuota", true, $sorgenteVuota($service, $schema));
-    }
-    check('art.32-cs: nessun controllo di vuoto (fail-safe false)', false, $sorgenteVuota($service, 'art.32-cs'));
-
-    // Una riga in un solo dataset alla volta: diventa non vuota solo la sua
-    // sorgente (cache per remote_id, nessun incrocio tra i tre schemi).
-    $conRighe = [];
-    foreach ($datasetArt32 as $schema => $remoteId) {
-        $aggiungiRiga($temporanei[$remoteId]);
-        $conRighe[$schema] = true;
-        $service = $nuovoServizio();
-        foreach ($datasetArt32 as $altro => $altroRemoteId) {
-            check("riga in $remoteId: sorgente $altro " . (isset($conRighe[$altro]) ? 'piena' : 'ancora vuota'), !isset($conRighe[$altro]), $sorgenteVuota($service, $altro));
-        }
     }
 
     // Privato uno alla volta: si nasconde solo il link del suo schema.

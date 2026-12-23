@@ -15,7 +15,6 @@ class Art12Serializer
 {
     const SCHEMA_IDENTIFIER_CSV = 'art.12-scadenz';
     const SCHEMA_IDENTIFIER_JSON = 'art.12-pa-1bis';
-    const SCHEMA_URL = 'https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/art.12-v1.0.schema.json';
 
     const DESTINATARIO_AMMESSI = ['Cittadino', 'Impresa', 'Entrambi'];
 
@@ -170,7 +169,7 @@ class Art12Serializer
     public function toJsonPa1Bis($dataPrimaPubblicazione, $dataUltimaModifica, array $scadenzario = null)
     {
         $data = [
-            '$schema' => self::SCHEMA_URL,
+            '$schema' => \OpenPABootstrapItalia\Anac\AnacSchema::url('art.12'),
             'intestazione' => [
                 'amministrazione' => \OpenPABootstrapItalia\Anac\IntestazioneProvider::getAmministrazione(),
                 'dataPrimaPubblicazione' => $dataPrimaPubblicazione,

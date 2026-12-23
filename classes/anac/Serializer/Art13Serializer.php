@@ -24,7 +24,6 @@ class Art13Serializer
     const SCHEMA_IDENTIFIER_ORG = 'art.13-org';
     const SCHEMA_IDENTIFIER_RIF = 'art.13-rif';
 
-    const SCHEMA_URL = 'https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/art.13-v1.0.schema.json';
 
     /**
      * Il JSON e' un "file unico" con un identificativo proprio, diverso da
@@ -523,6 +522,13 @@ class Art13Serializer
         if (!\OpenPABootstrapItalia\Anac\OfficeDirectory::contattiCompletiPerSchema($ufficio['contatti'])) {
             $motivi[] = 'mancano telefono ed email o PEC';
         }
+        // completo ma scritto male (due numeri, un interno, due email): farebbe rifiutare tutto il JSON
+        if (empty($motivi)) {
+            $formato = \OpenPABootstrapItalia\Anac\AnacSchema::rowProblem('art.13', 'Ufficio', $this->sanitizeUfficioPerJsonSchema($ufficio));
+            if ($formato !== null) {
+                $motivi[] = $formato;
+            }
+        }
 
         return $motivi;
     }
@@ -557,8 +563,8 @@ class Art13Serializer
         }
 
         return (count($esclusi) === 1
-            ? "Un ufficio non e' stato inserito nel file JSON dell'export ANAC perche' lo schema richiede responsabile e contatti completi: "
-            : count($esclusi) . " uffici non sono stati inseriti nel file JSON dell'export ANAC perche' lo schema richiede responsabile e contatti completi: ")
+            ? "Un ufficio non e' stato inserito nel file JSON dell'export ANAC perche' lo schema richiede responsabile e contatti completi e nel formato previsto: "
+            : count($esclusi) . " uffici non sono stati inseriti nel file JSON dell'export ANAC perche' lo schema richiede responsabile e contatti completi e nel formato previsto: ")
             . $elenco . ". Restano visibili nella pagina e nel CSV.";
     }
 
@@ -953,7 +959,7 @@ class Art13Serializer
         }
 
         $data = [
-            '$schema' => self::SCHEMA_URL,
+            '$schema' => \OpenPABootstrapItalia\Anac\AnacSchema::url('art.13'),
             'intestazione' => [
                 'amministrazione' => $this->getAmministrazione(),
                 'dataPrimaPubblicazione' => $dataPrimaPubblicazione,
