@@ -32,14 +32,38 @@
         {/if}
         <ul class="list-unstyled mb-2">
             {foreach $exports as $export}
+                {if $export.is_anac}
                 {foreach $export.latest_urls as $extension => $url}
                     <li class="mb-1">
                         {display_icon('it-file', 'svg', 'icon icon-sm icon-primary me-1')}<a class="btn btn-link p-0 text-decoration-underline" href="{$url|wash()}">{$export.label|wash()} ({$extension|upcase()|wash()})</a>
                         <small class="text-muted">— {'updated on'|i18n('bootstrapitalia/anac_export')} {$export.last_modified|wash()}{if $export.last_modified_time} {'at'|i18n('bootstrapitalia/anac_export')} {$export.last_modified_time|wash()}{/if}</small>
                     </li>
                 {/foreach}
+                {/if}
             {/foreach}
         </ul>
+        {def $has_extra = false()}
+        {foreach $exports as $export}
+            {if and(not($export.is_anac), count($export.latest_urls)|gt(0))}
+                {set $has_extra = true()}
+            {/if}
+        {/foreach}
+        {if $has_extra}
+            <h4 class="h6 mt-4 mb-1">{'Additional formats'|i18n('bootstrapitalia/anac_export')}</h4>
+            <p class="text-muted small mb-2">{'Export of data in formats not provided by the ANAC publication schema.'|i18n('bootstrapitalia/anac_export')}</p>
+        <ul class="list-unstyled mb-2">
+            {foreach $exports as $export}
+                {if not($export.is_anac)}
+                {foreach $export.latest_urls as $extension => $url}
+                    <li class="mb-1">
+                        {display_icon('it-file', 'svg', 'icon icon-sm icon-primary me-1')}<a class="btn btn-link p-0 text-decoration-underline" href="{$url|wash()}">{$export.label|wash()} ({$extension|upcase()|wash()})</a>
+                        <small class="text-muted">— {'updated on'|i18n('bootstrapitalia/anac_export')} {$export.last_modified|wash()}{if $export.last_modified_time} {'at'|i18n('bootstrapitalia/anac_export')} {$export.last_modified_time|wash()}{/if}</small>
+                    </li>
+                {/foreach}
+                {/if}
+            {/foreach}
+        </ul>
+        {/if}
         {def $has_history = false()
              $history_truncated = false()}
         {foreach $exports as $export}

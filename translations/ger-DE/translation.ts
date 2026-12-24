@@ -2534,6 +2534,14 @@ Sie werden vor allem dazu verwendet, die Qualität von Websites zu messen und zu
       <translation>Open Data</translation>
     </message>
     <message>
+      <source>Additional formats</source>
+      <translation>Zusätzliche Formate</translation>
+    </message>
+    <message>
+      <source>Export of data in formats not provided by the ANAC publication schema.</source>
+      <translation>Export der Daten in Formaten, die im ANAC-Veröffentlichungsschema nicht vorgesehen sind.</translation>
+    </message>
+    <message>
       <source>Some ANAC exports are not up to date</source>
       <translation>Einige ANAC-Exporte sind nicht aktuell</translation>
     </message>
@@ -2564,6 +2572,18 @@ Sie werden vor allem dazu verwendet, die Qualität von Websites zu messen und zu
     <message>
       <source>Subjective scope</source>
       <translation>Persönlicher Geltungsbereich</translation>
+    </message>
+    <message>
+      <source>Office structure</source>
+      <translation>Ämtergliederung</translation>
+    </message>
+    <message>
+      <source>Parent structure</source>
+      <translation>Übergeordnete Struktur</translation>
+    </message>
+    <message>
+      <source>parent structure</source>
+      <translation>übergeordnete Struktur</translation>
     </message>
     <message>
       <source>Political governing bodies</source>
@@ -2764,6 +2784,18 @@ Sie werden vor allem dazu verwendet, die Qualität von Websites zu messen und zu
     <message>
       <source>Administrative and accounting report on the financial statement or annual accounts</source>
       <translation>Verwaltungs- und Rechnungsbericht zum Rechnungsabschluss oder zum Jahresabschluss</translation>
+    </message>
+    <message>
+      <source>Other acts of the body</source>
+      <translation>Sonstige Akte des Gremiums</translation>
+    </message>
+    <message>
+      <source>Denomination</source>
+      <translation>Bezeichnung</translation>
+    </message>
+    <message>
+      <source>Responsible structure</source>
+      <translation>Verantwortliche Struktur</translation>
     </message>
     <message>
       <source>Executive office</source>

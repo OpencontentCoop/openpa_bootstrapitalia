@@ -73,7 +73,7 @@ div[id^="live-rendering-"][id$="_wrapper"] .dataTables_paginate{margin-top:.5rem
         <div class="row g-3 mb-3 live-rendering-art23-filters" data-dom-id="{$block.dom_id}">
             <div class="col-md-4">
                 <div class="form-group m-0">
-                    <label class="form-label p-0 m-0" for="live-rendering-{$block.dom_id}-filter-denominazione">{'Type'|i18n('bootstrapitalia/anac_export')}</label>
+                    <label class="form-label p-0 m-0" for="live-rendering-{$block.dom_id}-filter-denominazione">{'Denomination'|i18n('bootstrapitalia/anac_export')}</label>
                     <select class="form-control" id="live-rendering-{$block.dom_id}-filter-denominazione">
                         <option value="">{'All'|i18n('bootstrapitalia/anac_export')}</option>
                     </select>
@@ -81,7 +81,7 @@ div[id^="live-rendering-"][id$="_wrapper"] .dataTables_paginate{margin-top:.5rem
             </div>
             <div class="col-md-4">
                 <div class="form-group m-0">
-                    <label class="form-label p-0 m-0" for="live-rendering-{$block.dom_id}-filter-struttura">{'Office'|i18n('bootstrapitalia/anac_export')}</label>
+                    <label class="form-label p-0 m-0" for="live-rendering-{$block.dom_id}-filter-struttura">{'Responsible structure'|i18n('bootstrapitalia/anac_export')}</label>
                     <select class="form-control" id="live-rendering-{$block.dom_id}-filter-struttura">
                         <option value="">{'All'|i18n('bootstrapitalia/anac_export')}</option>
                     </select>
@@ -120,6 +120,22 @@ div[id^="live-rendering-"][id$="_wrapper"] .dataTables_paginate{margin-top:.5rem
                 <th>{'Phone'|i18n('bootstrapitalia/anac_export')}</th>
                 <th>{'Email'|i18n('bootstrapitalia/anac_export')}</th>
                 <th>{'Certified email'|i18n('bootstrapitalia/anac_export')}</th>
+            </tr>
+            {elseif or($block.schema|eq('art.13-op'), $block.schema|eq('art.13-oa'))}
+            <tr>
+                <th>{'Body'|i18n('bootstrapitalia/anac_export')}</th>
+                <th>{$block.column_labels.competenze|wash()}</th>
+            </tr>
+            {elseif $block.schema|eq('articolazione-uffici')}
+            <tr>
+                <th>{'Parent structure'|i18n('bootstrapitalia/anac_export')}</th>
+                <th>{$block.column_labels.competenze|wash()} ({'parent structure'|i18n('bootstrapitalia/anac_export')})</th>
+                <th>{'Office'|i18n('bootstrapitalia/anac_export')}</th>
+                <th>{'Type'|i18n('bootstrapitalia/anac_export')}</th>
+                <th>{$block.column_labels.competenze|wash()} ({'office'|i18n('bootstrapitalia/anac_export')})</th>
+                <th>{$block.column_labels.responsabile|wash()}</th>
+                <th>{'Phone'|i18n('bootstrapitalia/anac_export')}</th>
+                <th>{'Email'|i18n('bootstrapitalia/anac_export')}</th>
             </tr>
             {elseif $block.schema|eq('art.35-proc')}
             <tr>
@@ -160,9 +176,9 @@ div[id^="live-rendering-"][id$="_wrapper"] .dataTables_paginate{margin-top:.5rem
             <tr>
                 <th>{'Date'|i18n('bootstrapitalia/anac_export')}</th>
                 <th>{'Number'|i18n('bootstrapitalia/anac_export')}</th>
-                <th>{'Type'|i18n('bootstrapitalia/anac_export')}</th>
+                <th>{'Denomination'|i18n('bootstrapitalia/anac_export')}</th>
                 <th>{'Subject'|i18n('bootstrapitalia/anac_export')}</th>
-                <th>{'Office'|i18n('bootstrapitalia/anac_export')}</th>
+                <th>{'Responsible structure'|i18n('bootstrapitalia/anac_export')}</th>
             </tr>
             {else}
             <tr>
@@ -321,6 +337,26 @@ $(document).ready(function () {ldelim}
             {ldelim} data: 'email' {rdelim},
             {ldelim} data: 'pec' {rdelim}
         ]
+        {elseif or($block.schema|eq('art.13-op'), $block.schema|eq('art.13-oa'))}
+        {* Solo gli organi: gli uffici stanno nell'export e nell'articolazione degli uffici. *}
+        columns: [
+            {ldelim} data: 'organo', render: function (data, type, row) {ldelim} return renderLinkOrText(data, type, row.organoUrl); {rdelim} {rdelim},
+            {ldelim} data: 'competenzeOrgano', render: renderTruncatableText {rdelim}
+        ]
+        {elseif $block.schema|eq('articolazione-uffici')}
+        {* Stesse colonne della tabella degli organi: la struttura di appartenenza
+           (e le sue competenze) prende il posto dell'organo. Le strutture di
+           vertice hanno le prime due colonne vuote. *}
+        columns: [
+            {ldelim} data: 'struttura', render: $.fn.dataTable.render.text() {rdelim},
+            {ldelim} data: 'competenzeStruttura', render: renderTruncatableText {rdelim},
+            {ldelim} data: 'denominazione', render: function (data, type, row) {ldelim} return renderLinkOrText(data, type, row.url); {rdelim} {rdelim},
+            {ldelim} data: 'tipologia', render: $.fn.dataTable.render.text() {rdelim},
+            {ldelim} data: 'competenze', render: renderTruncatableText {rdelim},
+            {ldelim} data: 'nominativo', render: $.fn.dataTable.render.text() {rdelim},
+            {ldelim} data: 'telefono', render: $.fn.dataTable.render.text() {rdelim},
+            {ldelim} data: 'email', render: $.fn.dataTable.render.text() {rdelim}
+        ]
         {elseif $block.schema|eq('art.35-proc')}
         {* render.text(): i testi li scrivono i redattori, mai interpretati come HTML. La denominazione e' un link
            alla pagina del procedimento; il servizio e' un link solo se collegato a una scheda servizio
@@ -422,7 +458,7 @@ $(document).ready(function () {ldelim}
         order: [[0, 'desc']]
         {else}
         columns: [
-            {ldelim} data: 'organo' {rdelim},
+            {ldelim} data: 'organo', render: function (data, type, row) {ldelim} return renderLinkOrText(data, type, row.organoUrl); {rdelim} {rdelim},
             {ldelim} data: 'competenzeOrgano', render: renderTruncatableText {rdelim},
             {ldelim} data: 'denominazione', render: function (data, type, row) {ldelim}
                 if (type !== 'display' || !row.url) {ldelim} return data; {rdelim}

@@ -117,6 +117,7 @@ class SchemaPubblicazioneLookup
         'art.13-oa' => 'Administration and management bodies',
         'art.13-org' => 'Organisation chart',
         'art.13-rif' => 'References and contacts',
+        'articolazione-uffici' => 'Office structure',
         'art.13-pa' => 'Organisation',
         'art.13-se' => 'Organisation',
         'art.31-oiv' => 'Independent evaluation bodies',
@@ -186,6 +187,21 @@ class SchemaPubblicazioneLookup
     const HIDE_EXPORT_SUBTITLE = [
     ];
 
+    /**
+     * Schemi che NON sono schemi di pubblicazione ANAC: nella pagina vanno
+     * nel gruppo "Formati aggiuntivi", separati dai file Open Data. Decisione
+     * hardcoded, uguale per tutti i tenant; si aggiunge qui un identificatore
+     * se in futuro ne nasce un altro.
+     */
+    const NON_ANAC_SCHEMAS = [
+        'articolazione-uffici',
+    ];
+
+    public static function isAnacSchema($schema)
+    {
+        return !in_array($schema, self::NON_ANAC_SCHEMAS, true);
+    }
+
     public static function shouldShowExportSubtitle($schema)
     {
         return !in_array($schema, self::HIDE_EXPORT_SUBTITLE, true);
@@ -229,7 +245,69 @@ class SchemaPubblicazioneLookup
             }
         }
 
+        // Schema virtuale: stessa pagina di art.13-as (vedi SCHEMA_ARTICOLAZIONE_UFFICI),
+        // cosi' chi risolve "quale pagina espone questo schema" (cache, ancoraggio
+        // degli url) non deve conoscere il caso speciale.
+        if (isset($bindings['art.13-as']) && self::isSchemaEnabled(self::SCHEMA_ARTICOLAZIONE_UFFICI)) {
+            $bindings[self::SCHEMA_ARTICOLAZIONE_UFFICI] = $bindings['art.13-as'];
+        }
+
         return $bindings;
+    }
+
+    /**
+     * Schema "virtuale": non e' un'opzione di `schema_pubblicazione` (nessuna
+     * modifica all'installer) e non e' uno schema ANAC - tabella e CSV
+     * "Articolazione degli uffici" per gli enti locali. Compare su ogni pagina
+     * che dichiara `art.13-as`, se EnableArt13ArticolazioneUffici e' attivo.
+     */
+    const SCHEMA_ARTICOLAZIONE_UFFICI = 'articolazione-uffici';
+
+    /**
+     * @return bool false per gli schemi spenti dalla configurazione: art.13-oa
+     *         senza nessun tag degli organi di gestione, articolazione-uffici
+     *         con l'interruttore disattivato. Vero per tutti gli altri.
+     */
+    public static function isSchemaEnabled($schema)
+    {
+        if ($schema === 'art.13-oa') {
+            return \OpenPABootstrapItalia\Anac\Art13Settings::hasOrganiGestione();
+        }
+        if ($schema === self::SCHEMA_ARTICOLAZIONE_UFFICI) {
+            return \OpenPABootstrapItalia\Anac\Art13Settings::isArticolazioneUfficiEnabled();
+        }
+
+        return true;
+    }
+
+    /**
+     * Dagli schemi dichiarati da una pagina a quelli che espone davvero:
+     * toglie quelli spenti (isSchemaEnabled) e aggiunge in coda lo schema
+     * virtuale articolazione-uffici se la pagina dichiara art.13-as.
+     *
+     * @param string[] $declared
+     * @return string[]
+     */
+    public static function filterAndExpandSchemas(array $declared)
+    {
+        $expandAfterOp = in_array('art.13-as', $declared, true) && self::isSchemaEnabled(self::SCHEMA_ARTICOLAZIONE_UFFICI);
+        $result = [];
+        $added = false;
+        foreach ($declared as $schema) {
+            if (self::isSchemaEnabled($schema)) {
+                $result[] = $schema;
+                // L'articolazione e' la seconda tabella, subito dopo gli organi politici
+                if ($expandAfterOp && $schema === 'art.13-op') {
+                    $result[] = self::SCHEMA_ARTICOLAZIONE_UFFICI;
+                    $added = true;
+                }
+            }
+        }
+        if ($expandAfterOp && !$added) {
+            $result[] = self::SCHEMA_ARTICOLAZIONE_UFFICI;
+        }
+
+        return $result;
     }
 
     /**
@@ -250,6 +328,6 @@ class SchemaPubblicazioneLookup
             }
         }
 
-        return $result;
+        return self::filterAndExpandSchemas($result);
     }
 }

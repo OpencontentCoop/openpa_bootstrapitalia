@@ -2546,6 +2546,14 @@ Sono utilizzati essenzialmente per misurare e migliorare la qualità dei siti at
       <translation>Open Data</translation>
     </message>
     <message>
+      <source>Additional formats</source>
+      <translation>Formati aggiuntivi</translation>
+    </message>
+    <message>
+      <source>Export of data in formats not provided by the ANAC publication schema.</source>
+      <translation>Esportazione dei dati in formati non previsti dallo schema di pubblicazione ANAC.</translation>
+    </message>
+    <message>
       <source>Export of files according to the ANAC publication schema.</source>
       <translation>Esportazione dei dati secondo lo schema di pubblicazione ANAC.</translation>
     </message>
@@ -2584,6 +2592,18 @@ Sono utilizzati essenzialmente per misurare e migliorare la qualità dei siti at
     <message>
       <source>Subjective scope</source>
       <translation>Ambito soggettivo</translation>
+    </message>
+    <message>
+      <source>Office structure</source>
+      <translation>Articolazione degli uffici</translation>
+    </message>
+    <message>
+      <source>Parent structure</source>
+      <translation>Struttura di appartenenza</translation>
+    </message>
+    <message>
+      <source>parent structure</source>
+      <translation>struttura di appartenenza</translation>
     </message>
     <message>
       <source>Political governing bodies</source>
@@ -2776,6 +2796,18 @@ Sono utilizzati essenzialmente per misurare e migliorare la qualità dei siti at
     <message>
       <source>Administrative and accounting report on the financial statement or annual accounts</source>
       <translation>Relazioni amministrativa e contabile al conto consuntivo o al bilancio di esercizio</translation>
+    </message>
+    <message>
+      <source>Other acts of the body</source>
+      <translation>Altri atti dell'organismo</translation>
+    </message>
+    <message>
+      <source>Denomination</source>
+      <translation>Denominazione</translation>
+    </message>
+    <message>
+      <source>Responsible structure</source>
+      <translation>Struttura responsabile</translation>
     </message>
     <message>
       <source>Executive office</source>

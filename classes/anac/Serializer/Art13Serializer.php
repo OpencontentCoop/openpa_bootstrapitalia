@@ -63,7 +63,7 @@ class Art13Serializer
 
     /**
      * remote_id del tag "Area" (foglia sotto "Struttura amministrativa"),
-     * per fetchVerticeAmministrativi(): la keyword del tag e' tradotta per
+     * per i test e per chi configura Art13OrganiGestioneTagRemoteId: la keyword del tag e' tradotta per
      * lingua (es. ger-DE "Bereich"), un confronto per stringa italiana
      * letterale ('"Area"') smette di funzionare non appena il documento Solr
      * corrente e' in una lingua diversa da ita-IT - usare l'id (risolto dal
@@ -109,6 +109,9 @@ class Art13Serializer
      *      l'id dell'organo - vedi fetchUfficiFigli() per il perche'.
      */
     private $ufficiFigliCache = [];
+
+    /** @var array<int,array> cache per istanza di buildUfficioRow(), chiave l'id della struttura */
+    private $ufficioRowCache = [];
 
     public function __construct(array $amministrazione = null)
     {
@@ -186,7 +189,7 @@ class Art13Serializer
 
     /**
      * @return array organi con i loro uffici, gia' pronti per CSV/JSON:
-     *         [['denominazione','competenze','uffici' => [['tipologia','denominazione','competenze','nominativo','qualifica','contatti']]]]
+     *         [['denominazione','competenze','url' (solo tabella, mai nel JSON),'uffici' => [['tipologia','denominazione','competenze','nominativo','qualifica','contatti']]]]
      */
     public function fetchOrganiConUffici()
     {
@@ -195,6 +198,7 @@ class Art13Serializer
             $organi[] = [
                 'denominazione' => $organoObject->attribute('name'),
                 'competenze' => $this->plainText($organoObject->fetchDataMap(false, \SchemaPubblicazioneLookup::EXPORT_LANGUAGE)['main_function']),
+                'url' => $this->resolveUfficioUrl($organoObject),
                 'uffici' => $this->fetchUfficiFigli($organoObject),
             ];
         }
@@ -203,54 +207,34 @@ class Art13Serializer
     }
 
     /**
-     * @return array organi amministrativi di vertice (art.13-oa), stesso
-     *         formato di fetchOrganiConUffici(). Un oggetto sotto "Struttura
-     *         amministrativa" e' un organo di vertice solo se taggato
-     *         ESATTAMENTE "Area" (non una foglia diversa, non il tag radice)
-     *         E con `hold_employment` vuoto - verificato su comune.verona.it
-     *         e comune.bugliano.pi.it che il solo `hold_employment` vuoto non
-     *         basta: prenderebbe anche uffici orfani (dati incompleti, non
-     *         organi) e oggetti che riusano la classe `organization` per
-     *         altro (es. tag "Ente" per l'ente stesso o un ente esterno).
-     *         Vedi CLAUDE.md, "Organi di amministrazione e gestione".
+     * @return array organi di amministrazione e gestione (art.13-oa), stesso
+     *         formato di fetchOrganiConUffici(). Un organo e' un
+     *         `organization` con uno dei tag configurati in
+     *         `[Trasparenza] Art13OrganiGestioneTagRemoteId` (vedi
+     *         Art13Settings): niente piu' il criterio fisso "Area senza
+     *         genitore", che per i comuni (nessun organo amministrativo)
+     *         produceva organi che non esistono. Elenco vuoto (default) =
+     *         nessun organo, senza interrogare Solr. Gli uffici di un organo
+     *         sono i suoi figli via hold_employment (fetchUfficiFigli()).
+     *         Un organo che e' anche figlio di un altro organo con lo stesso
+     *         tag compare due volte (come organo e come ufficio): il tag va
+     *         scelto in modo da identificare solo i vertici.
      */
     public function fetchOrganiAmministrativi()
     {
         $organi = [];
-        foreach ($this->fetchVerticeAmministrativi() as $candidato) {
+        foreach ($this->fetchOrganizzazioniByTagIds(\OpenPABootstrapItalia\Anac\Art13Settings::organiGestioneTagIds()) as $candidato) {
             $dataMap = $candidato->fetchDataMap(false, \SchemaPubblicazioneLookup::EXPORT_LANGUAGE);
 
             $organi[] = [
                 'denominazione' => $candidato->attribute('name'),
                 'competenze' => $this->plainText($dataMap['main_function']),
+                'url' => $this->resolveUfficioUrl($candidato),
                 'uffici' => $this->fetchUfficiFigli($candidato),
             ];
         }
 
         return $organi;
-    }
-
-    /**
-     * @return \eZContentObject[] organization taggati ESATTAMENTE "Area" (non
-     *         una foglia diversa, non il tag radice) E con hold_employment
-     *         vuoto - stessa doppia condizione di prima (il solo tag "Area"
-     *         prenderebbe anche le Direzioni, che sono taggate Area ma hanno
-     *         hold_employment valorizzato; il solo hold_employment vuoto
-     *         prenderebbe anche uffici orfani o oggetti che riusano la
-     *         classe `organization` per altro, es. tag "Ente"), ora espressa
-     *         come un'unica query Solr invece di scan + due controlli PHP.
-     *
-     * Legge tutti i risultati a blocchi (SolrQueryReader): senza un limite
-     * esplicito eZ Find ne restituirebbe solo 10, e un ente con piu' di 10
-     * elementi li perderebbe in silenzio.
-     */
-    private function fetchVerticeAmministrativi()
-    {
-        $query = 'classes [organization]'
-            . ' and raw[subattr_type___tag_ids____si] in [' . self::resolveTagId(self::TAG_REMOTE_ID_AREA) . ']'
-            . ' and raw[submeta_hold_employment___id____si] !range [*,*]';
-
-        return \OpenPABootstrapItalia\Anac\SolrQueryReader::fetchObjects($query);
     }
 
     /**
@@ -262,7 +246,7 @@ class Art13Serializer
      * Memoizzato per id di $organo (per tutta la durata di questa istanza,
      * cioe' di una singola richiesta/esecuzione cron): senza cache, un
      * organo raggiunto piu' volte nella stessa richiesta - radici duplicate
-     * restituite da fetchVerticeAmministrativi()/fetchOrganizzazioniByTagPath(),
+     * restituite da fetchOrganizzazioniByTagIds()/fetchOrganizzazioniByTagPath(),
      * o un organo/ufficio con piu' di un genitore - rifà da capo tutta la
      * query Solr + ricorsione per ogni occorrenza, invece di una volta sola.
      * Verificato su un tenant con dati di test accumulati (bugliano QA, 6201
@@ -298,25 +282,7 @@ class Art13Serializer
                 continue;
             }
 
-            $responsabile = $this->officeDirectory()->fetchResponsabile($ufficioObject);
-
-            $uffici[] = [
-                'tipologia' => $responsabile !== null && $responsabile['incaricoDirigenziale'] ? 'Ufficio dirigenziale' : 'Ufficio non dirigenziale',
-                'denominazione' => $ufficioObject->attribute('name'),
-                'competenze' => $this->plainText($ufficioObject->fetchDataMap(false, \SchemaPubblicazioneLookup::EXPORT_LANGUAGE)['main_function']),
-                'nominativo' => $responsabile['nominativo'] ?? '',
-                'qualifica' => $responsabile['qualifica'] ?? '',
-                'contatti' => $this->officeDirectory()->fetchContatti($ufficioObject),
-                // Solo per il rendering live (vedi PageArticolazioneUfficiProvider) -
-                // MAI esposta nel JSON pubblico: lo schema ANAC dichiara
-                // "additionalProperties": false sull'oggetto Ufficio
-                // (verificato su art.13-v1.0.schema.json), quindi questa
-                // chiave viene rimossa esplicitamente in
-                // filtraUfficiValidiPerJsonSchema() prima di json_encode().
-                // Il CSV non e' a rischio: toCsvOrganiUffici() legge le
-                // colonne una per una per nome, mai l'array intero.
-                'url' => $this->resolveUfficioUrl($ufficioObject),
-            ];
+            $uffici[] = $this->buildUfficioRow($ufficioObject);
 
             // Gerarchia amministrativa reale fino a 3 livelli (Area ->
             // Direzione -> Ufficio, verificato su comune.verona.it): un
@@ -332,6 +298,177 @@ class Art13Serializer
         $this->ufficiFigliCache[$organoId] = $uffici;
 
         return $uffici;
+    }
+
+    /**
+     * Riga di un ufficio/area (stesso formato per le tabelle degli organi e
+     * per l'articolazione degli uffici). Il responsabile va precaricato con
+     * preloadResponsabili() quando si costruiscono molte righe insieme.
+     */
+    private function buildUfficioRow(\eZContentObject $ufficioObject)
+    {
+        // Una sola volta per struttura e per istanza: la stessa pagina mostra piu'
+        // tabelle (organi, articolazione degli uffici) che condividono
+        // Art13Serializer::shared().
+        $id = (int)$ufficioObject->attribute('id');
+        if (isset($this->ufficioRowCache[$id])) {
+            return $this->ufficioRowCache[$id];
+        }
+
+        $responsabile = $this->officeDirectory()->fetchResponsabile($ufficioObject);
+
+        return $this->ufficioRowCache[$id] = [
+            'tipologia' => $responsabile !== null && $responsabile['incaricoDirigenziale'] ? 'Ufficio dirigenziale' : 'Ufficio non dirigenziale',
+            'denominazione' => $ufficioObject->attribute('name'),
+            'competenze' => $this->plainText($ufficioObject->fetchDataMap(false, \SchemaPubblicazioneLookup::EXPORT_LANGUAGE)['main_function']),
+            'nominativo' => $responsabile['nominativo'] ?? '',
+            'qualifica' => $responsabile['qualifica'] ?? '',
+            'contatti' => $this->officeDirectory()->fetchContatti($ufficioObject),
+            // Solo per il rendering live (vedi PageArticolazioneUfficiProvider) -
+            // MAI esposta nel JSON pubblico: lo schema ANAC dichiara
+            // "additionalProperties": false sull'oggetto Ufficio
+            // (verificato su art.13-v1.0.schema.json), quindi questa
+            // chiave viene rimossa esplicitamente in
+            // filtraUfficiValidiPerJsonSchema() prima di json_encode().
+            // Il CSV non e' a rischio: toCsvOrganiUffici() legge le
+            // colonne una per una per nome, mai l'array intero.
+            'url' => $this->resolveUfficioUrl($ufficioObject),
+        ];
+    }
+
+    /**
+     * Articolazione degli uffici (non e' uno schema ANAC): tutte le aree e gli
+     * uffici sotto "Struttura amministrativa", una riga per coppia struttura
+     * di appartenenza (padre via hold_employment) -> struttura. Le strutture
+     * senza padre hanno `struttura`/`competenzeStruttura` vuoti; una struttura
+     * con piu' padri compare una volta per padre. Ordine deterministico
+     * (struttura, denominazione, id): l'ordine di Solr cambierebbe l'hash del
+     * CSV e produrrebbe versioni datate spurie.
+     *
+     * @return array righe [struttura, competenzeStruttura, tipologia,
+     *         denominazione, competenze, nominativo, qualifica, contatti, url]
+     */
+    public function fetchStruttureAmministrative()
+    {
+        $childrenByParent = $this->getChildIdsByParent();
+
+        $pairs = [];
+        foreach ($childrenByParent as $parentId => $childIds) {
+            foreach ($childIds as $childId) {
+                $pairs[] = [(int)$parentId, (int)$childId];
+            }
+        }
+
+        $objects = [];
+        $load = function ($id) use (&$objects) {
+            if (!array_key_exists($id, $objects)) {
+                $object = \eZContentObject::fetch((int)$id);
+                $objects[$id] = $object instanceof \eZContentObject ? $object : null;
+            }
+
+            return $objects[$id];
+        };
+
+        // Un padre non pubblicato (archiviato, cestinato, bozza) non e' una
+        // struttura di appartenenza valida: il suo nome non va in un file
+        // pubblico. La coppia si scarta; se non resta nessun padre valido, la
+        // struttura e' di vertice.
+        $validPairs = [];
+        $hasValidParent = [];
+        foreach ($pairs as list($parentId, $childId)) {
+            $parent = $load($parentId);
+            if ($parent === null || (int)$parent->attribute('status') !== \eZContentObject::STATUS_PUBLISHED) {
+                continue;
+            }
+            $validPairs[] = [$parentId, $childId];
+            $hasValidParent[$childId] = true;
+        }
+        foreach ($this->amministrativeIds as $id => $position) {
+            if (!isset($hasValidParent[$id])) {
+                $validPairs[] = [0, (int)$id];
+            }
+        }
+        $pairs = $validPairs;
+
+        foreach ($pairs as $pair) {
+            $load($pair[1]);
+        }
+        $this->officeDirectory()->preloadResponsabili(array_values(array_filter($objects)));
+
+        $parentCache = [];
+        $rows = [];
+        foreach ($pairs as list($parentId, $childId)) {
+            $child = $load($childId);
+            if ($child === null) {
+                continue;
+            }
+            if (!isset($parentCache[$parentId])) {
+                $parent = $parentId > 0 ? $load($parentId) : null;
+                $mainFunction = $parent === null ? null : ($parent->fetchDataMap(false, \SchemaPubblicazioneLookup::EXPORT_LANGUAGE)['main_function'] ?? null);
+                $parentCache[$parentId] = $parent === null ? ['', ''] : [
+                    (string)$parent->attribute('name'),
+                    $this->plainText($mainFunction),
+                ];
+            }
+            $rows[] = [
+                'struttura' => $parentCache[$parentId][0],
+                'competenzeStruttura' => $parentCache[$parentId][1],
+                'parentId' => $parentId,
+                'childId' => $childId,
+            ] + $this->buildUfficioRow($child);
+        }
+
+        // Chiavi: struttura, denominazione, id padre, id figlio. strcmp e non
+        // <=> sulle stringhe (due nomi numerici verrebbero confrontati come
+        // numeri) e id come ultime chiavi: usort in PHP 7.4 non e' stabile e
+        // l'ordine di arrivo delle coppie non e' garantito, un ordine che cambia
+        // cambierebbe l'hash del CSV e produrrebbe versioni datate spurie.
+        usort($rows, function ($a, $b) {
+            return strcmp($a['struttura'], $b['struttura'])
+                ?: strcmp($a['denominazione'], $b['denominazione'])
+                ?: ($a['parentId'] <=> $b['parentId'])
+                ?: ($a['childId'] <=> $b['childId']);
+        });
+        foreach ($rows as &$row) {
+            unset($row['childId'], $row['parentId']);
+        }
+        unset($row);
+
+        return $rows;
+    }
+
+    /**
+     * CSV "Articolazione degli uffici": come art.13-op/oa ma la prima coppia
+     * di colonne e' la struttura di appartenenza invece dell'organo. Non e'
+     * un file dello schema ANAC.
+     */
+    public function toCsvArticolazioneUffici(array $strutture)
+    {
+        $headers = [
+            'DENOMINAZIONE_STRUTTURA_DI_APPARTENENZA', 'COMPETENZE_STRUTTURA_DI_APPARTENENZA',
+            'DENOMINAZIONE_UFFICIO_DIRIGENZIALE', 'DENOMINAZIONE_UFFICIO_NON_DIRIGENZIALE',
+            'COMPETENZE_UFFICIO', 'NOMINATIVO_DIRIGENTE', 'QUALIFICA_DIRIGENTE',
+            'RECAPITO_TELEFONICO', 'POSTA_ELETTRONICA_ORDINARIA', 'POSTA_ELETTRONICA_CERTIFICATA',
+        ];
+        $lines = [\OpenPABootstrapItalia\Anac\CsvLineBuilder::line($headers)];
+
+        foreach ($strutture as $struttura) {
+            $isDirigenziale = $struttura['tipologia'] === 'Ufficio dirigenziale';
+            $lines[] = \OpenPABootstrapItalia\Anac\CsvLineBuilder::line([
+                $struttura['struttura'],
+                $struttura['competenzeStruttura'],
+                $isDirigenziale ? $struttura['denominazione'] : '',
+                $isDirigenziale ? '' : $struttura['denominazione'],
+                $struttura['competenze'],
+                $struttura['nominativo'],
+                $struttura['qualifica'],
+                $struttura['contatti']['recapitoTelefonico'] ?? '',
+                $struttura['contatti']['postaElettronicaOrdinaria'] ?? '',
+                $struttura['contatti']['postaElettronicaCertificata'] ?? '',
+            ]);
+        }
+
+        return implode("\n", $lines) . "\n";
     }
 
     /**
@@ -354,12 +491,75 @@ class Art13Serializer
             $organo['uffici'] = array_values(array_filter($organo['uffici'], function ($ufficio) {
                 // "qualifica" e' sempre vuota per costruzione (vedi OfficeDirectory::fetchResponsabile) -
                 // non e' un criterio di filtro utile, si controllano solo nominativo/contatti.
-                return $ufficio['nominativo'] !== '' && \OpenPABootstrapItalia\Anac\OfficeDirectory::contattiCompletiPerSchema($ufficio['contatti']);
+                return empty($this->motiviEsclusioneDalJson($ufficio));
             }));
             $organo['uffici'] = array_map([$this, 'sanitizeUfficioPerJsonSchema'], $organo['uffici']);
 
-            return $organo;
+            // Anche Organo ha "additionalProperties": false: solo le chiavi dello
+            // schema (l'url dell'organo serve alla tabella, non al JSON pubblico).
+            return [
+                'denominazione' => $organo['denominazione'],
+                'competenze' => $organo['competenze'],
+                'uffici' => $organo['uffici'],
+            ];
         }, $organi);
+    }
+
+    /**
+     * Perche' un ufficio non puo' entrare nel JSON (lo schema ANAC richiede
+     * nominativo e contatti completi): elenco vuoto = pubblicabile. Unico
+     * criterio, usato sia dal filtro sia dal messaggio per il redattore.
+     *
+     * @return string[]
+     */
+    private function motiviEsclusioneDalJson(array $ufficio)
+    {
+        $motivi = [];
+        // "qualifica" e' sempre vuota per costruzione (vedi OfficeDirectory::fetchResponsabile) -
+        // non e' un criterio di filtro utile, si controllano solo nominativo/contatti.
+        if ($ufficio['nominativo'] === '') {
+            $motivi[] = 'manca il responsabile';
+        }
+        if (!\OpenPABootstrapItalia\Anac\OfficeDirectory::contattiCompletiPerSchema($ufficio['contatti'])) {
+            $motivi[] = 'mancano telefono ed email o PEC';
+        }
+
+        return $motivi;
+    }
+
+    /**
+     * Messaggio per il banner del redattore: gli uffici che il JSON ANAC
+     * scarta (vedi filtraUfficiValidiPerJsonSchema()) e perche'. Null se
+     * nessuno e' escluso. Restano visibili in pagina e nel CSV.
+     *
+     * @param array $organi stesso formato di fetchOrganiConUffici()
+     * @return string|null
+     */
+    public function messaggioUfficiEsclusiDalJson(array $organi)
+    {
+        $esclusi = [];
+        foreach ($organi as $organo) {
+            foreach ($organo['uffici'] as $ufficio) {
+                $motivi = $this->motiviEsclusioneDalJson($ufficio);
+                if (!empty($motivi)) {
+                    $esclusi[] = $organo['denominazione'] . ' > ' . $ufficio['denominazione'] . ' (' . implode('; ', $motivi) . ')';
+                }
+            }
+        }
+        if (empty($esclusi)) {
+            return null;
+        }
+
+        $max = 10;
+        $elenco = implode(', ', array_slice($esclusi, 0, $max));
+        if (count($esclusi) > $max) {
+            $elenco .= ' e altri ' . (count($esclusi) - $max);
+        }
+
+        return (count($esclusi) === 1
+            ? "Un ufficio non è stato inserito nel file JSON dell'export ANAC perché lo schema richiede responsabile e contatti completi: "
+            : count($esclusi) . " uffici non sono stati inseriti nel file JSON dell'export ANAC perché lo schema richiede responsabile e contatti completi: ")
+            . $elenco . ". Restano visibili nella pagina e nel CSV.";
     }
 
     /**
@@ -431,7 +631,19 @@ class Art13Serializer
      */
     private function fetchOrganizzazioniByTagPath($tagId)
     {
-        $query = 'classes [organization] and raw[subattr_type___tag_ids____si] in [' . (int)$tagId . ']';
+        return $this->fetchOrganizzazioniByTagIds([(int)$tagId]);
+    }
+
+    /**
+     * @param int[] $tagIds almeno uno dei tag (o dei loro discendenti, l'indice
+     *        contiene anche gli antenati); elenco vuoto => [] senza query.
+     */
+    private function fetchOrganizzazioniByTagIds(array $tagIds)
+    {
+        if (empty($tagIds)) {
+            return [];
+        }
+        $query = 'classes [organization] and raw[subattr_type___tag_ids____si] in [' . implode(',', array_map('intval', $tagIds)) . ']';
 
         return \OpenPABootstrapItalia\Anac\SolrQueryReader::fetchObjects($query);
     }
@@ -476,6 +688,9 @@ class Art13Serializer
      */
     private $childIdsByParent = null;
 
+    /** @var array<int,int> id => posizione di tutte le organization sotto "Struttura amministrativa" (popolato da getChildIdsByParent()) */
+    private $amministrativeIds = [];
+
     /**
      * Costruisce in UNA volta sola la mappa padre => figli, al posto di una
      * ricerca Solr per ogni organo/ufficio visitato (8 ms l'una: con migliaia
@@ -502,7 +717,7 @@ class Art13Serializer
 
         $this->childIdsByParent = [];
 
-        $amministrativeIds = array_flip(\OpenPABootstrapItalia\Anac\SolrQueryReader::fetchIds(
+        $amministrativeIds = $this->amministrativeIds = array_flip(\OpenPABootstrapItalia\Anac\SolrQueryReader::fetchIds(
             'classes [organization]'
             . ' and raw[subattr_type___tag_ids____si] in [' . self::resolveTagId(self::TAG_REMOTE_ID_STRUTTURA_AMMINISTRATIVA) . ']',
             \OpenPABootstrapItalia\Anac\SolrQueryReader::PAGE_SIZE,
@@ -562,20 +777,12 @@ class Art13Serializer
      * collegamento a un ufficio/organo - comportamento scorretto rispetto
      * alla norma, non solo un problema di performance.
      *
-     * Riusa le stesse radici (organi politici di vertice +
-     * fetchVerticeAmministrativi()) e lo stesso fetchUfficiFigli() gia'
-     * usati per l'export organi/uffici - nessuna query Solr aggiuntiva
-     * oltre a quelle gia' pagate per costruire quell'export nella stessa
-     * esecuzione (la cache di fetchUfficiFigli() rende gratis una seconda
-     * chiamata sullo stesso organo).
-     *
-     * **Include anche il contatto delle radici stesse** (organi politici di
-     * vertice E aree amministrative di vertice), non solo dei discendenti:
-     * fetchOrganiConUffici()/fetchOrganiAmministrativi() non catturano MAI
-     * il contatto diretto della radice (solo quello dei suoi uffici
-     * figli, vedi fetchUfficiFigli()) - qui invece serve, perche' una radice
-     * puo' avere un contatto proprio impostato (es. un'Area di vertice con
-     * un telefono/email generale, prima ancora di scendere alle Direzioni).
+     * Legge i contatti di TUTTE le unita' organizzative (ogni `organization`
+     * sotto "Struttura politica" e "Struttura amministrativa", a qualunque
+     * livello), con una query piatta: non dipende dagli organi di gestione
+     * configurati (Art13Settings) ne' dalla gerarchia hold_employment.
+     * Prima partiva dalle radici (organi politici e aree di vertice) e
+     * scendeva ai discendenti: un ufficio orfano restava fuori.
      *
      * **Deduplicato per id del CONTATTO (`online_contact_point`), non per id
      * di `organization`** - scelta corretta solo dopo aver verificato
@@ -604,17 +811,16 @@ class Art13Serializer
         $riferimenti = [];
         $visitedContactPointIds = [];
 
-        $radici = array_merge(
-            $this->fetchOrganizzazioniByTagPath(self::resolveTagId(self::TAG_REMOTE_ID_STRUTTURA_POLITICA)),
-            $this->fetchVerticeAmministrativi()
-        );
+        // Tutte le unita' organizzative (strutture politiche e amministrative,
+        // a qualunque livello): una query piatta, senza dipendere dagli organi
+        // di gestione configurati ne' dalla gerarchia.
+        $unita = $this->fetchOrganizzazioniByTagIds([
+            self::resolveTagId(self::TAG_REMOTE_ID_STRUTTURA_POLITICA),
+            self::resolveTagId(self::TAG_REMOTE_ID_STRUTTURA_AMMINISTRATIVA),
+        ]);
 
-        foreach ($radici as $radice) {
-            $this->appendRiferimentoSeNuovo($riferimenti, $visitedContactPointIds, $this->officeDirectory()->fetchContatti($radice));
-
-            foreach ($this->fetchUfficiFigli($radice) as $ufficio) {
-                $this->appendRiferimentoSeNuovo($riferimenti, $visitedContactPointIds, $ufficio['contatti']);
-            }
+        foreach ($unita as $unitaObject) {
+            $this->appendRiferimentoSeNuovo($riferimenti, $visitedContactPointIds, $this->officeDirectory()->fetchContatti($unitaObject));
         }
 
         return $riferimenti;
