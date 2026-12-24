@@ -277,7 +277,13 @@ class Art36Serializer
     private function buildPagoPA(array $pagamento)
     {
         return [
-            'adesionePagoPA' => $pagamento['informazioniPagamento'],
+            // ANAC vuole la data di adesione con i punti (gg.mm.aaaa): chi la scrive con le barre, come nel resto
+            // di Amministrazione trasparente, non va escluso. Solo nel JSON: pagina e CSV restano com'e' scritto.
+            'adesionePagoPA' => preg_replace(
+                '#^(Aderente alla piattaforma PagoPA dal )(\d{2})/(\d{2})/(\d{4})$#',
+                '$1$2.$3.$4',
+                $pagamento['informazioniPagamento']
+            ),
             'sezioneWebPagoPA' => $pagamento['linkPagoPa'],
         ];
     }
