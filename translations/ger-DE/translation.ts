@@ -2941,6 +2941,34 @@ Sie werden vor allem dazu verwendet, die Qualität von Websites zu messen und zu
       <source>Preparatory acts</source>
       <translation>Vorbereitende Akten</translation>
     </message>
+    <message>
+      <source>Export errors</source>
+      <translation>Export-Fehler</translation>
+    </message>
+    <message>
+      <source>schemas with errors</source>
+      <translation>Schemata mit Fehlern</translation>
+    </message>
+    <message>
+      <source>Data export errors in the ANAC schemas</source>
+      <translation>Fehler beim Datenexport in den ANAC-Schemata</translation>
+    </message>
+    <message>
+      <source>Loading…</source>
+      <translation>Wird geladen…</translation>
+    </message>
+    <message>
+      <source>No errors: all the exports went through.</source>
+      <translation>Keine Fehler: Alle Exporte wurden erfolgreich durchgeführt.</translation>
+    </message>
+    <message>
+      <source>Unable to load the list. Reload the page and try again.</source>
+      <translation>Die Liste konnte nicht geladen werden. Laden Sie die Seite neu und versuchen Sie es erneut.</translation>
+    </message>
+    <message>
+      <source>Not linked to any page</source>
+      <translation>Keiner Seite zugeordnet</translation>
+    </message>
   </context>
   <context>
     <name>bootstrapitalia/csvimport</name>

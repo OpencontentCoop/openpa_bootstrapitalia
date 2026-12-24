@@ -303,6 +303,8 @@
                 {undef $unread_message_count $pending_approval_count}
             {/if}
 
+            {include uri='design:parts/websitetoolbar/anac_export_errors.tpl'}
+
             {* Custom templates inclusion *}
             <li>
                 <div class="dropdown">
@@ -673,5 +675,6 @@
 </form>
 
 {include uri='design:parts/websitetoolbar/csv_safe_import_modal.tpl'}
+{include uri='design:parts/websitetoolbar/anac_export_errors_modal.tpl'}
 
 {/if}

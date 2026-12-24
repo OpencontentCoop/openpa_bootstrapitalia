@@ -20,6 +20,9 @@ class ExportErrorTracker
 {
     private $schemaIdentifier;
 
+    /** Prefisso del nome della riga eZSiteData: una riga per schema (vedi ExportErrorsOverview). */
+    const SITE_DATA_PREFIX = 'anac_export_error_';
+
     public function __construct($schemaIdentifier)
     {
         $this->schemaIdentifier = $schemaIdentifier;
@@ -93,6 +96,6 @@ class ExportErrorTracker
 
     private function getSiteDataName()
     {
-        return 'anac_export_error_' . $this->schemaIdentifier;
+        return self::SITE_DATA_PREFIX . $this->schemaIdentifier;
     }
 }

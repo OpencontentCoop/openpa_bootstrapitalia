@@ -292,6 +292,11 @@ HideExportIfEmpty[]=art.42
 # questo riguarda l'errore del cron, non la tabella live (decisione con
 # Marco il 2026-11-18). Altri errori (es. InvalidVocabolarioException)
 # continuano a essere sempre segnalati, su tutti gli schemi.
+# Ruoli che vedono nella toolbar il bottone con l'elenco degli errori di export
+# di tutti gli schemi (pallino rosso con il numero). Nome esatto del ruolo.
+ErrorsOverviewRoleName[]
+ErrorsOverviewRoleName[]=Editor Trasparenza
+ErrorsOverviewRoleName[]=Editor Struttura Amministrazione trasparente
 HideExportErrors[]
 HideExportErrors[]=art.13-pa
 HideExportErrors[]=art.13-se

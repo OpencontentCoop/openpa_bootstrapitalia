@@ -108,6 +108,7 @@ class OpenPABootstrapItaliaOperators
             'can_approve_version',
             'has_child_pending_approval',
             'is_approval_enabled',
+            'anac_export_errors_count',
             'current_user_needs_approval',
             'pending_approval_count',
             'approval_status_by_version_id',
@@ -603,6 +604,14 @@ class OpenPABootstrapItaliaOperators
                 if ($namedParameters['class_identifier'] && $operatorValue){
                     $operatorValue = ModerationHandler::classNeedModeration($namedParameters['class_identifier']);
                 }
+                break;
+
+            case 'anac_export_errors_count':
+                // false se l'utente non e' un editor trasparenza (il bottone non si mostra);
+                // altrimenti il numero di schemi con un errore di export (0 = il template nasconde il bottone).
+                $operatorValue = \OpenPABootstrapItalia\Anac\ExportErrorsOverview::canView(eZUser::currentUser())
+                    ? \OpenPABootstrapItalia\Anac\ExportErrorsOverview::count()
+                    : false;
                 break;
 
             case 'is_approval_enabled':
