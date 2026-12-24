@@ -151,5 +151,10 @@ check('Determinazione del Dirigente compare nel CSV dirigenti con denominazione 
 
 check('data risolta dal fallback (act_date assente, usa publication_start_time)', true, strpos($csvOrgani, '12/03/2026') !== false);
 
+// i contenuti di prova non restano nel database
+foreach ([$decreto, $determinazioneDirigente, $orgObject] as $object) {
+    eZContentObjectOperations::remove($object->attribute('id'));
+}
+
 echo "\n$PASSED controlli ok, $FAILED falliti\n";
 exit($FAILED === 0 ? 0 : 1);
