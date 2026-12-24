@@ -110,5 +110,12 @@ contains('art.31 solo consuntivo: avviso', 'bilancio di previsione', $art31->mes
 check('art.31 con la relazione al preventivo: nessun avviso', null, $art31->messaggioOrSenzaJson(['relazioneBilancioDiPrevisione' => $doc]));
 check('art.31 nessun documento: nessun avviso', null, $art31->messaggioOrSenzaJson([]));
 
+// la data di adesione scritta con le barre: ANAC vuole i punti, si converte solo nel JSON
+$s = $art36([$pag('PagoPA', 'Aderente alla piattaforma PagoPA dal 01/02/2021', 'https://ente.it/pagopa')], true);
+$json = json_decode((string)$s->toJson('01/12/2026', '01/12/2026', $s->getPagamenti()), true);
+check('art.36: data con le barre convertita nel JSON', 'Aderente alla piattaforma PagoPA dal 01.02.2021', $json['schemaPubblicheAmministrazioni']['modalitaDiPagamento']['pagoPA']['adesionePagoPA'] ?? null);
+check('art.36: la riga con le barre non e\' segnalata', null, $s->messaggioRigheEscluse());
+check('art.36: in pagina e CSV resta il testo del redattore', true, strpos($s->toCsv(), 'dal 01/02/2021') !== false);
+
 echo "\n$passed controlli ok, $failed falliti\n";
 exit($failed === 0 ? 0 : 1);
