@@ -11,7 +11,29 @@ class BookingOperationFactory extends GetOperationFactory implements CacheAwareI
 
     public function setResponseHeaders(EndpointFactory $endpointFactory, ezpRestMvcResult $result): void
     {
-        header("Cache-Control: public, must-revalidate, max-age=10, s-maxage=600");
+        $isCacheBypass = (bool)$this->getCurrentRequestParameter('refresh')
+            || (bool)$this->getCurrentRequestParameter('drop');
+        foreach (static::buildCacheHeaders($isCacheBypass) as $header) {
+            header($header);
+        }
+    }
+
+    /**
+     * Le richieste con refresh/drop modificano la materialized view: non devono
+     * mai finire in Varnish, altrimenti una seconda chiamata entro il TTL
+     * verrebbe servita dalla cache senza raggiungere il PHP.
+     * Le altre risposte portano il tag usato da StanzaDelCittadinoBooking::invalidateHttpCache().
+     */
+    public static function buildCacheHeaders(bool $isCacheBypass): array
+    {
+        if ($isCacheBypass) {
+            return ['Cache-Control: private, no-cache, no-store, must-revalidate'];
+        }
+
+        return [
+            'Cache-Control: public, must-revalidate, max-age=10, s-maxage=600',
+            'X-Cache-Tags: ' . StanzaDelCittadinoBooking::HTTP_CACHE_TAG,
+        ];
     }
 
     public function hasResponseHeaders(EndpointFactory $endpointFactory, ezpRestMvcResult $result): bool
