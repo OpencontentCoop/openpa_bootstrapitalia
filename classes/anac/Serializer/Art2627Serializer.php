@@ -70,37 +70,36 @@ class Art2627Serializer
         return $rows;
     }
 
-    /**
-     * Anno minimo accettato dallo schema ANAC (commons#/definitions/Anno,
-     * `minimum: 2000`, usato da tutti gli anni di art.26-27: atto normativo,
-     * atto attuativo, concessione, revoca). Verificato sullo schema reale il
-     * 2026-12-01 (cms#489): un atto del 1990 produce un JSON che ANAC rifiuta.
-     */
-    const ANNO_MINIMO = 2000;
+    /** @var \OpenPABootstrapItalia\Anac\ExcludedRows righe escluse, con ambito = dataset ('criteri' | 'atti') */
+    private $excluded;
 
-    /** @var array righe escluse dall'export per anno < ANNO_MINIMO, chiave "<dataset>|<numero>|<anno>" (senza duplicati tra CSV e JSON) */
-    private $righeEscluse = [];
+    private function excluded()
+    {
+        if ($this->excluded === null) {
+            $this->excluded = new \OpenPABootstrapItalia\Anac\ExcludedRows();
+        }
+
+        return $this->excluded;
+    }
 
     /**
-     * Le righe con un anno inferiore a ANNO_MINIMO (es. una norma del 1990 come
-     * atto normativo) non possono stare nell'export ANAC: vengono escluse (il
-     * resto del dataset si pubblica) e tracciate in getRigheEscluse() perche' il
-     * cron le segnali al redattore. La pagina pubblica non e' toccata.
+     * Le righe con un anno non valido (anteriore al 2000, come una norma del 1990 usata come atto normativo; oppure
+     * testo o numero a piu' o meno di 4 cifre) non possono stare nell'export ANAC: vengono escluse (il resto del
+     * dataset si pubblica) e segnalate al redattore. La pagina pubblica non e' toccata. Regole: DateRules::parseAnno().
      *
      * @param string $dataset 'criteri' | 'atti'
-     * @param array $anni anni della riga: null = anno mancante (campo vuoto, vedi
-     *        normalizeAnno()). Un anno mancante e' ammesso, non e' un errore: si
-     *        esclude solo un anno presente e < ANNO_MINIMO.
+     * @param array $anni campo (con articolo, per il messaggio) => anno della riga: int, null se il campo e' vuoto
+     *        (ammesso: l'anno e' facoltativo in questo schema) oppure InvalidDateException (vedi normalizeAnno()).
      */
     private function annoValido($dataset, $numero, array $anni)
     {
-        foreach ($anni as $anno) {
-            if ($anno !== null && $anno < self::ANNO_MINIMO) {
-                $this->righeEscluse[$dataset . '|' . $numero . '|' . $anno] = [
-                    'dataset' => $dataset,
-                    'numero' => $numero,
-                    'anno' => $anno,
-                ];
+        foreach ($anni as $campo => $anno) {
+            if ($anno instanceof \OpenPABootstrapItalia\Anac\InvalidDateException) {
+                $this->excluded()->add(
+                    ($numero !== '' ? $numero : 'senza numero') . ' (' . $anno->getValue() . ')',
+                    $anno->forField($campo),
+                    $dataset
+                );
 
                 return false;
             }
@@ -113,15 +112,21 @@ class Art2627Serializer
      * Anno di un atto: null se il campo e' vuoto (NON 0: un anno vuoto resta
      * vuoto, non diventa un valore inventato che lo schema ANAC rifiuterebbe).
      * Nel CSV e' una cella vuota, nel JSON la chiave `anno` e' omessa
-     * (vedi senzaAnnoVuoto()).
+     * (vedi senzaAnnoVuoto()). Un valore non valido torna come InvalidDateException,
+     * che annoValido() usa per escludere la riga: non arriva mai al file.
      *
-     * @return int|null
+     * @return int|null|\OpenPABootstrapItalia\Anac\InvalidDateException
      */
     private static function normalizeAnno($value)
     {
-        $value = trim((string)$value);
-
-        return $value === '' ? null : (int)$value;
+        if (trim((string)$value) === '') {
+            return null;
+        }
+        try {
+            return \OpenPABootstrapItalia\Anac\DateRules::parseAnno($value);
+        } catch (\OpenPABootstrapItalia\Anac\InvalidDateException $e) {
+            return $e;
+        }
     }
 
     /**
@@ -141,7 +146,7 @@ class Art2627Serializer
         return array_values(array_filter(
             array_map([$this, 'mapRigaCriteri'], $this->fetchRigheCriteri()),
             function ($riga) {
-                return $this->annoValido('criteri', $riga['numeroAttoNormativo'], [$riga['annoAttoNormativo'], $riga['annoAttoAttuativo']]);
+                return $this->annoValido('criteri', $riga['numeroAttoNormativo'], ["l'anno dell'atto normativo" => $riga['annoAttoNormativo'], "l'anno dell'atto attuativo" => $riga['annoAttoAttuativo']]);
             }
         ));
     }
@@ -151,7 +156,7 @@ class Art2627Serializer
         return array_values(array_filter(
             array_map([$this, 'mapRigaAtti'], $this->fetchRigheAtti()),
             function ($riga) {
-                return $this->annoValido('atti', $riga['numero'], [$riga['anno'], $riga['revoca'] !== null ? $riga['revoca']['anno'] : null]);
+                return $this->annoValido('atti', $riga['numero'], ["l'anno" => $riga['anno'], "l'anno dell'atto di revoca" => $riga['revoca'] !== null ? $riga['revoca']['anno'] : null]);
             }
         ));
     }
@@ -172,9 +177,7 @@ class Art2627Serializer
      */
     public function getRigheEscluse($dataset)
     {
-        return array_values(array_filter($this->righeEscluse, function ($riga) use ($dataset) {
-            return $riga['dataset'] === $dataset;
-        }));
+        return $this->excluded()->rows($dataset);
     }
 
     /**
@@ -182,17 +185,7 @@ class Art2627Serializer
      */
     public function messaggioRigheEscluse($dataset)
     {
-        $righe = $this->getRigheEscluse($dataset);
-        if (empty($righe)) {
-            return null;
-        }
-        $elenco = implode(', ', array_map(function ($r) {
-            return $r['numero'] . ' (' . $r['anno'] . ')';
-        }, $righe));
-
-        return count($righe) === 1
-            ? "Una riga non e' stata pubblicata nell'export ANAC perche' ha un anno anteriore al " . self::ANNO_MINIMO . " (minimo previsto dallo schema ANAC): $elenco. Resta visibile nella pagina."
-            : count($righe) . " righe non sono state pubblicate nell'export ANAC perche' hanno un anno anteriore al " . self::ANNO_MINIMO . " (minimo previsto dallo schema ANAC): $elenco. Restano visibili nella pagina.";
+        return $this->excluded()->message($dataset);
     }
 
     // ---------------------------------------------------------------

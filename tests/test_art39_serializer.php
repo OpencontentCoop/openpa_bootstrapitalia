@@ -10,6 +10,8 @@
 
 require_once '/var/www/html/vendor/autoload.php';
 require __DIR__ . '/../classes/anac/CsvLineBuilder.php';
+require __DIR__ . '/../classes/anac/InvalidDateException.php';
+require __DIR__ . '/../classes/anac/DateRules.php';
 require __DIR__ . '/../classes/anac/InvalidAnacSchemaException.php';
 require __DIR__ . '/../classes/anac/JsonSchemaValidator.php';
 require __DIR__ . '/../classes/anac/Serializer/Art39Serializer.php';
@@ -44,16 +46,10 @@ function throwsInvalid(callable $fn)
 $amm = ['codiceFiscale' => '12345678633', 'denominazione' => 'Comune di prova'];
 
 // --- date e url ---
-check('data valida', true, S::isDataValida('01/03/2025'));
-check('data 31/02 non valida', false, S::isDataValida('31/02/2025'));
-check('data iso non valida', false, S::isDataValida('2025-03-01'));
-check('data anno 1999 non valida', false, S::isDataValida('01/03/1999'));
 check('url https', true, S::isUrlValido('https://www.comune.it/doc.pdf'));
 check('url http', true, S::isUrlValido('http://www.comune.it/doc'));
 check('url senza protocollo', false, S::isUrlValido('www.comune.it/doc'));
 check('url vuoto', false, S::isUrlValido(''));
-check('normalizeData timestamp', '01/03/2025', S::normalizeData(mktime(12, 0, 0, 3, 1, 2025)));
-check('normalizeData stringa', '01/03/2025', S::normalizeData(' 01/03/2025 '));
 
 // --- mapAtto ---
 $rigaOk = ['tipo_atto' => ' Delibera ', 'oggetto' => 'Approvazione del PGT', 'data_approvazione' => '01/03/2025', 'documento' => 'https://www.comune.it/d.pdf'];
@@ -65,9 +61,15 @@ check('mapAtto link non valido: scartato', null, $atto);
 check('mapAtto link non valido: messaggio', true, strpos($err, 'link al documento non valido') !== false && strpos($err, 'Approvazione del PGT') !== false);
 list($atto, $err) = S::mapAtto(array_merge($rigaOk, ['data_approvazione' => '31/02/2025', 'tipo_atto' => '']));
 check('mapAtto più problemi: scartato', null, $atto);
-check('mapAtto più problemi: elencati tutti', true, strpos($err, 'tipo di atto mancante') !== false && strpos($err, 'data di approvazione non valida') !== false);
-list($atto, ) = S::mapAtto(array_merge($rigaOk, ['data_approvazione' => mktime(12, 0, 0, 5, 12, 2016)]));
-check('mapAtto data timestamp', '12/05/2016', $atto['dataApprovazione']);
+check('mapAtto più problemi: elencati tutti', true, strpos($err, 'tipo di atto mancante') !== false && strpos($err, "la data di approvazione '31/02/2025' non esiste nel calendario") !== false);
+// stesse regole di tutti gli schemi (DateRules): g/m/aaaa ok, ISO / timestamp / solo cifre / anno < 2000 scartati
+list($atto, ) = S::mapAtto(array_merge($rigaOk, ['data_approvazione' => '5/3/2025']));
+check('mapAtto data g/m/aaaa accettata e portata a due cifre', '05/03/2025', $atto['dataApprovazione']);
+foreach (['2025-03-01' => 'non è scritto', (string)mktime(12, 0, 0, 5, 12, 2016) => 'non è scritto', '20250301' => 'non è scritto', '01/03/1999' => 'anteriore al 2000', '' => 'manca la data di approvazione'] as $valore => $motivo) {
+    list($atto, $err) = S::mapAtto(array_merge($rigaOk, ['data_approvazione' => $valore]));
+    check("mapAtto data '$valore' scartata", null, $atto);
+    check("mapAtto data '$valore': motivo", true, strpos((string)$err, $motivo) !== false);
+}
 
 // --- ordinamento atti ---
 $a1 = ['tipoAtto' => 'A', 'oggetto' => 'vecchio', 'dataApprovazione' => '12/05/2016', 'urlDocumento' => 'https://x.it/1'];

@@ -1328,16 +1328,10 @@ Ogni `toJson*()` valida l'output con `JsonSchemaValidator` prima di restituirlo
 accentate non codificate — un `url_sentenza` o un link del Documento così fa
 fallire l'export invece di pubblicare un JSON che ANAC rifiuta.
 
-**Righe escluse**: anno (cc/qs) o data sentenza (ca) mancante o anteriore al
-2000 (commons `Anno` minimo 2000; il pattern `Data` accetta solo anni 2xxx+) =>
-riga fuori da CSV e JSON, export riuscito, messaggio nel banner del redattore
-(`messaggioRigheEscluse()`, come art.26-27). Un anno non numerico o una data
-non interpretabile/impossibile (`checkdate`) fanno invece fallire lo schema
-(`InvalidVocabolarioException`). Date accettate: `g/m/aaaa`, `gg/mm/aaaa`,
-`aaaa-mm-gg`; output sempre `gg/mm/aaaa`. Niente timestamp, a differenza di
-art.12/art.31: un valore di sole cifre (es. `20250610` da import CSV) verrebbe
-letto come timestamp del 1970, quindi viene rifiutato con il numero della
-sentenza. Ordinamento CSV per anno
+**Righe escluse**: anno (cc/qs) o data sentenza (ca) mancante, scritto male,
+impossibile o anteriore al 2000 => riga fuori da CSV e JSON, export riuscito,
+messaggio nel banner del redattore (`messaggioRigheEscluse()`, come art.26-27).
+Regola uguale in tutti gli schemi, vedi "Regole per date e anni". Date accettate: `g/m/aaaa` e `gg/mm/aaaa` (vedi "Regole per date e anni"); output sempre `gg/mm/aaaa`. Ordinamento CSV per anno
 / data crescente con l'indice originale come tie-break (`usort` di PHP 7.4 non
 è stabile). `costi` arriva dal tipo `amount` già normalizzato: solo `trim()`
 (il pattern `Importo` accetta anche `120000,55`, il separatore delle migliaia
@@ -1418,14 +1412,13 @@ Togliere `art.42` dalla pagina **non basta** a fermare l'export.
 
 **Righe escluse** (fuori da CSV e JSON, export riuscito, segnalate nel banner con `numero (data)`):
 - un campo obbligatorio vuoto, caso possibile solo da import o API perché il dataset li ha `required`;
-- una data presente, inclusa la proroga, anteriore al 2000.
+- una data presente, inclusa la proroga, non valida (scritta male, impossibile, anteriore al 2000): vedi "Regole per date e anni".
 
-Deviazione voluta da art.32: si controllano prima gli obbligatori vuoti su tutta la riga (esclusione), poi in una seconda passata date, importi e link (eccezione). Un `provvedimento` vuoto esclude quindi la riga, mentre in art.32 un `url_sentenza` vuoto fa fallire l'export.
+Deviazione voluta da art.32: si controllano prima gli obbligatori vuoti su tutta la riga (esclusione), poi le date (esclusione), infine importi e link (eccezione). Un `provvedimento` vuoto esclude quindi la riga, mentre in art.32 un `url_sentenza` vuoto fa fallire l'export.
 
 Le righe mappate sono calcolate una sola volta per istanza: `hasRighePubblicabili()`, `toCsv()` e `toJson()` lavorano sullo stesso insieme, e la callback del cron non restituisce mai `null`. Si evita così un CSV senza JSON: `publish()` con callback `null` scrive il solo CSV.
 
 **Export fallito** (eccezione con numero del provvedimento e nome del campo):
-- una data non interpretabile o impossibile: sono ammessi `g/m/aaaa`, `gg/mm/aaaa` e `aaaa-mm-gg`, niente timestamp (vedi art.32);
 - un link `provvedimento` non `http(s)` valido, controllato su ogni riga, non solo nel JSON; lo schema è minuscolo, come il pattern `Url` che è case-sensitive (`HTTPS://` è rifiutato);
 - un importo che non rispetta il pattern `Importo`: arriva solo da dati scritti saltando il normalizer del tipo `amount`. L'errore riporta numero e campo, non l'indice generico del validator.
 
@@ -1436,6 +1429,34 @@ Il nodo di ancoraggio è dato da `anchorForSchema()` (ex `art32AnchorFor()`, con
 Test:
 - `tests/test_art42_serializer.php` e `tests/test_art42_json_schema.php`: logica pura, immagine cms per il vendor;
 - `tests/test_art42_wiring.php`: kernel; il cron non è includibile, quindi `publishArt42()` si verifica end-to-end.
+
+## Regole per date e anni (uguali per tutti gli schemi)
+
+Un solo punto di verità: `DateRules`, `InvalidDateException`, `ExcludedRows`. Nessun serializer ha più la propria
+`normalizeData`/`ANNO_MINIMO`/`checkdate`.
+
+| Regola | Valore |
+|---|---|
+| Formati di data ammessi in ingresso | `g/m/aaaa` e `gg/mm/aaaa`, solo questi (niente ISO, niente timestamp, niente sole cifre come `20250610`) |
+| Data che deve esistere | sì (`checkdate`: `31/02/2025` e `29/02/2100` sono scartate) |
+| Anno minimo | 2000 per date e anni (requisito ANAC: `Anno` minimo 2000, pattern `Data` anni `[2-9]\d{3}`) |
+| Anno | quattro cifre, da 2000 (`parseAnno`); `abc`, `20255`, `2025.0`, `-3` sono errori |
+| Uscita | data sempre `gg/mm/aaaa`; anno intero |
+| Riga con data/anno sbagliato | **esclusa** dai file (CSV e JSON), export riuscito, avviso al redattore nel banner (`ExcludedRows::message()`, max 10 righe elencate) |
+| Valore fuori vocabolario, importo, link non valido | resta eccezione: l'export dello schema fallisce (non cambia) |
+
+- **Ordine dei controlli in una riga**: prima la data/l'anno (se sbagliato la riga si esclude comunque), poi il resto
+  (vocabolario, importo, link), che può far fallire lo schema. Art.42 controlla prima i campi obbligatori vuoti.
+- **Anno facoltativo** (art.26-27): vuoto = ammesso (cella vuota, chiave omessa nel JSON); scritto male = riga esclusa.
+- **Non toccata la validazione dei dataset** (`occustomfind`, `OpendataDatasetDateValidator`): le regole sono solo
+  sull'export. Un dato storico con data errata esce dai file finché il redattore non lo corregge.
+- **Schemi coperti**: art.4-bis, 12 (scadenzario e atti generali), 20, 26-27, 29, 31 (Corte dei conti), 32, 39, 42.
+  Art.13/35 non hanno date. Art.23 e i documenti di art.12 partono da date di contenuti (timestamp), non da stringhe di dataset.
+- **Per aggiungere uno schema**: usare `DateRules::parseData`/`parseAnno`, intercettare `InvalidDateException`,
+  registrare la riga in `ExcludedRows` e, nel cron, `ExportErrorTracker::recordError()` con `messaggioRigheEscluse()`
+  dopo la pubblicazione riuscita (come art.32). Aggiungere il caso a `tests/test_anac_date_uniformity.php`.
+- **Test**: `tests/test_anac_date_rules.php`, `tests/test_anac_excluded_rows.php` e `tests/test_anac_date_uniformity.php`
+  (stessa tabella di valori, stesso esito in ogni schema). Logica pura, nessun kernel.
 
 ## Gestione errori e casi limite
 

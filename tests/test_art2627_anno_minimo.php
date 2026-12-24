@@ -7,6 +7,9 @@
  * Run: php tests/test_art2627_anno_minimo.php
  */
 require __DIR__ . '/../classes/anac/CsvLineBuilder.php';
+require __DIR__ . '/../classes/anac/InvalidDateException.php';
+require __DIR__ . '/../classes/anac/DateRules.php';
+require __DIR__ . '/../classes/anac/ExcludedRows.php';
 require __DIR__ . '/../classes/anac/ImportoNormalizer.php';
 require __DIR__ . '/../classes/anac/TelefonoNormalizer.php';
 require __DIR__ . '/../classes/anac/InvalidImportoException.php';
@@ -87,6 +90,19 @@ check('atti JSON: 2 atti', 2, count($jsonAtti['attiDiConcessione']));
 check('atti: 2 righe escluse', 2, count($s->getRigheEscluse('atti')));
 check('atti: il dataset criteri non e\' influenzato', 2, count($s->getRigheEscluse('criteri')));
 check('atti pubblicabili', true, $s->hasRigheAttiPubblicabili());
+
+// anno non numerico o con piu' di 4 cifre: prima (int)'abc' = 0 o un anno enorme; ora riga esclusa e motivo nel banner
+$strano = new class([], [$atto('X1', 'abc'), $atto('X2', '20255'), $atto('X3', '2024')]) extends Art2627Serializer {
+    private $c; private $a;
+    public function __construct($c, $a) { $this->c = $c; $this->a = $a; }
+    public function fetchRigheCriteri() { return $this->c; }
+    public function fetchRigheAtti() { return $this->a; }
+};
+check('anno non valido: resta solo la riga con anno 2024', 2, count(array_filter(explode("\n", $strano->toCsvAttiConcessione()))));
+$msgStrano = (string)$strano->messaggioRigheEscluse('atti');
+check('anno non valido: 2 righe escluse', true, strpos($msgStrano, '2 righe') === 0);
+check('anno non valido: motivo formato', true, strpos($msgStrano, "X1 (abc): l'anno 'abc' non è un anno valido (servono quattro cifre") !== false);
+check('anno non valido: 20255 segnalato', true, strpos($msgStrano, 'X2 (20255)') !== false);
 
 $vuoto = new class([], [$atto('A', '1990')]) extends Art2627Serializer {
     private $c; private $a;

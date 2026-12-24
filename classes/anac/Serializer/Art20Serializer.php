@@ -109,6 +109,74 @@ class Art20Serializer
     }
 
     // ---------------------------------------------------------------
+    // Righe mappate e righe escluse (anno non valido, DateRules::parseAnno)
+    // ---------------------------------------------------------------
+
+    /** @var array ambito ('premi' | 'dati') => righe mappate (memo: CSV e JSON lavorano sullo stesso insieme) */
+    private $righeMemo = [];
+
+    /** @var \OpenPABootstrapItalia\Anac\ExcludedRows|null righe escluse, con ambito = 'premi' | 'dati' */
+    private $excluded;
+
+    private function excluded()
+    {
+        if ($this->excluded === null) {
+            $this->excluded = new \OpenPABootstrapItalia\Anac\ExcludedRows();
+        }
+
+        return $this->excluded;
+    }
+
+    /**
+     * Una riga con l'anno non valido (assente, testo, anteriore al 2000) non entra nei file e si segnala con
+     * messaggioRigheEscluse(); un valore fuori vocabolario (tipologia) fa invece fallire lo schema.
+     */
+    private function righeMappate($scope, array $grezze, $mapMethod, callable $label)
+    {
+        if (isset($this->righeMemo[$scope])) {
+            return $this->righeMemo[$scope];
+        }
+
+        $mappate = [];
+        foreach ($grezze as $raw) {
+            try {
+                $mappate[] = $this->$mapMethod($raw);
+            } catch (\OpenPABootstrapItalia\Anac\InvalidDateException $e) {
+                $this->excluded()->add($label($raw), $e->forField("l'anno"), $scope);
+            }
+        }
+
+        return $this->righeMemo[$scope] = $mappate;
+    }
+
+    private function righeAmmontarePremi()
+    {
+        return $this->righeMappate('premi', $this->fetchRigheAmmontarePremi(), 'mapRigaAmmontarePremi', function ($raw) {
+            return 'premi stanziati ' . trim((string)(isset($raw['premi_stanziati']) ? $raw['premi_stanziati'] : ''));
+        });
+    }
+
+    private function righeDatiPremi()
+    {
+        return $this->righeMappate('dati', $this->fetchRigheDatiPremi(), 'mapRigaDatiPremi', function ($raw) {
+            return trim((string)(isset($raw['tipologia_personale']) ? $raw['tipologia_personale'] : ''))
+                . ' (premio stanziato ' . trim((string)(isset($raw['premio_stanziato']) ? $raw['premio_stanziato'] : '')) . ')';
+        });
+    }
+
+    /**
+     * Messaggio per il banner del redattore, null se non ci sono righe escluse.
+     *
+     * @param string $scope 'premi' (co.1, ammontare complessivo) | 'dati' (co.2, dati relativi ai premi)
+     */
+    public function messaggioRigheEscluse($scope)
+    {
+        $scope === 'premi' ? $this->righeAmmontarePremi() : $this->righeDatiPremi();
+
+        return $this->excluded()->message($scope);
+    }
+
+    // ---------------------------------------------------------------
     // co.1 - Ammontare complessivo dei premi
     // ---------------------------------------------------------------
 
@@ -120,7 +188,7 @@ class Art20Serializer
     public function mapRigaAmmontarePremi(array $data)
     {
         return [
-            'anno' => (int)trim((string)$data['anno']),
+            'anno' => \OpenPABootstrapItalia\Anac\DateRules::parseAnno(isset($data['anno']) ? $data['anno'] : ''),
             'premiStanziati' => trim((string)$data['premi_stanziati']),
             'premiErogati' => trim((string)$data['premi_erogati']),
         ];
@@ -130,7 +198,7 @@ class Art20Serializer
     {
         $lines = [\OpenPABootstrapItalia\Anac\CsvLineBuilder::line(['ANNO', 'PREMI_STANZIATI', 'PREMI_EROGATI'])];
 
-        $righe = $this->ordinaPerAnno(array_map([$this, 'mapRigaAmmontarePremi'], $this->fetchRigheAmmontarePremi()));
+        $righe = $this->ordinaPerAnno($this->righeAmmontarePremi());
         foreach ($righe as $riga) {
             $lines[] = \OpenPABootstrapItalia\Anac\CsvLineBuilder::line([
                 $riga['anno'], $riga['premiStanziati'], $riga['premiErogati'],
@@ -149,9 +217,7 @@ class Art20Serializer
      */
     public function getAmmontarePremiPiuRecente()
     {
-        $righe = array_map([$this, 'mapRigaAmmontarePremi'], $this->fetchRigheAmmontarePremi());
-
-        return $this->pickRigaPiuRecente($righe);
+        return $this->pickRigaPiuRecente($this->righeAmmontarePremi());
     }
 
     /**
@@ -192,9 +258,12 @@ class Art20Serializer
 
     public function mapRigaDatiPremi(array $data)
     {
+        // prima l'anno: una riga con l'anno non valido si esclude, anche se ha altri problemi
+        $anno = \OpenPABootstrapItalia\Anac\DateRules::parseAnno(isset($data['anno']) ? $data['anno'] : '');
+
         return [
             'tipologia' => $this->normalizeTipologia($data['tipologia_personale']),
-            'anno' => (int)trim((string)$data['anno']),
+            'anno' => $anno,
             'criteriUtilizzati' => trim((string)$data['criteri']),
             'premioComplessivoStanziato' => trim((string)$data['premio_stanziato']),
             'premioComplessivoErogato' => trim((string)$data['premio_erogato']),
@@ -221,7 +290,7 @@ class Art20Serializer
     private function righePerTipologia($tipologia)
     {
         return array_values(array_filter(
-            array_map([$this, 'mapRigaDatiPremi'], $this->fetchRigheDatiPremi()),
+            $this->righeDatiPremi(),
             function ($riga) use ($tipologia) {
                 return $riga['tipologia'] === $tipologia;
             }

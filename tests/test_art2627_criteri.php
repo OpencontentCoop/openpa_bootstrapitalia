@@ -7,6 +7,9 @@
  */
 
 require __DIR__ . '/../classes/anac/CsvLineBuilder.php';
+require __DIR__ . '/../classes/anac/InvalidDateException.php';
+require __DIR__ . '/../classes/anac/DateRules.php';
+require __DIR__ . '/../classes/anac/ExcludedRows.php';
 require __DIR__ . '/../classes/anac/Serializer/Art2627Serializer.php';
 
 use OpenPABootstrapItalia\Anac\Serializer\Art2627Serializer;

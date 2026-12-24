@@ -22,19 +22,18 @@ namespace OpenPABootstrapItalia\Anac\Serializer;
  *
  * Opzionali vuoti: cella CSV vuota, chiave JSON omessa (mai "" ne' null).
  *
- * Righe con un campo obbligatorio vuoto o una data anteriore al 2000:
- * escluse da CSV e JSON e riportate in messaggioRigheEscluse() per il
- * banner del redattore (come Art32Serializer). Una data non interpretabile
- * o un link non valido fanno invece fallire l'export
- * (InvalidVocabolarioException con il numero del provvedimento).
+ * Righe con un campo obbligatorio vuoto o una data non valida (formato,
+ * giorno inesistente, anteriore al 2000: regole comuni di
+ * \OpenPABootstrapItalia\Anac\DateRules): escluse da CSV e JSON e riportate
+ * in messaggioRigheEscluse() per il banner del redattore. Un importo o un link
+ * non valido fanno invece fallire l'export (InvalidVocabolarioException con il
+ * numero del provvedimento).
  */
 class Art42Serializer
 {
     const SCHEMA_IDENTIFIER = 'art.42';
     const SCHEMA_URL = 'https://guida-servizi.anticorruzione.it/help/trasparenza/schemi/json/art.42-v1.0.schema.json';
     const SCHEMA_FILENAME = 'art.42-v1.0.schema.json';
-
-    const ANNO_MINIMO = 2000;
 
     /**
      * Colonna CSV => [campo del dataset, chiave JSON, obbligatorio, tipo].
@@ -74,8 +73,8 @@ class Art42Serializer
     /** @var \eZContentObjectAttribute|null */
     private $attribute;
 
-    /** @var string[] etichette delle righe escluse (una per riga, anche se ripetute) */
-    private $righeEscluse = [];
+    /** @var \OpenPABootstrapItalia\Anac\ExcludedRows righe escluse: una per riga, anche se hanno la stessa etichetta */
+    private $excluded;
 
     /** @var array|null righe mappate, ordinate (memo per CSV e JSON) */
     private $righe;
@@ -124,16 +123,17 @@ class Art42Serializer
     public function messaggioRigheEscluse()
     {
         $this->righe();
-        $righe = $this->righeEscluse;
-        if (empty($righe)) {
-            return null;
-        }
-        $elenco = implode(', ', $righe);
-        $motivo = "un campo obbligatorio mancante o una data anteriore al " . self::ANNO_MINIMO . " (minimo previsto dallo schema ANAC)";
 
-        return count($righe) === 1
-            ? "Un provvedimento non e' stato pubblicato nell'export ANAC perche' ha $motivo: $elenco. Resta visibile nella pagina."
-            : count($righe) . " provvedimenti non sono stati pubblicati nell'export ANAC perche' hanno $motivo: $elenco. Restano visibili nella pagina.";
+        return $this->excluded()->message();
+    }
+
+    private function excluded()
+    {
+        if ($this->excluded === null) {
+            $this->excluded = new \OpenPABootstrapItalia\Anac\ExcludedRows('provvedimento', 'provvedimenti', false, false);
+        }
+
+        return $this->excluded;
     }
 
     /**
@@ -156,7 +156,7 @@ class Art42Serializer
             $riga = $this->mapRiga($data);
             if ($riga !== null) {
                 $mappate[] = $riga;
-                $chiavi[] = self::chiaveData($riga['DATA']);
+                $chiavi[] = \OpenPABootstrapItalia\Anac\DateRules::sortKey($riga['DATA']);
             }
         }
         if (!empty($mappate)) {
@@ -176,7 +176,7 @@ class Art42Serializer
      * (esclusione e banner), poi i formati (eccezione). Cosi' una riga gia'
      * incompleta non fa fallire l'export per una data illeggibile.
      *
-     * @return array|null null se la riga va esclusa (registrata in righeEscluse)
+     * @return array|null null se la riga va esclusa (registrata in excluded())
      */
     private function mapRiga(array $data)
     {
@@ -184,12 +184,18 @@ class Art42Serializer
         $etichetta = function ($dataAdozione) use ($numero) {
             return ($numero !== '' ? $numero : 'senza numero') . ' (' . ($dataAdozione ?: 'senza data') . ')';
         };
+        $nomeCampo = function ($campo) {
+            return isset(self::ETICHETTE[$campo]) ? self::ETICHETTE[$campo] : str_replace('_', ' ', $campo);
+        };
 
         $riga = [];
         foreach (self::CAMPI as $colonna => list($campo, , $obbligatorio)) {
             $riga[$colonna] = trim((string)($data[$campo] ?? ''));
             if ($riga[$colonna] === '' && $obbligatorio) {
-                $this->righeEscluse[] = $etichetta(trim((string)($data['data_adozione'] ?? '')));
+                $this->excluded()->add(
+                    $etichetta(trim((string)($data['data_adozione'] ?? ''))),
+                    'manca il campo ' . $nomeCampo($campo)
+                );
 
                 return null;
             }
@@ -200,7 +206,16 @@ class Art42Serializer
                 continue;
             }
             if ($tipo === 'data') {
-                $riga[$colonna] = self::normalizeData($riga[$colonna], $numero, self::ETICHETTE[$campo]);
+                try {
+                    $riga[$colonna] = \OpenPABootstrapItalia\Anac\DateRules::parseData($riga[$colonna]);
+                } catch (\OpenPABootstrapItalia\Anac\InvalidDateException $e) {
+                    $this->excluded()->add(
+                        $etichetta(trim((string)($data['data_adozione'] ?? ''))),
+                        $e->forField('il campo ' . $nomeCampo($campo))
+                    );
+
+                    return null;
+                }
             } elseif ($tipo === 'importo' && !preg_match(self::PATTERN_IMPORTO, $riga[$colonna])) {
                 // Il tipo "amount" del dataset normalizza su form, API e import:
                 // qui arriva solo un dato scritto saltando il normalizer. Errore
@@ -208,14 +223,6 @@ class Art42Serializer
                 throw new \OpenPABootstrapItalia\Anac\InvalidVocabolarioException(
                     "Importo '{$riga[$colonna]}' non valido nel campo " . self::ETICHETTE[$campo] . " del provvedimento '{$numero}': formato atteso 1.234,56"
                 );
-            }
-        }
-
-        foreach (self::CAMPI as $colonna => list(, , , $tipo)) {
-            if ($tipo === 'data' && $riga[$colonna] !== '' && (int)substr($riga[$colonna], 6, 4) < self::ANNO_MINIMO) {
-                $this->righeEscluse[] = $etichetta($riga['DATA']);
-
-                return null;
             }
         }
 
@@ -230,36 +237,6 @@ class Art42Serializer
         }
 
         return $riga;
-    }
-
-    /**
-     * Data del dataset (campo "date") in formato ANAC gg/mm/aaaa. Ammessi:
-     * g/m/aaaa o gg/mm/aaaa, aaaa-mm-gg (anche seguita da un orario).
-     * Niente timestamp (vedi Art32Serializer::normalizeData()).
-     */
-    private static function normalizeData($value, $numero, $etichettaCampo)
-    {
-        if (preg_match('#^(\d{1,2})/(\d{1,2})/(\d{4})$#', $value, $m)) {
-            list(, $giorno, $mese, $anno) = $m;
-        } elseif (preg_match('#^(\d{4})-(\d{2})-(\d{2})(?:[T ].*)?$#', $value, $m)) {
-            list(, $anno, $mese, $giorno) = $m;
-        } else {
-            $giorno = $mese = $anno = null;
-        }
-
-        if ($anno === null || !checkdate((int)$mese, (int)$giorno, (int)$anno)) {
-            throw new \OpenPABootstrapItalia\Anac\InvalidVocabolarioException(
-                "Data '{$value}' non valida nel campo {$etichettaCampo} del provvedimento '{$numero}': formato atteso gg/mm/aaaa"
-            );
-        }
-
-        return sprintf('%02d/%02d/%04d', $giorno, $mese, $anno);
-    }
-
-    /** gg/mm/aaaa => aaaammgg, confrontabile come intero */
-    private static function chiaveData($data)
-    {
-        return (int)(substr($data, 6, 4) . substr($data, 3, 2) . substr($data, 0, 2));
     }
 
     public function toCsv()
