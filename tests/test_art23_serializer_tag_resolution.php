@@ -47,25 +47,32 @@ function check($label, $expected, $actual)
 $serializer = new \OpenPABootstrapItalia\Anac\Serializer\Art23Serializer();
 $tagMap = $serializer->resolveTagMap();
 
-check('13 tag foglia nella mappa', 13, count($tagMap));
-
+// la mappa contiene i 14 tag principali piu' i loro sinonimi (un documento taggato con un sinonimo
+// viene indicizzato con l'id del sinonimo): si contano i principali, il loro numero dipende dal codice,
+// quello dei sinonimi dalla tassonomia del sito
 $organiCount = 0;
 $dirigentiCount = 0;
-foreach ($tagMap as $info) {
-    if ($info['group'] === 'organi') {
+foreach ($tagMap as $tagId => $info) {
+    $tag = eZTagsObject::fetch($tagId);
+    $mainTagId = (int)$tag->attribute('main_tag_id');
+    if ($mainTagId > 0) {
+        check("sinonimo $tagId mappato come il suo tag principale", $tagMap[$mainTagId] ?? null, $info);
+    } elseif ($info['group'] === 'organi') {
         $organiCount++;
     } elseif ($info['group'] === 'dirigenti') {
         $dirigentiCount++;
     }
 }
-check('10 remote_id nel gruppo organi', 10, $organiCount);
-check('3 remote_id nel gruppo dirigenti (non Determinazione del Sindaco)', 3, $dirigentiCount);
+// 10 tag specifici piu' il padre generico "Deliberazione"
+check('11 tag principali nel gruppo organi', 11, $organiCount);
+check('3 tag principali nel gruppo dirigenti (non Determinazione del Sindaco)', 3, $dirigentiCount);
 
 // Controllo di coerenza con la tassonomia live: ogni remote_id hardcoded
 // deve risolvere a un tag esistente il cui keyword coincide con
 // l'etichetta attesa (documentata qui per leggibilita', non usata a
 // runtime da resolveTagMap()).
 $expectedKeywords = [
+    '5cf98dba69d46a79d7afa5fcbeea364a' => 'Deliberazione',
     'ccf6761810b5ac50d32eade1fbe17fca' => 'Decreto del Sindaco',
     '99af81198d42521cfc45090770824e26' => 'Determinazione del Sindaco',
     '2039d8bedb749132b8bf4301f4c6aeb6' => 'Ordinanza del Sindaco',

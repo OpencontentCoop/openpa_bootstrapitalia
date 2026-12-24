@@ -164,7 +164,8 @@ class ExportPublisher
         $dataHash = md5($dataForHash);
         $previousTracking = $this->getTracking();
 
-        if ($previousTracking !== null && $previousTracking['dataHash'] === $dataHash) {
+        if ($previousTracking !== null && $previousTracking['dataHash'] === $dataHash
+            && !$this->isPublishedJsonOutdated($previousTracking, $filesBuilder)) {
             return $this->backfillUrlsIfMissing($previousTracking);
         }
 
@@ -270,6 +271,30 @@ class ExportPublisher
         $this->clearRootNodeCache();
 
         return $tracking;
+    }
+
+    /**
+     * A dati invariati il JSON puo' comunque venire diverso: regole di serializzazione nuove, AnacSchemaUrl
+     * aggiornato, dati dell'ente cambiati. Lo si rigenera con le date della pubblicazione corrente, cosi' e'
+     * confrontabile byte per byte con quello online. Un JSON che il serializer non produce piu' non conta:
+     * resta pubblicato l'ultimo.
+     *
+     * @return bool
+     */
+    private function isPublishedJsonOutdated(array $tracking, callable $filesBuilder)
+    {
+        // gia' pubblicato oggi: non si potrebbe comunque riscrivere, inutile generare il JSON
+        if ($tracking['dataUltimaModifica'] === date('d/m/Y')) {
+            return false;
+        }
+
+        $files = $filesBuilder($tracking['dataPrimaPubblicazione'], $tracking['dataUltimaModifica']);
+        if (!isset($files['json'])) {
+            return false;
+        }
+
+        return !isset($tracking['pathJson'])
+            || \eZClusterFileHandler::instance($tracking['pathJson'])->fetchContents() !== $files['json'];
     }
 
     /**

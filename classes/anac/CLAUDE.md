@@ -152,6 +152,13 @@ costruisce tramite callback **dopo** che `publish()` ha già deciso le date
 giuste. Vale solo per il JSON: il CSV non ha questo problema perché non
 incorpora `intestazione` con le date.
 
+A hash invariato il JSON può comunque venire diverso (regole di serializzazione
+nuove, `AnacSchemaUrl`, dati dell'ente): `isPublishedJsonOutdated()` lo rigenera
+con le date della pubblicazione corrente e lo confronta byte per byte con quello
+online; se differisce si ripubblica la coppia CSV+JSON. Il builder JSON deve
+quindi essere deterministico, altrimenti si riscrive ogni giorno. Un JSON che il
+serializer non produce più non conta: resta l'ultimo pubblicato.
+
 #### Immutabilità e "-latest"
 
 Il cron (`[CronjobPart-changesection]`) gira più volte al giorno (1:00 e
