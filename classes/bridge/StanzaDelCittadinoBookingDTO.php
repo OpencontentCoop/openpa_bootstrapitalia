@@ -16,6 +16,8 @@ class StanzaDelCittadinoBookingDTO implements JsonSerializable
 
     private $userToken;
 
+    private $userTokenAnonymous = false;
+
     private $meetingId;
 
     private $meetingCode;
@@ -171,6 +173,22 @@ class StanzaDelCittadinoBookingDTO implements JsonSerializable
             $this->setUser($this->getUserProperties()['id'] ?? null);
         }
         return $this;
+    }
+
+    public function isUserTokenAnonymous(): bool
+    {
+        return $this->userTokenAnonymous;
+    }
+
+    public function setUserTokenAnonymous(bool $userTokenAnonymous): StanzaDelCittadinoBookingDTO
+    {
+        $this->userTokenAnonymous = $userTokenAnonymous;
+        return $this;
+    }
+
+    public function isUserTokenExpired(): bool
+    {
+        return StanzaDelCittadinoToken::isExpired($this->getUserToken());
     }
 
     /**
@@ -417,6 +435,7 @@ class StanzaDelCittadinoBookingDTO implements JsonSerializable
 
         if ($http->hasSessionVariable('booking_user_token')) {
             $dto->setUserToken($http->sessionVariable('booking_user_token'));
+            $dto->setUserTokenAnonymous((bool)$http->sessionVariable('booking_user_token_anonymous', false));
         }
 
         if ($http->hasPostVariable('calendar')) {
@@ -567,11 +586,6 @@ class StanzaDelCittadinoBookingDTO implements JsonSerializable
 
     private function getUserProperties(): ?array
     {
-        if (!empty($this->getUserToken())) {
-            [$header, $payload, $signature] = explode(".", $this->getUserToken());
-            return json_decode(base64_decode($payload), true);
-        }
-
-        return null;
+        return StanzaDelCittadinoToken::decodePayload($this->getUserToken());
     }
 }

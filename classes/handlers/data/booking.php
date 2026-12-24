@@ -71,10 +71,12 @@ class DataHandlerBooking implements OpenPADataHandlerInterface
         }
 
         if ($this->request === 'draft_meeting' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+            $dto = StanzaDelCittadinoBookingDTO::fromRequest();
             try {
-                $response = StanzaDelCittadinoBooking::factory()->upsertDraftMeeting(
-                    StanzaDelCittadinoBookingDTO::fromRequest()
-                );
+                $response = StanzaDelCittadinoBooking::factory()->upsertDraftMeeting($dto);
+                $this->storeToken($http, $dto);
+            } catch (StanzaDelCittadinoUnauthorizedException $e) {
+                return $this->unauthorized($e);
             } catch (Throwable $e) {
                 eZDebug::writeError($e->getMessage(), __METHOD__);
                 throw new Exception('Error storing meeting draft: ' . $e->getMessage());
@@ -104,17 +106,26 @@ class DataHandlerBooking implements OpenPADataHandlerInterface
                     $response['error'] = $e->getMessage();
                 }
             }
-            $http->setSessionVariable('booking_user_token', $currentToken);
+            if (!empty($currentToken)) {
+                $http->setSessionVariable('booking_user_token', $currentToken);
+                $http->setSessionVariable('booking_user_token_anonymous', $http->postVariable('anonymous', '0') === '1');
+            }
 
             return $response;
         }
 
         if ($this->request === 'meeting' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+            $dto = StanzaDelCittadinoBookingDTO::fromRequest();
             try {
-                $response = StanzaDelCittadinoBooking::factory()->bookMeeting(
-                    StanzaDelCittadinoBookingDTO::fromRequest()
-                );
-                $http->removeSessionVariable('booking_user_token');
+                $response = StanzaDelCittadinoBooking::factory()->bookMeeting($dto);
+                if (isset($response['error'])) {
+                    $this->storeToken($http, $dto);
+                } else {
+                    $http->removeSessionVariable('booking_user_token');
+                    $http->removeSessionVariable('booking_user_token_anonymous');
+                }
+            } catch (StanzaDelCittadinoUnauthorizedException $e) {
+                return $this->unauthorized($e);
             } catch (Throwable $e) {
                 eZDebug::writeError($e->getMessage(), __METHOD__);
                 throw new Exception('Error storing meeting: ' . $e->getMessage());
@@ -129,4 +140,25 @@ class DataHandlerBooking implements OpenPADataHandlerInterface
         return [];
     }
 
+    private function storeToken(eZHTTPTool $http, StanzaDelCittadinoBookingDTO $dto): void
+    {
+        if (!empty($dto->getUserToken())) {
+            $http->setSessionVariable('booking_user_token', $dto->getUserToken());
+            $http->setSessionVariable('booking_user_token_anonymous', $dto->isUserTokenAnonymous());
+        }
+    }
+
+    /**
+     * Il browser riconosce il codice, chiede un token nuovo e ripete la chiamata una volta.
+     */
+    private function unauthorized(StanzaDelCittadinoUnauthorizedException $e): array
+    {
+        eZDebug::writeWarning($e->getMessage(), __METHOD__);
+        header('HTTP/1.1 401 Unauthorized');
+
+        return [
+            'code' => StanzaDelCittadinoUnauthorizedException::TOKEN_EXPIRED,
+            'error' => 'token_expired',
+        ];
+    }
 }
