@@ -142,6 +142,68 @@ try {
     }));
     check('publishWithDates: tracking invariato', $prima, $p->getTracking());
 
+    // Dati invariati ma JSON che verrebbe diverso (regole, AnacSchemaUrl, dati dell'ente): va riscritto
+    $genera = function ($ente) {
+        return function ($first, $last) use ($ente) {
+            return json_encode(['$schema' => AnacSchema::url('art.23'), 'intestazione' => ['amministrazione' => ['codiceFiscale' => '00000000000', 'denominazione' => $ente], 'dataPrimaPubblicazione' => $first, 'dataUltimaModifica' => $last]]);
+        };
+    };
+    $oggi = date('d/m/Y');
+    // retrodata tracking e JSON insieme, come se la pubblicazione fosse davvero di ieri
+    $retrodata = function ($id) use ($oggi) {
+        $ieri = (new DateTime('-1 day'))->format('d/m/Y');
+        ieri($id);
+        $path = json_decode(eZSiteData::fetchByName('anac_export_' . $id)->attribute('value'), true)['pathJson'] ?? null;
+        if ($path) {
+            $file = eZClusterFileHandler::instance($path);
+            $file->storeContents(str_replace('"dataUltimaModifica":' . json_encode($oggi), '"dataUltimaModifica":' . json_encode($ieri), $file->fetchContents()), 'anac-export', 'application/json');
+        }
+    };
+
+    $id = nuovo();
+    $p = new ExportPublisher($id, $root);
+    $p->publish($conRighe, $genera('Prima'));
+    $retrodata($id);
+    $prima = $p->getTracking();
+    $p->publish($conRighe, $genera('Prima'));
+    check('csv e json invariati: nessuna riscrittura', $prima, $p->getTracking());
+    $p->publish($conRighe, $genera('Dopo'));
+    $dopo = $p->getTracking();
+    check('json diverso: riscritto oggi', $oggi, $dopo['dataUltimaModifica']);
+    check('json diverso: contenuto nuovo', true, strpos(contenuto($dopo['pathJson']), 'Dopo') !== false);
+    check('json diverso: coppia nello storico', [$prima['urlCsv'], $prima['urlJson']], [$dopo['history'][0]['urlCsv'] ?? null, $dopo['history'][0]['urlJson'] ?? null]);
+    $secondo = $p->getTracking();
+    $p->publish($conRighe, $genera('Ancora'));
+    check('json diverso ma gia pubblicato oggi: invariato', $secondo, $p->getTracking());
+
+    $id = nuovo();
+    $p = new ExportPublisher($id, $root);
+    $p->publishWithDates('dati', $genera('Prima'), 'json');
+    $retrodata($id);
+    $prima = $p->getTracking();
+    $p->publishWithDates('dati', $genera('Prima'), 'json');
+    check('solo JSON invariato: nessuna riscrittura', $prima, $p->getTracking());
+    check('solo JSON ora non conforme: lancia', true, $lancia(function () use ($p, $jsonKo) {
+        $p->publishWithDates('dati', function () use ($jsonKo) { return $jsonKo; }, 'json');
+    }));
+    check('solo JSON ora non conforme: resta quello di prima', $prima, $p->getTracking());
+    $p->publishWithDates('dati', $genera('Dopo'), 'json');
+    check('solo JSON diverso: riscritto', true, strpos(contenuto($p->getTracking()['pathJson']), 'Dopo') !== false);
+
+    // JSON prima omesso dal serializer e ora prodotto, a parita' di CSV
+    $id = nuovo();
+    $p = new ExportPublisher($id, $root);
+    $p->publish($conRighe, function () { return null; });
+    $retrodata($id);
+    $p->publish($conRighe, $genera('Nuovo'));
+    check('json ora prodotto: pubblicato', true, isset($p->getTracking()['urlLatestJson']));
+
+    // JSON non piu' prodotto, a parita' di CSV: resta quello pubblicato
+    $retrodata($id);
+    $prima = $p->getTracking();
+    $p->publish($conRighe, function () { return null; });
+    check('json non piu prodotto: invariato', $prima, $p->getTracking());
+
     // identificativo senza schema: nessun JSON puo' uscire senza validazione
     $ids[] = $ignoto = 'test.senza-schema-' . uniqid();
     check('JSON senza schema rifiutato', true, $lancia(function () use ($ignoto, $root) {
