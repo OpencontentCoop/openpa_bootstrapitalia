@@ -201,19 +201,23 @@ va replicata su tutte.
   smette di funzionare sul sito (la richiesta parte nel contesto della pagina corrente
   ed e' soggetta alla sua CSP). Abilitato globalmente per accessibilita' linguistica —
   scelta deliberata, non un pattern "di contenuto" come gli altri di questa lista.
-- `connect-src[]=https://s3.eu-west-1.amazonaws.com` — upload/anteprima allegati
+- `connect-src[]=https://s3.eu-west-1.amazonaws.com/static.stanzadelcittadino.it/` — upload/anteprima allegati
   (sempre foto, verificato su un campione di 30 file: solo `.jpg`/`.jpeg`) del modulo
   `segnala_disservizio`, gestito interamente dal prodotto esterno Stanza del
   Cittadino (nessuna logica di upload nel nostro codice — verificato). URL in
   **path-style S3** (`https://s3.eu-west-1.amazonaws.com/static.stanzadelcittadino.it/uploads/...`):
-  il bucket e' nel *path*, non nell'host, e la CSP valuta solo l'origin — quindi
-  questa regola copre l'intero host S3 regionale, non solo il bucket di SDC (non c'e'
-  un modo piu' stretto di scriverla, a meno che SDC cambi formato URL). Diverso da
-  `s3-eu-west-1.amazonaws.com` (con **trattino**) gia' presente su `img-src` — sono
-  due host CSP realmente distinti (vedi nota tecnica in fondo). **Confermato
+  il bucket e' nel *path*, non nell'host, quindi la regola comprende il percorso del
+  bucket (vedi nota tecnica in fondo). Diverso da `s3-eu-west-1.amazonaws.com` (con
+  **trattino**) usato su `img-src` — sono due host CSP realmente distinti. **Confermato
   ricorrente su 3 enti diversi**, sempre sulla pagina `/segnala_disservizio`, spesso
   subito dopo un redirect da login CIE/SPID (probabile ripristino di una bozza con
   allegato gia' caricato prima del login).
+
+- `img-src[]=https://s3-eu-west-1.amazonaws.com/static.opencity.opencontent.it/` —
+  immagini caricate direttamente dal nostro bucket, senza flyimg. Casi osservati: html
+  inserito a mano dai redattori con l'URL S3, anteprime degli embed nell'editor,
+  risposte API salvate in Solr prima del passaggio a flyimg. La strada preferita resta
+  flyimg: la regola evita immagini mancanti dove flyimg non arriva.
 
 **Nota su RaiPlaySound**: inizialmente abilitato qui globalmente per errore (era stato
 osservato una sola volta), poi **spostato a regola sito-specifica** (vedi sezione sopra)
@@ -273,3 +277,15 @@ sottodomini piu' profondi dello stesso dominio radice.
 **due hostname DNS realmente diversi** — il primo e' il vecchio formato di endpoint
 regionale S3, il secondo quello piu' recente. Per la CSP, che fa match esatto
 sull'hostname, sono due domini completamente scollegati: coprire uno non copre l'altro.
+
+## Nota tecnica: autorizzare un solo bucket S3
+
+**Mai l'host S3 da solo**: e' condiviso con tutti i clienti AWS. Si autorizza il
+percorso del bucket, sempre con la `/` finale:
+
+- con la `/` finale il confronto e' per prefisso: vale per tutti i file del bucket;
+- senza la `/` finale il confronto e' esatto: non vale per nessun file;
+- un bucket con un nome che inizia allo stesso modo resta bloccato;
+- dopo un redirect il browser ignora il percorso e confronta solo l'host. Un redirect
+  aperto su un host gia' ammesso potrebbe quindi portare a un altro bucket: per
+  `img-src` il rischio e' basso, per `script-src` non va mai accettato.
